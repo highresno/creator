@@ -403,3 +403,26 @@ fn a_render_setup_can_be_made_from_a_comp_to_a_folder() {
     let render = project.graphs().find(|g| g.makes_files).unwrap();
     assert_eq!(project.films(render.id).len(), 1, "{done}");
 }
+
+#[test]
+fn a_clip_can_be_given_another_time_and_it_is_read_again_as_it_was_said() {
+    let mut bench = Bench::new();
+    let request = bench.begin("Sakte film");
+    let made = bench.change(
+        request,
+        json!([
+            { "do": "add_comp", "name": "Inner", "size": [640, 360], "fps": 25, "length": 250, "as": "inner" },
+            { "do": "add_comp", "name": "Main", "size": [640, 360], "fps": 25, "length": 250, "as": "main" },
+            { "do": "add_layer", "from": "$inner", "comp": "$main", "start": 25, "end": 75, "as": "clip" }
+        ]),
+    );
+    let clip = Bench::made(&made.unwrap(), "clip");
+    let time = json!([[0, 2, 0], [2, 6, 0.4], [3, 6, 0], [3, 1, 0], [5, 2, 0]]);
+    bench.change(request, json!([{ "do": "set_layer", "layer": clip, "time": time }])).unwrap();
+    let now = bench.read(&clip);
+    assert_eq!((&now["time"], &now["frames"]), (&time, &json!([25, 150])));
+    for wrong in [json!([[0, 2]]), json!([[1, 2], [2, 3]]), json!([[0, 0], [2, 11]]), json!([[0, 0], [2, 1], [1, 2]])] {
+        let said = bench.change(request, json!([{ "do": "set_layer", "layer": clip, "time": wrong }]));
+        assert!(said.unwrap_err().contains("time"));
+    }
+}

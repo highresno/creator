@@ -175,8 +175,8 @@ impl<'a> Stage<'a> {
             return;
         }
         let Some(item) = self.eval.media_of(layer).and_then(|m| self.eval.project().media_item(m)) else { return };
-        let seconds = layer.source_time(start, comp.fps);
-        self.films.expect(item, after.ceil() as u32, seconds, layer.source_time(start + 1.0, comp.fps) - seconds);
+        let seconds = layer.picture_time(start, comp.fps);
+        self.films.expect(item, after.ceil() as u32, seconds, layer.picture_time(start + 1.0, comp.fps) - seconds);
     }
 
     /// A layer by itself, as its effects leave it, without its own opacity and blend mode: as a source for others.

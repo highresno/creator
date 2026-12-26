@@ -2,7 +2,7 @@
 
 use super::Edit;
 use crate::schema::Unit;
-use crate::{CompId, EditError, Items, Layer, Marker, ParamSet, Project, Prop, Span, TrackId};
+use crate::{CompId, EditError, Items, Key, Layer, Marker, ParamSet, Project, Prop, Span, Swing, TrackId};
 use app_time::{Fps, Frame};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -23,32 +23,9 @@ impl Rates {
         Span { start, end: self.frame(span.end).max(start + Frame(1)) }
     }
 
-    fn markers(self, markers: &mut [Marker]) {
-        for marker in markers {
-            let start = self.frame(marker.frame);
-            (marker.length, marker.frame) = (self.frame(marker.end()) - start, start);
-        }
-    }
-
-    fn keys(self, prop: &mut Prop) {
-        let mut keys: Vec<crate::Key> = Vec::with_capacity(prop.keys.len());
-        for mut key in std::mem::take(&mut prop.keys) {
-            key.frame = self.frame(key.frame);
-            // Two on one frame: the later one is where the movement goes on from.
-            keys.pop_if(|last| last.frame == key.frame);
-            keys.push(key);
-        }
-        prop.keys = keys;
-        prop.held = prop.held.take().map(|(frame, value)| (self.frame(frame), value));
-    }
-
-    fn params(self, params: &mut ParamSet) {
-        params.iter_mut().for_each(|(_, prop)| self.keys(prop));
-    }
-
     fn items(self, items: &mut Items) {
+        carry_items(items, &|f| self.frame(f));
         for (family, item) in items.all_mut() {
-            self.params(&mut item.params);
             // Values that are counted in frames themselves.
             for spec in item.spec(family).iter().flat_map(|s| s.params).filter(|p| p.unit == Unit::Frames) {
                 if let Some(prop) = item.params.get_mut(&spec.key) {
@@ -60,10 +37,65 @@ impl Rates {
 
     fn layer(self, layer: &mut Layer) {
         layer.span = self.span(layer.span);
-        self.markers(&mut layer.markers);
-        self.params(&mut layer.params);
+        carry_markers(&mut layer.markers, &|f| self.frame(f));
+        carry_params(&mut layer.params, &|f| self.frame(f));
         self.items(&mut layer.items);
     }
+}
+
+/// Where what stands on a frame goes when time is counted in another way.
+pub(super) type Carry<'a> = &'a dyn Fn(Frame) -> Frame;
+
+pub(super) fn carry_markers(markers: &mut [Marker], to: Carry<'_>) {
+    for marker in markers {
+        let (start, end) = (to(marker.frame), to(marker.end()));
+        // Of a film that goes backwards now the end comes first.
+        (marker.length, marker.frame) = (end.max(start) - end.min(start), start.min(end));
+    }
+}
+
+fn carry_keys(prop: &mut Prop, to: Carry<'_>) {
+    let mut all = std::mem::take(&mut prop.keys);
+    all.iter_mut().for_each(|key| key.frame = to(key.frame));
+    if !all.is_sorted_by_key(|key| key.frame) {
+        all = turned(&all);
+    }
+    for key in all {
+        // Two on one frame: the later one is where the movement goes on from.
+        prop.keys.pop_if(|last| last.frame == key.frame);
+        prop.keys.push(key);
+    }
+    prop.held = prop.held.take().map(|(frame, value)| (to(frame), value));
+}
+
+/// In order again. Where two keys changed places, the way between them goes the other way round.
+fn turned(all: &[Key]) -> Vec<Key> {
+    let mut order: Vec<_> = all.iter().enumerate().collect();
+    order.sort_by_key(|(_, key)| key.frame);
+    let mut out: Vec<Key> = order.iter().map(|(_, key)| (*key).clone()).collect();
+    for (n, two) in order.windows(2).enumerate() {
+        let &[(late, was_last), (early, was_first)] = two else { continue };
+        if early + 1 != late {
+            continue;
+        }
+        let back = |swing: &Swing| Swing { reversed: !swing.reversed, ..*swing };
+        if let Some([from, to]) = out.get_mut(n..n + 2).and_then(|two| <&mut [Key; 2]>::try_from(two).ok()) {
+            (from.after, to.before) = (was_last.before.clone(), was_first.after.clone());
+            from.hold = was_first.hold;
+            // It has given away how it went on, and gets that of the next two.
+            (to.hold, to.after, to.swings) = (false, Vec::new(), Vec::new());
+            from.swings = was_first.swings.iter().map(|s| s.as_ref().map(back)).collect();
+        }
+    }
+    out
+}
+
+pub(super) fn carry_params(params: &mut ParamSet, to: Carry<'_>) {
+    params.iter_mut().for_each(|(_, prop)| carry_keys(prop, to));
+}
+
+pub(super) fn carry_items(items: &mut Items, to: Carry<'_>) {
+    items.all_mut().for_each(|(_, item)| carry_params(&mut item.params, to));
 }
 
 impl Edit<'_> {
@@ -78,9 +110,9 @@ impl Edit<'_> {
             return Ok(());
         }
         (home.fps, home.range) = (fps, rates.span(home.range));
-        rates.markers(&mut home.markers);
+        carry_markers(&mut home.markers, &|f| rates.frame(f));
         for mask in home.masks.values_mut().map(Arc::make_mut) {
-            rates.params(&mut mask.params);
+            carry_params(&mut mask.params, &|f| rates.frame(f));
             rates.items(&mut mask.items);
         }
         let mut layers: Vec<&mut Layer> = home.layers.values_mut().map(Arc::make_mut).collect();

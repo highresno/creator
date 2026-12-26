@@ -453,3 +453,12 @@ view.zoom_25	no	it only changes what he sees
 view.zoom_400	no	it only changes what he sees
 view.zoom_50	no	it only changes what he sees
 view.zoom_800	no	it only changes what he sees
+speed.delete	no	it works on points he has marked. Use time in change
+speed.freeze	yes
+speed.jump	no	it works on the stretch he points at. Use time in change
+speed.normal	yes
+speed.place	no	it waits for typing. Use time in change
+speed.play	no	it works on the stretch he points at. Use time in change
+speed.reverse	yes
+speed.show	no	it only changes what he sees
+speed.type	no	it waits for typing. Use time in change

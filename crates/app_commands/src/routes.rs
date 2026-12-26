@@ -69,14 +69,14 @@ fn another_comp(app: &App) -> Result<(), Reason> {
 
 /// The frame inside at a frame outside.
 fn inwards(outer: &Comp, layer: &Layer, inner: &Comp, frame: Frame) -> Frame {
-    let inside = inner.frame_inside(layer.source_time(frame.0 as f64, outer.fps));
+    let inside = inner.frame_inside(layer.picture_time(frame.0 as f64, outer.fps));
     Frame((inside + 1e-6).floor() as i64)
 }
 
 /// The first frame outside that shows this frame.
 fn outwards(outer: &Comp, layer: &Layer, inner: &Comp, frame: Frame) -> Frame {
-    let seconds = (frame - inner.range.start).0 as f64 / inner.fps.per_second() - layer.source_start;
-    Frame((layer.span.start.0 as f64 + seconds * outer.fps.per_second() - 1e-6).ceil().max(0.0) as i64)
+    let seconds = (frame - inner.range.start).0 as f64 / inner.fps.per_second();
+    Frame((layer.frame_showing(seconds, outer.fps) - 1e-6).ceil().max(0.0) as i64)
 }
 
 impl App {

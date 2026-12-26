@@ -26,6 +26,7 @@ impl Edit<'_> {
             place: 0,
             span,
             source_start: 0.0,
+            time: Default::default(),
             parent: None,
             muted: false,
             sound_off: false,

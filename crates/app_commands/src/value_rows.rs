@@ -26,10 +26,14 @@ pub struct OpenRows {
     pub groups: BTreeMap<RowGroup, bool>,
     /// Single values.
     pub values: BTreeSet<Address>,
+    /// How the film goes in the clip.
+    pub time: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ValueRow {
+    /// When which moment of the film is seen. Right under the clip.
+    Time,
     Group {
         group: RowGroup,
         /// All its values are under it.
@@ -45,7 +49,7 @@ pub enum ValueRow {
 
 impl OpenRows {
     pub fn is_empty(&self) -> bool {
-        self.groups.is_empty() && self.values.is_empty()
+        self.groups.is_empty() && self.values.is_empty() && !self.time
     }
 }
 
@@ -142,7 +146,7 @@ pub fn value_rows(project: &Project, layer: &Layer, open: &OpenRows) -> Vec<Valu
     if open.is_empty() {
         return Vec::new();
     }
-    let mut out = Vec::new();
+    let mut out = Vec::from_iter((open.time && layer.kind.has_time()).then_some(ValueRow::Time));
     for (group, values) in value_groups(project, layer) {
         let head = open.groups.get(&group).copied();
         out.extend(head.map(|open| ValueRow::Group { group, open }));
@@ -185,6 +189,7 @@ impl App {
                     self.shows_value(at)
                 }
                 ValueRow::Group { .. } => false,
+                ValueRow::Time => true,
             });
         }
         rows
@@ -243,6 +248,38 @@ impl App {
         };
         let all = self.selected().into_iter().map(|l| (l.id, l.track, whole(l.id)));
         all.filter(|(_, _, values)| !values.is_empty()).collect()
+    }
+
+    /// Locked ones too: it is only about what he sees.
+    fn picked_with_time(&self) -> Vec<(LayerId, TrackId)> {
+        self.selected().into_iter().filter(|l| l.kind.has_time()).map(|l| (l.id, l.track)).collect()
+    }
+
+    pub(crate) fn can_show_time(&self) -> bool {
+        !self.picked_with_time().is_empty()
+    }
+
+    pub fn is_time_open(&self, layer: LayerId) -> bool {
+        self.session.timeline.rows.get(&layer).is_some_and(|open| open.time)
+    }
+
+    /// Opens the row with the time of the picked clips, beside what is open there. When all of them have it, it closes.
+    pub(crate) fn show_time(&mut self) {
+        let layers = self.picked_with_time();
+        let there = layers.iter().all(|(id, _)| self.is_time_open(*id));
+        if !there {
+            self.make_room_for_rows(layers.iter().map(|(_, track)| *track));
+        }
+        for (id, _) in layers {
+            self.session.timeline.rows.entry(id).or_default().time = !there;
+        }
+    }
+
+    pub(crate) fn open_time(&mut self, layer: LayerId) {
+        if let Some(track) = self.store.project().layer(layer).map(|l| l.track).filter(|_| !self.is_time_open(layer)) {
+            self.make_room_for_rows([track].into_iter());
+            self.session.timeline.rows.entry(layer).or_default().time = true;
+        }
     }
 
     pub(crate) fn can_show_value(&self, param: &str) -> bool {
@@ -318,6 +355,12 @@ impl App {
     /// Closes a row he pointed at, on every picked layer when this is one of them.
     pub fn close_row(&mut self, layer: LayerId, row: &ValueRow) {
         match row {
+            ValueRow::Time => {
+                let all =
+                    if self.session.picked.contains(&layer) { self.session.picked.clone() } else { [layer].into() };
+                let rows = &mut self.session.timeline.rows;
+                all.iter().for_each(|l| rows.get_mut(l).into_iter().for_each(|open| open.time = false));
+            }
             ValueRow::Value { at, .. } => {
                 let picked = self.session.picked.contains(&layer);
                 let all = if picked { self.same_value(at) } else { vec![at.clone()] };
@@ -381,6 +424,7 @@ mod tests {
         let name = |row: &ValueRow| match row {
             ValueRow::Group { open, .. } => format!("group {open}"),
             ValueRow::Value { at, inside, .. } => format!("{} {inside}", at.param.as_str()),
+            ValueRow::Time => "time".to_owned(),
         };
         app.rows_of(app.selected()[0]).iter().map(name).collect()
     }

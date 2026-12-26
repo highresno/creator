@@ -6,12 +6,13 @@ use super::names::colored;
 use super::parts;
 use super::rows::{Holds, on_track};
 use super::sight::{Clip, Sight};
+use super::time_row;
 use super::volume;
 use super::waves::{self, Look};
 use super::ways::Ways;
-use app_commands::DrawnKind;
 use app_commands::value_rows::{RowGroup, ValueRow, has_speaker, is_volume};
 use app_commands::value_search::group_code;
+use app_commands::{DrawnKind, OnTime};
 use app_project::schema::{Control, GRAPH_EFFECT, Unit};
 use app_project::{Address, Family, KeyId, Thing};
 use app_time::Frame;
@@ -61,6 +62,18 @@ pub fn name(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, row: &Valu
             head(ui, desk, sight, clip, (*group, *open), rect, &response);
             if let (RowGroup::Part(item), false) = (group, clip.locked) {
                 parts::grab(desk, &clip.layer, *item, &sight.rows, &response);
+            }
+        }
+        ValueRow::Time => {
+            let end = time_row::name(ui, desk, clip, rect, response.hovered());
+            let mut parts = of_layer(desk, sight, clip);
+            parts.push((None, app_labels::text("command.speed.show").to_owned()));
+            let line = rect.with_max_y(rect.top() + tokens::SUB_ROW);
+            let room = line.with_min_x(line.left() + tokens::SPACE_2).with_max_x(end - tokens::SPACE_2);
+            let color = if response.hovered() { tokens::TEXT } else { tokens::TEXT_MUTED };
+            names(ui, desk, &parts, room, color);
+            if response.hovered() && !menu::any_open(ui.ctx()) {
+                desk.app.session.pointed.time = Some((clip.layer.id, OnTime::Field));
             }
         }
         ValueRow::Value { at, group, inside } => {
@@ -381,7 +394,7 @@ pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, lit: &Lit) {
                 let line = Rect::from_center_size(along.center(), vec2(along.width(), tokens::PART_LINE));
                 ui.painter().rect_filled(line, tokens::RADIUS_SMALL, color);
             }
-            ValueRow::Group { .. } => {}
+            ValueRow::Group { .. } | ValueRow::Time => {}
             ValueRow::Value { at, .. } => {
                 let is_line = sight.lines().any(|(_, line, _)| line == at);
                 if has_speaker(desk.app.store.project(), &clip.layer, at) {
@@ -444,15 +457,33 @@ fn of_line(m: &mut menu::Menu<'_>, desk: &mut Desk, row: &ValueRow, on: On) {
     m.line();
 }
 
+/// What can be done with a point, or with the stretch under the pointer and the whole clip.
+fn of_time(m: &mut menu::Menu<'_>, desk: &mut Desk, on: On) {
+    let own: &[&str] = match on {
+        On::Key => &["speed.place", "speed.delete"],
+        _ => &["speed.type", "speed.reverse", "speed.freeze"],
+    };
+    own.iter().for_each(|c| m.command(desk, c));
+    // Only between two other points can the film be skipped.
+    let jumps = ["speed.play", "speed.jump"].into_iter().filter(|c| on != On::Key && desk.why_not(c).is_none());
+    jumps.collect::<Vec<_>>().into_iter().for_each(|c| m.command(desk, c));
+    m.line();
+    m.command(desk, "speed.normal");
+    m.line();
+}
+
 /// After all panels: close a row, and for an effect what can be done with it.
 pub fn menus(ui: &Ui, desk: &mut Desk) {
     menu::show(ui.ctx(), menu_id(), |m| {
         let Some((layer, row, on)) = ui.ctx().data(|d| d.get_temp::<About>(menu_id())) else { return };
         let words = match row {
             ValueRow::Group { .. } => "timeline.close_group",
-            ValueRow::Value { .. } => "timeline.close_row",
+            ValueRow::Value { .. } | ValueRow::Time => "timeline.close_row",
         };
         of_line(m, desk, &row, on);
+        if row == ValueRow::Time {
+            of_time(m, desk, on);
+        }
         if m.row(&Row { words: app_labels::text(words), ..Row::default() }) == Pointed::Chosen {
             desk.app.close_row(layer, &row);
         }

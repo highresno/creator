@@ -2,6 +2,7 @@
 
 #![cfg(test)]
 
+use app_commands::value_rows::ValueRow;
 use app_commands::{App, OnLine, Registry};
 use app_project::{
     Address, Driver, Key, LayerId, LayerKind, MediaFacts, MediaKind, Name, Place, Project, Span, Thing, Value,
@@ -245,9 +246,12 @@ fn what_he_changed_without_a_key_is_gone_when_the_line_is_pulled() {
 fn a_row_gets_its_height_with_those_that_are_picked() {
     let mut bench = Bench::new();
     let [first, second, third] = bench.clips;
-    bench.app.set_row_height(first, 50.0);
+    bench.app.open_value(first, &bench.at(0));
+    let row = bench.app.rows_of(bench.app.store.project().layer(first).unwrap()).pop().unwrap();
+    bench.app.set_row_height(first, &row, 50.0);
     bench.pick(&[1, 2]);
-    bench.app.set_row_height(second, 120.0);
+    bench.app.set_row_height(second, &row, 120.0);
+    bench.app.set_row_height(second, &ValueRow::Time, 90.0);
     let heights = &bench.app.session.timeline.heights;
     assert_eq!([first, second, third].map(|l| heights.get(&l).copied()), [Some(50.0), Some(120.0), Some(120.0)]);
 }

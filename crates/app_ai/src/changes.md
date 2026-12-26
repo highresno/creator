@@ -7,7 +7,7 @@ Comps and tracks
 
 Layers
 - add_layer {kind: solid|empty|adjustment|text|vector|paint|camera, or from: media or comp reference; comp?, track?, above? layer, start?, end?, name?, values? {value: ...}, as?} – on a track of its own when track is left out. A text: {"do":"add_layer","kind":"text","values":{"text":"Hello","font_size":120}}
-- set_layer {layer, muted?, sound_off?, color? label colour or none}
+- set_layer {layer, muted?, sound_off?, color? label colour or none, time? [[second from the start of the clip, second of its film, softness in seconds?], ...]} – time is how fast, backwards, frozen and jumps: [[0,10],[2,14],[3,14],[5,12]] = double speed, stands still, backwards. The clip gets as long as its last point, but stops at the next one on its track. Two points at the same second = a jump
 - move {layers[], by? | to?, track?}; trim {layer, start?, end?}; split {layer, at, as?}; slip {layer, by}
 - parent {layers[], to? layer (left out = none), at?}; copy {layer, by?, track?, as?}; nest {layers[], name?, as?} – into a comp of their own
 - source {layer, from} – shows another file or comp

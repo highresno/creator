@@ -11,7 +11,7 @@ impl Edit<'_> {
     pub fn trim_start(&mut self, id: LayerId, frame: Frame) -> Result<(), EditError> {
         let fps = self.layer_fps(id)?;
         let layer = self.layer(id)?;
-        layer.source_start = layer.source_time(frame.0 as f64, fps);
+        layer.source_start = layer.clip_time(frame.0 as f64, fps);
         layer.span.start = frame;
         Ok(())
     }
@@ -35,6 +35,7 @@ impl Edit<'_> {
         self.cut_out_by_both(comp, id, after)?;
         self.trim_start(after, frame)?;
         self.trim_end(id, frame)?;
+        self.split_time([id, after])?;
         let old = self.layer(id)?;
         old.markers.retain(|m| m.frame < frame);
         old.markers.iter_mut().for_each(|m| m.length = m.length.min(frame - m.frame));

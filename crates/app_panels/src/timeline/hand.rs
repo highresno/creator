@@ -4,9 +4,9 @@
 use super::rows::Rows;
 use super::sight::{Hit, Sight};
 use super::view::nearest;
-use super::volume;
+use super::{time_row, volume};
 use app_commands::cuts::{Becomes, Cut, End, at_source_end, plan};
-use app_commands::{App, Clip, Picked, PickedKey, Shift, Snap, TimelineTool, best_snap};
+use app_commands::{App, Clip, OnTime, Picked, PickedKey, Shift, Snap, TimelineTool, best_snap};
 use app_project::{Address, Axis, Key, KeyId, LayerId, MarkerId, Span, Thing};
 use app_time::Frame;
 use app_ui_kit::modal::{Modal, Step};
@@ -38,6 +38,8 @@ pub enum Doing {
         frame: f64,
         grip: Grip,
     },
+    /// Something in the row with the time of a clip.
+    Time(time_row::Grip),
     /// `far` = pixels from the playhead to where he began.
     Scale {
         keys: Vec<PickedKey>,
@@ -94,6 +96,8 @@ struct Going {
     info: String,
     /// The clip he took hold of and what was picked before, when a field on screen could take the clip.
     may_go: Option<(LayerId, Picked)>,
+    /// Where the playhead was, while the viewer shows what he pulls.
+    looked: Option<Frame>,
 }
 
 /// A press that is not a drag yet.
@@ -312,6 +316,10 @@ impl Hand {
         }
         let press = self.press.take()?;
         release(desk, &press);
+        if matches!(press.hit, Hit::Row(_)) && time_row::rows(sight).any(|(_, strip)| strip.contains(press.at)) {
+            // Beside the line he looks at that time.
+            desk.app.go_to(app_time::Frame(sight.frame(press.at.x).round() as i64));
+        }
         let same = |(hit, then, _): &(Hit, f64, Picked)| *hit == press.hit && now - then < tokens::DOUBLE_CLICK;
         let twice = self.before.take().filter(same).map(|(.., picked)| picked);
         if twice.is_none() {
@@ -362,7 +370,9 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
         return None;
     }
     let tool = desk.app.session.timeline.tool;
-    if tool != TimelineTool::Select && !sight.ruler.contains(at) {
+    // What he does with the time of a clip is the same with every tool: Ripple moves what comes after.
+    let in_time = time_row::rows(sight).any(|(_, strip)| strip.contains(at));
+    if tool != TimelineTool::Select && !in_time && !sight.ruler.contains(at) {
         return tool_press(ctx, desk, sight, at, tool);
     }
     let app = &mut desk.app;
@@ -372,7 +382,15 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
         Hit::Key { key, .. } => app.session.keys.contains(key),
         Hit::Marker(m) | Hit::MarkerEnd(m) => app.session.timeline.markers.contains(m),
         Hit::Way { keys, .. } => keys.iter().all(|k| app.session.keys.contains(k)),
-        Hit::Line { .. } | Hit::Pile(_) | Hit::Row(_) | Hit::Gap(_) | Hit::Locked | Hit::Nothing => false,
+        Hit::Time(l, OnTime::Point(id)) => app.session.timeline.times.contains(&(*l, *id)),
+        Hit::Line { .. }
+        | Hit::Time(..)
+        | Hit::Soft(..)
+        | Hit::Pile(_)
+        | Hit::Row(_)
+        | Hit::Gap(_)
+        | Hit::Locked
+        | Hit::Nothing => false,
     };
     if hit == Hit::Locked {
         return None;
@@ -403,6 +421,7 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
             let frame = sight.frame(at.x);
             Doing::Line { frame, grip: volume::line(app, value, frame)? }
         }
+        Hit::Time(..) | Hit::Soft(..) => Doing::Time(time_row::grip(app, sight, &hit)?),
         Hit::Marker(m) => Doing::Markers(app.markers_with(*m)),
         Hit::MarkerEnd(m) => Doing::Stretch(app.markers_with(*m)),
         Hit::Way { .. } | Hit::Pile(_) | Hit::Row(_) | Hit::Gap(_) | Hit::Locked | Hit::Nothing => return None,
@@ -424,11 +443,12 @@ fn pick(app: &mut App, hit: &Hit, more: bool) {
         Hit::Clip(l) | Hit::End(l, _) => app.pick_one(Some(*l), more),
         Hit::Key { layer, key, .. } => app.pick_key(*layer, *key, more),
         Hit::Marker(m) | Hit::MarkerEnd(m) => app.pick_marker(*m, more),
+        Hit::Time(layer, OnTime::Point(id)) => app.pick_time(*layer, *id, more),
         Hit::Way { layer, at, keys } => app.pick_way(*layer, at, *keys, more),
         Hit::Row(layer) if !more => app.pick_row(*layer),
         Hit::Gap(gap) => app.pick_gap(*gap, more),
         Hit::Nothing if !more => app.pick([]),
-        Hit::Line { .. } | Hit::Row(_) | Hit::Pile(_) | Hit::Nothing | Hit::Locked => {}
+        Hit::Line { .. } | Hit::Time(..) | Hit::Soft(..) | Hit::Row(_) | Hit::Pile(_) | Hit::Nothing | Hit::Locked => {}
     }
 }
 
@@ -439,8 +459,15 @@ fn release(desk: &mut Desk, press: &Press) {
         desk.check(done);
         return;
     }
+    if let Hit::Time(layer, OnTime::Line { at, .. }) = press.hit {
+        let done = desk.app.add_times(layer, at, None);
+        desk.check(done);
+        return;
+    }
+    let in_time = matches!(press.hit, Hit::Time(..) | Hit::Row(_));
     let beside = matches!(press.hit, Hit::Way { .. } | Hit::Row(_) | Hit::Gap(_) | Hit::Nothing);
-    if desk.app.session.timeline.tool == TimelineTool::Select && (press.was_picked || press.late || beside) {
+    if (in_time || desk.app.session.timeline.tool == TimelineTool::Select) && (press.was_picked || press.late || beside)
+    {
         pick(&mut desk.app, &press.hit, press.more);
     }
 }
@@ -545,6 +572,7 @@ impl Going {
             stops: BTreeSet::new(),
             info: String::new(),
             may_go: None,
+            looked: None,
         }
     }
 
@@ -596,6 +624,10 @@ impl Going {
                 let louder = volume::pulled(app, sight, grip, at.y - began, keys::in_steps(ctx));
                 app.pull_line(&grip.at, Frame(frame.floor() as i64), louder)
             }
+            Doing::Time(grip) => {
+                self.looked.get_or_insert(app.session.frame);
+                grip.pull(ctx, app, sight, at, [at.x - sight.x(self.frame), at.y - began])
+            }
             Doing::Scale { keys: picked, far } => {
                 let now = (at.x - sight.at(app.session.frame)) / *far;
                 let steps = if keys::in_steps(ctx) { 10.0 } else { 100.0 };
@@ -621,14 +653,17 @@ impl Going {
                 );
                 let (inside, found) = in_box(sight, drawn);
                 let kept = if *adds { was.clone() } else { Picked::default() };
-                let on_keys = inside.iter().chain(found.iter().map(|(l, _)| l)).copied();
+                let times = time_row::in_box(app, sight, drawn);
+                let on_keys =
+                    inside.iter().chain(found.iter().map(|(l, _)| l)).chain(times.iter().map(|(l, _)| l)).copied();
                 app.pick(on_keys.chain(kept.layers).collect::<BTreeSet<_>>());
                 app.session.keys = found.iter().map(|(_, k)| *k).chain(kept.keys).collect();
+                app.session.timeline.times = times.into_iter().chain(kept.times).collect();
                 Ok(())
             }
         };
         self.stops = self.what_stops(app, Shift { by, up });
-        if !matches!(self.doing, Doing::Scale { .. } | Doing::Line { .. } | Doing::Box { .. }) {
+        if !matches!(self.doing, Doing::Scale { .. } | Doing::Line { .. } | Doing::Time(_) | Doing::Box { .. }) {
             self.info = self.words(by);
         }
         desk.check(done);
@@ -688,7 +723,7 @@ impl Going {
                 Cut::Slide => vec![held.start, held.end],
                 Cut::Slip => Vec::new(),
             },
-            Doing::Scale { .. } | Doing::Line { .. } | Doing::Box { .. } => Vec::new(),
+            Doing::Scale { .. } | Doing::Line { .. } | Doing::Time(_) | Doing::Box { .. } => Vec::new(),
         }
     }
 
@@ -707,6 +742,9 @@ impl Going {
 
     fn end(self, desk: &mut Desk, keep: bool) {
         let app = &mut desk.app;
+        if let Some(frame) = self.looked.filter(|_| !app.session.playing) {
+            app.session.frame = frame;
+        }
         let done = match &self.doing {
             Doing::Cut { plan, cut, .. } if keep && !plan.is_empty() => app.cut_clips(*cut, plan),
             Doing::Copy { layers, last, .. } if keep => app.copy_clips(layers, *last),

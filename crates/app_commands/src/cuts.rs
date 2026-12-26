@@ -111,7 +111,7 @@ impl Becomes {
         let mut layer = now.clone();
         let kept = self.kept(cut);
         layer.span = now.span.moved(self.moved);
-        let start = layer.source_time(kept.start.0 as f64, fps);
+        let start = layer.clip_time(kept.start.0 as f64, fps);
         layer.source_start = start - fps.seconds(self.slipped);
         layer.span = kept;
         layer.markers.iter_mut().for_each(|m| m.frame = m.frame + self.moved + self.slipped);

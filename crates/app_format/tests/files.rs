@@ -6,9 +6,9 @@ use app_format::{About, Autosave, FORMAT, FileError, open, read, save, write};
 use app_project::content::{BrushStroke, Contour, Curves, Drawing, Font, Gradient, Path, PathPoint, StyledText};
 use app_project::graph::{AssetLink, Clock, Flat, Flow, IN, NameFacts, OUT, Socket};
 use app_project::{
-    Address, AnyId, CompId, Driver, Edit, EditError, EntryKind, Expression, Family, FileAbout, Filing, Filter, Handle,
-    LayerId, LayerKind, MediaFacts, MediaKind, Name, NewMedia, Place, Prop, Resolution, Rule, ScenePass, SceneSource,
-    SoundAbout, Span, Store, Swing, SwingKind, Thing, Value,
+    Address, AnyId, ClipTime, CompId, Driver, Edit, EditError, EntryKind, Expression, Family, FileAbout, Filing,
+    Filter, Handle, LayerId, LayerKind, MediaFacts, MediaKind, Name, NewMedia, Place, Prop, Resolution, Rule,
+    ScenePass, SceneSource, SoundAbout, Span, Store, Swing, SwingKind, Thing, Value,
 };
 use app_time::{Fps, Frame};
 use serde_json::json;
@@ -115,6 +115,7 @@ fn fill(e: &mut Edit<'_>) -> Result<(), EditError> {
     e.layer(video)?.parent = Some(solid);
     e.layer(nested)?.source_start = 0.5;
     e.layer(nested)?.place = 1;
+    e.layer(nested)?.time = ClipTime::through(&[[0.0, 0.5, 0.0], [0.5, 1.5, 0.1], [1.0, 1.5, 0.0]]).unwrap();
     let position = Address::layer(solid, "position");
     ease_a_movement(e, &position)?;
     let follow = Driver { component: Some(1), source: position, source_component: Some(0) };

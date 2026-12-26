@@ -87,6 +87,8 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `solo` | Some layers alone in the timeline, and in the viewer too unless he says otherwise | same |
 | `group` | A saved choice of layers to see alone. Nothing moves because of it | `crates/app_commands/src/group_cmds.rs` |
 | `cut`, `becomes` | A trim with one of the tools, and what it makes of a clip | `crates/app_commands/src/cuts.rs` |
+| `clip time` | Which moment of the film is seen when in a clip. Points with a straight line between two: `at` = when in the clip, `film` = the moment of the film, both in seconds, `soft` = for how long the speed goes over | `crates/app_project/src/clip_time.rs` |
+| `stretch`, `jump` | The time from one point to the next, with one speed; two points at the same time, so the film skips there | same |
 | `landing` | Where a file or comp he holds would be | `crates/app_commands/src/drop_media.rs` |
 | `range` | What is played of a comp. Its end is the first frame that is not there; what he sees as End is the one before | `crates/app_commands/src/time_cmds.rs` |
 | `command` | Anything the app can do | `crates/app_commands/src/command.rs` |

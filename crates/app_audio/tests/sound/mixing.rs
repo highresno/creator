@@ -2,7 +2,7 @@
 
 use crate::common::{Files, SECONDS, Scene, content, missing, span};
 use app_audio::{BLOCK, MixInput, Mixer, Rate, Stereo};
-use app_project::{Address, Driver, Eval, Expression, Expressions, LayerKind, Name, Value};
+use app_project::{Address, ClipTime, Driver, Eval, Expression, Expressions, LayerKind, Name, Value};
 use app_time::{Fps, Frame};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -291,4 +291,41 @@ fn forty_clips_that_need_another_rate_are_mixed_faster_than_they_play() {
     let took = (0..6).map(|_| once()).min().unwrap();
     println!("1 s of 40 clips took {took:?}");
     assert!(took.as_millis() < 700, "{took:?}");
+}
+
+/// A tone that lasts five seconds, with this time.
+fn timed(path: &str, points: &[[f64; 3]]) -> Vec<f32> {
+    let mut s = Scene::new(FPS, 250);
+    let clip = s.sound(path, span(0, 125));
+    let time = ClipTime::through(points).unwrap();
+    s.edit(|e| e.set_clip_time(clip, &time, None));
+    mix(&s.input(), 0, 240_000)
+}
+
+#[test]
+fn another_speed_is_heard_as_another_pitch_and_backwards_from_the_end() {
+    let crossings = |sound: &[f32]| sound.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count() as i64;
+    for (speed, wanted) in [(0.5, 220), (2.0, 880), (-1.0, 440)] {
+        let from = if speed < 0.0 { 10.0 } else { 0.0 };
+        let sound = timed("48000 tone", &[[0.0, from, 0.0], [5.0, from + 5.0 * speed, 0.0]]);
+        let heard = crossings(&sound[48_000..96_000]);
+        assert!((heard - wanted).abs() < 3, "{speed}: {heard}");
+    }
+    let back = timed("48000 clicks", &[[0.0, 2.5, 0.0], [5.0, 0.0, 0.0]]);
+    let loudest = (24_000..72_000).max_by(|a, b| back[*a].total_cmp(&back[*b])).unwrap();
+    assert!((loudest as i64 - 48_000).abs() < 4, "second 2 at half speed from 2.5: {loudest}");
+}
+
+#[test]
+fn a_freeze_is_silent_and_neither_that_nor_a_jump_clicks() {
+    let sound = timed(
+        "48000 tone",
+        &[[0.0, 0.0, 0.0], [1.0, 1.0, 0.0], [2.0, 1.0, 0.0], [3.0, 2.0, 0.0], [3.0, 7.3003, 0.0], [5.0, 9.3003, 0.0]],
+    );
+    let is_heard = |from: usize| sound[from..from + 4800].iter().any(|s| s.abs() > 0.4);
+    assert!(is_heard(40_000) && is_heard(110_000) && is_heard(150_000));
+    assert!(sound[50_000..94_000].iter().all(|s| s.abs() < 1e-4), "it stands still");
+    // The tone itself goes up to 0.029 from one sample to the next.
+    let most = sound.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+    assert!(most < 0.06, "{most}");
 }

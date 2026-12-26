@@ -18,7 +18,10 @@ mod alone;
 mod files;
 #[path = "every_command/paint.rs"]
 mod paint;
-use files::{add_cutout, add_files, add_film, add_films, add_scenes, add_sounds, add_these};
+use files::{
+    add_cutout, add_files, add_film, add_films, add_scenes, add_sounds, add_these, add_timed, pick_time_points,
+    point_at_the_jump,
+};
 use paint::{add_paint, with_paintings};
 
 fn scene(registry: &Registry, commands: &[&str], then: impl Fn(&mut App)) -> App {
@@ -427,6 +430,16 @@ const SCENES: &[Scene] = &[
     ("a program that updates itself", &[], handed_out),
     ("3D scenes", &["comp.new"], add_scenes),
     ("a film", &["comp.new"], add_film),
+    ("films with another time", &["comp.new"], |a| add_timed(a, 2)),
+    ("a point in the time picked", &["comp.new"], |a| {
+        add_timed(a, 2);
+        pick_time_points(a, false);
+    }),
+    ("the film jumps", &["comp.new"], |a| {
+        add_timed(a, 2);
+        run(a, "speed.jump");
+        point_at_the_jump(a);
+    }),
     ("a cutout that could not be made", &["comp.new"], add_cutout),
     ("3D scenes, no program can be reached", &["comp.new"], |a| {
         add_scenes(a);
@@ -516,6 +529,10 @@ fn change_effects(app: &mut App) {
 }
 
 /// Every picked layer hangs on the lowest one.
+fn pick_first_effects(app: &mut App) {
+    app.session.parts = app.selected().iter().map(|l| l.items.of(Family::Effect)[0].id).collect();
+}
+
 fn tie_to_first(app: &mut App) {
     let first = app.comp().unwrap().draw_order()[0].id;
     app.set_parent(Some(first)).unwrap();
@@ -654,13 +671,10 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
         let files = add_files(a);
         a.session.media.pick([files[0]]);
     };
-    let first_effects = |a: &mut App| {
-        a.session.parts = a.selected().iter().map(|l| l.items.of(Family::Effect)[0].id).collect();
-    };
     let setups: [Setup; _] = [
         (&four("layer.new_solid"), nothing, &["nodes.new_graph"], nothing),
         (&four("layer.new_solid"), nothing, &["effect.gaussian_blur", "effect.gaussian_blur"], change_effects),
-        (&four("layer.new_solid"), nothing, &["effect.gaussian_blur", "effect.gaussian_blur"], first_effects),
+        (&four("layer.new_solid"), nothing, &["effect.gaussian_blur", "effect.gaussian_blur"], pick_first_effects),
         (&four("layer.new_solid"), nothing, &["effect.gaussian_blur"], |a| {
             tie_to_first(a);
             let own = Thing::Layer(a.session.active.unwrap());
@@ -695,6 +709,8 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
         }),
         (&["comp.new"], |a| add_sounds(a, 4), &[], another_file),
         (&["comp.new"], |a| add_films(a, 4), &[], nothing),
+        (&["comp.new"], |a| add_timed(a, 4), &[], nothing),
+        (&["comp.new"], |a| add_timed(a, 4), &["speed.jump"], point_at_the_jump),
         (&four("layer.new_solid"), nothing, &[], nothing),
         (
             &four("layer.new_solid"),

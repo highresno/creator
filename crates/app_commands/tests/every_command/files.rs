@@ -1,8 +1,10 @@
 //! Projects with films, sounds, scenes and cutouts in them.
 
-use app_commands::{App, Pointer, Pressed, ViewTool};
+use app_commands::{App, OnTime, Pointer, Pressed, ViewTool};
 use app_cutout::{CutoutLink, CutoutSetup};
-use app_project::{FileAbout, LayerKind, MediaFacts, MediaKind, Name, NewMedia, ScenePass, SceneSource, Span, Thing};
+use app_project::{
+    ClipTime, FileAbout, LayerKind, MediaFacts, MediaKind, Name, NewMedia, ScenePass, SceneSource, Span, Thing,
+};
 use app_scenes::{SceneLink, SceneProgram, SceneSetup};
 use app_time::Frame;
 use std::sync::Arc;
@@ -61,6 +63,41 @@ pub fn add_films(app: &mut App, count: i64) {
         (0..count).map(clip).collect::<Result<Vec<_>, _>>()
     });
     app.pick(made.unwrap());
+}
+
+/// So many clips of it over each other, which begin at half speed, and all are picked. The playhead is on them.
+pub fn add_timed(app: &mut App, count: i64) {
+    let comp = app.comp().unwrap().id;
+    let facts = MediaFacts { kind: MediaKind::Video, size: [64, 36], fps: None, seconds: 9.0, has_sound: false };
+    let time = ClipTime::through(&[[0.0, 0.0, 0.0], [1.0, 0.5, 0.0], [2.0, 2.5, 0.0], [3.0, 1.0, 0.0]]).unwrap();
+    let made = app.store.edit("add", app.place(), |e| {
+        let media = e.add_media("gone", "/nowhere/gone.mov", facts);
+        let clips = (0..count).map(|_| {
+            let track = e.add_track(comp, None)?;
+            let span = Span { start: Frame(0), end: Frame(10) };
+            let clip = e.add_layer(comp, track, span, LayerKind::Video { media }, Name::Source)?;
+            e.set_clip_time(clip, &time, None)?;
+            Ok(clip)
+        });
+        clips.collect::<Result<Vec<_>, _>>()
+    });
+    app.pick(made.unwrap());
+    let per_second = app.comp().unwrap().fps.per_second();
+    app.go_to(Frame((per_second * 1.5).round() as i64));
+}
+
+/// The second point of the first picked clip, or of all of them.
+pub fn pick_time_points(app: &mut App, all: bool) {
+    let layers: Vec<_> = app.selected().iter().map(|l| l.id).collect();
+    for layer in layers.into_iter().take(if all { usize::MAX } else { 1 }) {
+        app.pick_time(layer, 1, true);
+    }
+}
+
+/// The pointer is on what the first picked clip skips.
+pub fn point_at_the_jump(app: &mut App) {
+    let layer = app.selected()[0].id;
+    app.session.pointed.time = Some((layer, OnTime::Line { stretch: 1, at: 1.0 }));
 }
 
 pub fn add_cutout(app: &mut App) {

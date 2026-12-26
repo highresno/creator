@@ -2,6 +2,7 @@
 //! everything that works on keyframes works on them. A pull changes every picked clip by as much.
 
 use crate::timeline::PickedKey;
+use crate::value_rows::ValueRow;
 use crate::{App, OnLine};
 use app_project::{Address, Edit, EditError, KeyId, LayerId, Prop, Thing, Value};
 use app_time::Frame;
@@ -41,15 +42,20 @@ impl App {
         prop.is_some_and(|p| p.drivers.is_empty() && p.expression.as_ref().is_none_or(|e| !e.enabled))
     }
 
-    /// How high the row with the volume is, on all picked clips when this is one of them.
-    pub fn set_row_height(&mut self, layer: LayerId, height: f32) {
+    /// How high the row with the volume or with the time is, on all picked clips when this is one of them.
+    pub fn set_row_height(&mut self, layer: LayerId, row: &ValueRow, height: f32) {
         let all = if self.session.picked.contains(&layer) { self.session.picked.clone() } else { [layer].into() };
-        self.session.timeline.heights.extend(all.into_iter().map(|l| (l, height)));
+        let timeline = &mut self.session.timeline;
+        let own = if *row == ValueRow::Time { &mut timeline.time_heights } else { &mut timeline.heights };
+        own.extend(all.into_iter().map(|l| (l, height)));
     }
 
     /// Backspace on what the pointer is on.
     pub fn reset_pointed(&mut self) -> Result<(), EditError> {
         let pointed = self.session.pointed.clone();
+        if let Some((layer, on)) = pointed.time {
+            return self.reset_pointed_time(layer, on);
+        }
         let Some(at) = pointed.value else { return Ok(()) };
         match pointed.line {
             Some(OnLine::Point(key)) => self.reset_points(&at, key),

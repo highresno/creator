@@ -3,7 +3,9 @@
 use super::{Done, Given, When, Work, said};
 use crate::refs::written;
 use app_commands::{NewLayer, NewText, add_media_layer, add_new_layer, place_text};
-use app_project::{AnyId, ColorView, CompId, CopyTo, LABEL_COLORS, LayerId, LayerKind, Name, Span, Thing, TrackId};
+use app_project::{
+    AnyId, ClipTime, ColorView, CompId, CopyTo, LABEL_COLORS, LayerId, LayerKind, Name, Span, Thing, TrackId,
+};
 use app_time::{Fps, Frame};
 use serde::Deserialize;
 use std::sync::Arc;
@@ -74,6 +76,9 @@ pub struct SetLayer {
     muted: Option<bool>,
     sound_off: Option<bool>,
     color: Option<String>,
+    /// The seconds from the start of the clip, the second of its film that is seen then, and for how many seconds the
+    /// speed goes over softly.
+    time: Option<Vec<Vec<f64>>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -452,8 +457,35 @@ impl SetLayer {
         if let Some(color) = color {
             layer.color = color;
         }
-        Ok(())
+        self.time.as_deref().map_or(Ok(()), |time| give_time(work, id, time))
     }
+}
+
+/// The clip gets longer or shorter with it, but never over the next one on its track.
+fn give_time(work: &mut Work<'_, '_>, id: LayerId, time: &[Vec<f64>]) -> Done {
+    let project = work.edit.project();
+    let comp = project.comp_of(Thing::Layer(id)).ok_or("the layer is in no comp")?;
+    let layer = comp.layer(id).filter(|l| l.kind.has_time()).ok_or("only a film, a sound or a comp has a time")?;
+    let now = layer.time_now(comp.fps);
+    let begins = now.ends()[0];
+    let film = project.source_seconds(layer).unwrap_or(f64::INFINITY);
+    let point = |p: &Vec<f64>| match p.as_slice() {
+        [at, film] => Some([begins + at, *film, 0.0]),
+        [at, film, soft] => Some([begins + at, *film, *soft]),
+        _ => None,
+    };
+    let all: Vec<_> = time.iter().filter_map(point).collect();
+    if let Some(p) = all.iter().find(|p| p[1] < 0.0 || p[1] > film + 1e-3) {
+        return Err(format!("time: second {} is not in what it shows, which is {film:.2} seconds long", p[1]));
+    }
+    let is_whole = all.len() == time.len() && all.first().is_some_and(|p| p[0] == begins);
+    let new = ClipTime::through(&all).filter(|_| is_whole);
+    let new = new
+        .ok_or("time must be two or more [second in the clip, second of its film], in order, the first at 0")?
+        .unlike(&now);
+    let others = comp.layers().filter(|l| l.track == layer.track && l.id != id);
+    let next = others.map(|l| l.span.start).filter(|s| *s >= layer.span.end).min();
+    work.edit.set_clip_time(id, &new, next).map_err(said)
 }
 
 impl Move {

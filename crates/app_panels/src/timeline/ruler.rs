@@ -152,10 +152,11 @@ pub fn range_fields(ui: &mut Ui, desk: &mut Desk, head: Rect) -> f32 {
 
 /// Lines and numbers for time. `first` = the frame at the left edge, `middle` = the height of the numbers.
 pub fn ticks(painter: &Painter, rect: Rect, (first, scale): (f64, f64), base: i64, color: Color32, middle: f32) {
-    let [large, small] = ruler_steps(scale, base);
+    let [large, small] = ruler_steps(scale.abs(), base);
     let x = |frame: i64| rect.left() + ((frame as f64 - first) * scale).round() as f32;
-    let last = (first + f64::from(rect.width()) / scale).ceil() as i64;
-    let mut frame = (first / small as f64).floor() as i64 * small;
+    let far = first + f64::from(rect.width()) / scale;
+    let last = first.max(far).ceil() as i64;
+    let mut frame = (first.min(far) / small as f64).floor() as i64 * small;
     while frame <= last {
         let numbered = frame % large == 0;
         let tall = if numbered { 8.0 } else { 4.0 };

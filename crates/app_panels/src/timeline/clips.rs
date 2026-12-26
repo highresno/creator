@@ -3,7 +3,8 @@
 use super::markers;
 use super::rows::Holds;
 use super::ruler::ticks;
-use super::sight::{Clip, Sight};
+use super::sight::{Clip, Hit, Sight};
+use super::time_row;
 use super::waves::{self, Look};
 use crate::thumb::thumb;
 use app_commands::cuts::End;
@@ -28,6 +29,8 @@ pub struct Lit {
     pub key: Option<KeyId>,
     /// The line over time under the pointer, and on which frame.
     pub line: Option<(Address, Frame)>,
+    /// What is under the pointer in the row with the time of a clip.
+    pub time: Option<Hit>,
     /// These show the time of their own source and not their name.
     pub ruled: BTreeSet<app_project::LayerId>,
 }
@@ -50,6 +53,9 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit)
         source_ruler(&seen, sight, layer, rect);
     } else {
         contents(ui, desk, sight, clip, shade);
+    }
+    if clip.ends[1] {
+        time_row::on_clip(ui, desk, sight, clip);
     }
     if sight.shows_keys {
         sum_keys(&seen, desk, sight, clip);
@@ -309,17 +315,31 @@ fn trim_light(painter: &Painter, rect: Rect, end: End) {
     painter.rect_filled(bar, tokens::SQUARE, tokens::accent());
 }
 
-/// The time in its own source. A still counts from its own beginning.
+/// The time in its own source, at the speed it is seen. A still counts from its own beginning.
 pub fn source_ruler(painter: &Painter, sight: &Sight, layer: &Layer, rect: Rect) {
     let fps = sight.comp.fps;
-    let has_time = matches!(layer.kind, LayerKind::Video { .. } | LayerKind::Audio { .. } | LayerKind::Comp { .. });
-    let first = if has_time { layer.source_start * fps.per_second() } else { 0.0 };
     let seen = rect.intersect(sight.room);
-    if seen.width() < 1.0 {
-        return;
+    let part = |seen: Rect, from: f64, speed: f64| {
+        // So slow that nothing would be read there, or it stands still.
+        if seen.width() >= 1.0 && speed.abs() > 1e-3 {
+            let scale = sight.view.scale / speed;
+            ticks(painter, seen, (from, scale), fps.timecode_base(), tokens::TEXT, rect.center().y);
+        }
+    };
+    let first = sight.frame(seen.left());
+    if !layer.kind.has_time() {
+        return part(seen, first - layer.span.start.0 as f64, 1.0);
     }
-    let from = first + sight.frame(seen.left()) - layer.span.start.0 as f64;
-    ticks(painter, seen, (from, sight.view.scale), fps.timecode_base(), tokens::TEXT, rect.center().y);
+    if layer.time.is_plain() {
+        return part(seen, layer.source_time(first, fps) * fps.per_second(), 1.0);
+    }
+    for stretch in layer.time_now(fps).stretches().filter(|s| !s.is_jump()) {
+        let [from, to] = [stretch.from.at, stretch.to.at].map(|at| sight.x(layer.frame_of(at, fps)));
+        let seen = seen.with_min_x(from.max(seen.left())).with_max_x(to.min(seen.right()));
+        let begins =
+            stretch.from.film * fps.per_second() + f64::from(seen.left() - from) / sight.view.scale * stretch.speed();
+        part(seen, begins, stretch.speed());
+    }
 }
 
 /// Where the razor would cut.

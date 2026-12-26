@@ -71,6 +71,7 @@ impl App {
             std::mem::swap(&mut timeline.rows, rows);
             // No key may do something to keyframes he no longer sees: other rows are open now.
             self.session.keys.clear();
+            self.session.timeline.times.clear();
         }
     }
 }

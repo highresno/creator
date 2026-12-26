@@ -65,7 +65,7 @@ impl App {
     ) -> bool {
         let project = self.store.project();
         let Some(outer) = project.comp(now.comp) else { return true };
-        let frame = inner.frame_inside(layer.source_time(now.frame, outer.fps));
+        let frame = inner.frame_inside(layer.picture_time(now.frame, outer.fps));
         if !inner.range.holds(frame) {
             return false;
         }
@@ -113,7 +113,7 @@ impl App {
             return true;
         }
         // Before the film begins there is nothing.
-        let Some(frame) = item.frame_at(layer.source_time(now.frame, comp.fps)) else { return false };
+        let Some(frame) = item.frame_at(layer.picture_time(now.frame, comp.fps)) else { return false };
         let (profile, soft) = item.color();
         let path = Path::new(&item.path).into();
         let Some(Ok(picture)) = small.peek(&SmallWant { path, frame, longest: LOOK, profile: profile.code, soft })

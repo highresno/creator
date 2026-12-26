@@ -34,6 +34,7 @@ fn all() -> Vec<Command> {
         crate::layer_cmds::commands(),
         crate::scenes::commands(),
         crate::space_cmds::commands(),
+        crate::speed_cmds::commands(),
         crate::layout_cmds::commands(),
         crate::marker_cmds::commands(),
         crate::mask_cmds::commands(),

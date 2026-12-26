@@ -1,6 +1,7 @@
 //! What is picked, open and chosen in the timeline, beside layers. Like the rest of `Session` it is never saved with
 //! the project and never an undo step.
 
+use crate::speeds::TimePick;
 use crate::value_rows::{OpenRows, shared_values};
 use crate::{App, Gap};
 use app_project::{
@@ -85,6 +86,8 @@ pub struct Timeline {
     pub markers: BTreeSet<MarkerId>,
     /// May hold gaps that are gone; ask [`App::picked_gaps`].
     pub gaps: Vec<Gap>,
+    /// Points in the time of clips. May hold some that are gone; ask [`App::picked_times`].
+    pub times: BTreeSet<TimePick>,
     pub aim: Option<Aim>,
     pub solo: Solo,
     /// The tracks he has opened or closed: an open one has a row for each layer, and there they may lie over each
@@ -98,6 +101,8 @@ pub struct Timeline {
     pub away: Folded,
     /// How high he has made the row with the volume of a layer.
     pub heights: BTreeMap<LayerId, f32>,
+    /// The same for the row with its time.
+    pub time_heights: BTreeMap<LayerId, f32>,
     pub show_groups: bool,
     /// The group he last clicked: what the commands for groups work on.
     pub group: Option<GroupId>,
@@ -123,6 +128,7 @@ pub struct Picked {
     pub markers: BTreeSet<MarkerId>,
     pub tracks: BTreeSet<TrackId>,
     pub gaps: Vec<Gap>,
+    pub times: BTreeSet<TimePick>,
 }
 
 /// Clips as they were when they were copied.
@@ -263,6 +269,7 @@ impl App {
             markers: timeline.markers.clone(),
             tracks: timeline.tracks.clone(),
             gaps: timeline.gaps.clone(),
+            times: timeline.times.clone(),
         }
     }
 
@@ -273,6 +280,7 @@ impl App {
         self.session.timeline.markers.clone_from(&was.markers);
         self.session.timeline.tracks.clone_from(&was.tracks);
         self.session.timeline.gaps.clone_from(&was.gaps);
+        self.session.timeline.times.clone_from(&was.times);
     }
 
     pub fn pick_marker(&mut self, marker: MarkerId, more: bool) {
@@ -286,6 +294,7 @@ impl App {
         markers.insert(marker);
         self.session.keys.clear();
         self.session.timeline.gaps.clear();
+        self.session.timeline.times.clear();
     }
 
     /// Lets go of what is gone after undo or another comp, so nothing works on things that are not there.
@@ -304,6 +313,8 @@ impl App {
             self.session.timeline.markers = markers;
             let seen = self.picked_keys().into_iter().filter(|k| self.shows_value(&k.at));
             self.session.keys = seen.map(|k| k.key).collect();
+            let times = self.picked_times().into_iter();
+            self.session.timeline.times = times.flat_map(|(l, ids)| ids.into_iter().map(move |id| (l, id))).collect();
         }
         self.follow_groups();
     }

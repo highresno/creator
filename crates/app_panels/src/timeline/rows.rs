@@ -115,12 +115,13 @@ pub fn list<'a>(app: &App, comp: &'a Comp) -> Vec<Holds> {
     out
 }
 
-/// The row with a sound is as high as he has made it. All others are alike.
+/// The rows with a sound and with a time are as high as he has made them. All others are alike.
 fn height_of(app: &App, layer: &Layer, row: &ValueRow) -> f32 {
     match row {
         ValueRow::Value { at, .. } if has_speaker(app.store.project(), layer, at) => {
             app.session.timeline.heights.get(&layer.id).copied().unwrap_or(tokens::SOUND_ROW)
         }
+        ValueRow::Time => app.session.timeline.time_heights.get(&layer.id).copied().unwrap_or(tokens::TIME_ROW),
         _ => tokens::SUB_ROW,
     }
 }

@@ -121,7 +121,7 @@ impl App {
         if !layer.span.contains(self.session.frame) {
             return None;
         }
-        let seconds = layer.source_time(self.session.frame.0 as f64, self.comp()?.fps);
+        let seconds = layer.picture_time(self.session.frame.0 as f64, self.comp()?.fps);
         let frame = self.store.project().media_item(media)?.frame_at(seconds)?.0;
         Some(Place { frame, to_comp: self.seen_matrix(layer.id)? })
     }

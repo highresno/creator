@@ -363,6 +363,12 @@ const INSTEAD: &[Instead] = &[
     Instead {
         panel: Panel::Timeline,
         command: "layer.delete",
+        instead: "speed.delete",
+        when: |a| !a.picked_times().is_empty(),
+    },
+    Instead {
+        panel: Panel::Timeline,
+        command: "layer.delete",
         instead: "layer.close_gap",
         when: |a| !a.picked_gaps().is_empty(),
     },

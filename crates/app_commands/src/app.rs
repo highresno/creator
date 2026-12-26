@@ -113,6 +113,8 @@ pub struct Pointed {
     pub name: Option<Thing>,
     /// The layer under the pointer, by its clip or its picture. Panels say it, also while something is dragged.
     pub layer: Option<LayerId>,
+    /// It is in the row with the time of a clip.
+    pub time: Option<(LayerId, crate::OnTime)>,
 }
 
 /// Where on the line of a value the pointer is.
@@ -257,6 +259,8 @@ pub enum ViewRequest {
     LookFrom(Side),
     /// The camera goes to where he looks from.
     CameraHere,
+    /// Type a speed or a place in the film, in the row with the time of a clip.
+    TypeTime(LayerId, crate::OnTime),
     /// Which value of the picked layers gets a keyframe.
     OpenKeyMenu,
     /// How the light of the comp is shown on a screen.
@@ -611,6 +615,7 @@ impl App {
         self.session.timeline.markers.clear();
         self.session.timeline.tracks.clear();
         self.session.timeline.gaps.clear();
+        self.session.timeline.times.clear();
     }
 
     /// The effect of the active layer that Properties shows, `None` for its Transform.

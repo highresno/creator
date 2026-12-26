@@ -531,15 +531,15 @@ impl Project {
         }
     }
 
-    /// Where in its comp the source of a clip begins and ends, whatever the clip shows of it. A frame that is partly
-    /// there counts. `None` = it has no time of its own, or nobody knows how long it is.
+    /// Where in its comp the source of a clip begins and ends, whatever the clip shows of it, when it goes on as it does
+    /// at the ends of the clip. A frame that is partly there counts. `None` = it has no time of its own, or nobody knows how long it is.
     pub fn source_span(&self, layer: &Layer, fps: Fps) -> Option<Span> {
         let long = self.source_seconds(layer).filter(|s| *s > 0.0)?;
-        let at = |seconds: f64| {
-            let frames = (seconds - layer.source_start) * fps.per_second();
-            layer.span.start + Frame((frames - 1e-3).ceil() as i64)
-        };
-        Some(Span { start: at(0.0), end: at(long) })
+        /// Where a clip that stands still at an end is let out to: farther than any comp.
+        const FAR: f64 = 1e12;
+        let at = |time: f64| Frame((layer.frame_of(time, fps).clamp(-FAR, FAR) - 1e-3).ceil() as i64);
+        let [start, end] = layer.time.reach(long).map(at);
+        Some(Span { start, end })
     }
 
     /// How far the ends of a clip may be let out. The one place that says so. A clip that already reaches past its

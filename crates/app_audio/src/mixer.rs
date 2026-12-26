@@ -109,7 +109,9 @@ impl Pass<'_> {
                     let Some(media) = self.eval.media_of(layer) else { continue };
                     let item = self.eval.project().media_item(media).filter(|m| m.facts.has_sound);
                     let Some(item) = item else { continue };
-                    if let Err(fault) = self.read_file(item, &times, &mut sound) {
+                    let beside = [(0, 1), (POINTS - 1, POINTS - 2)].map(|(end, next)| 2.0 * frames[end] - frames[next]);
+                    let beside = beside.map(|f| layer.source_time(f, comp.fps));
+                    if let Err(fault) = self.read_file(item, (&times, beside), &mut sound) {
                         self.faults.insert(media, fault);
                         continue;
                     }
@@ -157,7 +159,13 @@ impl Pass<'_> {
         volume.iter().any(|v| *v > 0.0).then_some(volume)
     }
 
-    fn read_file(&mut self, item: &MediaItem, times: &Points, out: &mut Block) -> Result<(), MediaError> {
+    /// `beside`: the times one step before the block and one after it, so it goes softly over from one to the next.
+    fn read_file(
+        &mut self,
+        item: &MediaItem,
+        (times, beside): (&Points, [f64; 2]),
+        out: &mut Block,
+    ) -> Result<(), MediaError> {
         let (facts, rate) = sound_facts(&*self.mixer.reader, item)?;
         let places = times.map(|t| t * rate.per_second());
         let ends = [places[0], places[POINTS - 1]];
@@ -168,15 +176,60 @@ impl Pass<'_> {
         let mut stretch = |ends, out: &mut [Stereo]| {
             self.mixer.resampler.stretch(ends, out, |first, buffer| read_stereo(&*reader, item, &facts, first, buffer))
         };
-        if is_even(&places) {
+        let usual = STEP as f64 * rate.per_second() / self.mixer.rate.per_second();
+        let [before, after] = beside.map(|t| t * rate.per_second());
+        let around: Vec<f64> = std::iter::once(before).chain(places).chain([after]).collect();
+        let steps: Vec<f64> = around.windows(2).map(|w| w[1] - w[0]).collect();
+        if is_even(&places) && steps.iter().all(|s| is_heard(s / usual)) {
             return stretch(ends, out);
         }
-        for (ends, part) in places.windows(2).zip(out.chunks_mut(STEP)) {
-            if let [start, end] = ends {
-                stretch([*start, *end], part)?;
+        for ((places, steps), part) in around.windows(2).skip(1).zip(steps.windows(3)).zip(out.chunks_mut(STEP)) {
+            let (&[start, end], &[before, now, after]) = (places, steps) else { continue };
+            let [before_is, now_is, after_is] = [before, now, after].map(|s| is_heard(s / usual));
+            if now_is {
+                stretch([start, end], part)?;
+                fade(part, [before_is || is_jump(before / usual), after_is || is_jump(after / usual)]);
+            } else if is_jump(now / usual) {
+                // What came before goes on while it is faded out, and what comes after is faded in.
+                let mut next = [[0.0; 2]; STEP];
+                if before_is {
+                    stretch([start, start + before], part)?;
+                    fade(part, [true, false]);
+                }
+                if after_is {
+                    stretch([end - after, end], &mut next)?;
+                    fade(&mut next, [false, true]);
+                }
+                for (to, more) in part.iter_mut().zip(next) {
+                    *to = [to[0] + more[0], to[1] + more[1]];
+                }
             }
         }
         Ok(())
+    }
+}
+
+/// Faster than this it is a jump in the film, and slower than the other it stands still. 1 = as it was recorded.
+const HEARD: [f64; 2] = [0.02, 16.0];
+
+fn is_heard(speed: f64) -> bool {
+    (HEARD[0]..=HEARD[1]).contains(&speed.abs())
+}
+
+fn is_jump(speed: f64) -> bool {
+    speed.abs() > HEARD[1]
+}
+
+/// Up from nothing at an end that is not on, or down to it.
+fn fade(part: &mut [Stereo], on: [bool; 2]) {
+    let [from, to] = on.map(|on| if on { 1.0 } else { 0.0 });
+    if from + to == 2.0 {
+        return;
+    }
+    let long = part.len() as f32;
+    for (i, sample) in part.iter_mut().enumerate() {
+        let loud = from + (to - from) * i as f32 / long;
+        *sample = sample.map(|s| s * loud);
     }
 }
 

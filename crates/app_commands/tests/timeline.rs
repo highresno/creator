@@ -294,6 +294,7 @@ fn rows(b: &Bench, layer: LayerId) -> Vec<String> {
     let rows = b.app.rows_of(b.app.store.project().layer(layer).unwrap());
     let name = |row: &ValueRow| match row {
         ValueRow::Value { at, .. } => at.param.as_str().to_owned(),
+        ValueRow::Time => "time".to_owned(),
         ValueRow::Group { group, .. } => format!("{group:?}"),
     };
     rows.iter().map(name).collect()

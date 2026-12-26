@@ -39,6 +39,15 @@ command.file.open_project	4	not_verified	video_app/tests/window/files.rs::files_
 command.file.save_project_as	4	not_verified	video_app/tests/window/files.rs::files_let_go_over_the_window_go_into_the_media_and_a_project_is_opened
 command.name.number	4	not_verified	video_app/tests/window/fields.rs::picked_layers_are_numbered_from_the_menu_of_the_name
 command.name.reset	4	not_verified	video_app/tests/window/parts.rs::an_effect_is_renamed_from_its_menu_and_backspace_brings_its_name_back
+command.speed.delete	5	not_verified	app_commands/tests/speeds.rs::several_points_are_picked_moved_and_deleted_together
+command.speed.freeze	5	not_verified	app_commands/tests/speeds.rs::the_picture_stands_still_from_the_playhead_and_goes_on
+command.speed.jump	5	not_verified	app_commands/tests/speeds.rs::he_types_back_and_forth_from_the_end
+command.speed.normal	5	not_verified	app_commands/tests/speeds.rs::the_picture_stands_still_from_the_playhead_and_goes_on
+command.speed.place	5	not_verified	video_app/tests/window/speeds.rs::he_types_a_place_and_a_speed
+command.speed.play	5	not_verified	app_commands/tests/speeds.rs::he_types_back_and_forth_from_the_end
+command.speed.reverse	5	not_verified	app_commands/tests/speeds.rs::backwards_shows_the_same_film_the_other_way_and_back_again
+command.speed.show	5	not_verified	video_app/tests/window/speeds.rs::the_menu_on_the_clip_opens_the_row
+command.speed.type	5	not_verified	video_app/tests/window/speeds.rs::he_types_a_place_and_a_speed
 command.value.copy_expression	4	not_verified	video_app/tests/window/code_tools.rs::code_is_copied_to_the_same_value_of_all_picked_layers
 command.value.copy_value	4	not_verified	video_app/tests/window/parts.rs::a_value_is_copied_followed_and_let_go_again
 command.value.expression	4	not_verified	video_app/tests/window/parts.rs::code_on_a_value_is_turned_off_and_on_made_into_keys_and_taken_away

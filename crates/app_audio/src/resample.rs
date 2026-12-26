@@ -15,6 +15,9 @@ const SLOPE: f64 = 0.95;
 /// Faster than this it is only noise; the filter would grow without end.
 const MAX_SPEED: f64 = 64.0;
 
+/// How many filters there are from one speed to twice that.
+const GRADES: f64 = 32.0;
+
 /// A low-pass filter of one speed: a windowed sinc.
 struct Filter {
     half: i64,
@@ -79,7 +82,7 @@ fn bessel(x: f64) -> f64 {
 
 #[derive(Default)]
 pub(crate) struct Resampler {
-    /// By speed, in 1/1024.
+    /// By speed: `GRADES` of them for twice as fast.
     filters: BTreeMap<u32, Filter>,
 }
 
@@ -105,8 +108,9 @@ impl Resampler {
         if whole(start) && whole(end) && end.round() - start.round() == out.len() as f64 {
             return read(start.round() as i64, out);
         }
-        let grade = (speed.max(1.0) * 1024.0).round() as u32;
-        let filter = self.filters.entry(grade).or_insert_with(|| Filter::new(f64::from(grade) / 1024.0));
+        // The next one up: while the speed goes over from one to another there would else be a filter for every moment.
+        let grade = (speed.max(1.0).log2() * GRADES - 1e-6).ceil() as u32;
+        let filter = self.filters.entry(grade).or_insert_with(|| Filter::new(2_f64.powf(f64::from(grade) / GRADES)));
         let first = start.min(end).floor() as i64 + 1 - filter.half;
         let last = start.max(end).floor() as i64 + 1 + filter.half;
         let mut source = vec![[0.0; 2]; usize::try_from(last - first).unwrap_or(0)];

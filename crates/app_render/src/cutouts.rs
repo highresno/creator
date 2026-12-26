@@ -40,7 +40,7 @@ impl Stage<'_> {
             return None;
         }
         let film = project.media_item(media)?;
-        let frame = film.frame_at(layer.source_time(moment.frame, comp.fps))?;
+        let frame = film.frame_at(layer.picture_time(moment.frame, comp.fps))?;
         let ask = CoverAsk { item: film, hints, edge, frame };
         let texture = self.films.cover(self.passes, self.sources.media.as_ref(), (item.id, &ask))?;
         let ([w, h], [across, down]) = (film.facts.size.map(f64::from), texture.size().map(f64::from));

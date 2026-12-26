@@ -4,11 +4,11 @@
 use super::covered::{Piece, pieces, runs};
 use super::rows::{Holds, Row, Rows, is_unfolded};
 use super::view::View;
-use super::{volume, ways};
+use super::{time_row, volume, ways};
 use app_commands::cuts::{Becomes, Cut, End};
 use app_commands::eases::has_a_way;
 use app_commands::value_rows::{ValueRow, has_speaker};
-use app_commands::{App, Gap, Mode, drawings_on};
+use app_commands::{App, Gap, Mode, OnTime, drawings_on};
 use app_project::{Address, Comp, Key, KeyId, Layer, LayerId, Marker, MarkerId, Project, Prop, Span, Thing, TrackId};
 use app_time::Frame;
 use app_ui_kit::paint::{dashes, hairline};
@@ -82,6 +82,10 @@ pub enum Hit {
         at: Address,
         frame: Frame,
     },
+    /// On the line with the time of a clip, on a point of it or on a speed.
+    Time(LayerId, OnTime),
+    /// A handle that says how soft this point is.
+    Soft(LayerId, u32),
     /// Between two keys of a value.
     Way {
         layer: LayerId,
@@ -336,6 +340,9 @@ impl Sight {
                 () if clip.ends[1] && at.x > clip.rect.right() - near => Hit::End(clip.layer.id, End::Finish),
                 () => Hit::Clip(clip.layer.id),
             };
+        }
+        if let Some(hit) = time_row::hit(app, self, at) {
+            return hit;
         }
         if let Some(line) = self.lines().find(|(.., strip)| strip.contains(at)) {
             return if line.0.locked { Hit::Locked } else { volume::hit(app, self, line, at) };

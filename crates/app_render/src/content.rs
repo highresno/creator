@@ -80,8 +80,8 @@ impl Stage<'_> {
             LayerKind::Image { .. } | LayerKind::Video { .. } => {
                 let item = self.eval.project().media_item(self.eval.media_of(layer)?)?;
                 let fitted = Fitted::of(item, size);
-                let seconds = layer.source_time(moment.frame, comp.fps);
-                let step = layer.source_time(moment.frame + 1.0, comp.fps) - seconds;
+                let seconds = layer.picture_time(moment.frame, comp.fps);
+                let step = layer.picture_time(moment.frame + 1.0, comp.fps) - seconds;
                 // A graph works with the numbers themselves.
                 let to_look_at = !self.look.effects(layer).any(|e| e.kind.as_str() == GRAPH_EFFECT);
                 let detail = detail_for(scale * fitted.scale);
@@ -95,7 +95,7 @@ impl Stage<'_> {
                     return None;
                 }
                 let shown = self.eval.project().comp(*inner)?;
-                let frame = shown.frame_inside(layer.source_time(moment.frame, comp.fps));
+                let frame = shown.frame_inside(layer.picture_time(moment.frame, comp.fps));
                 if !shown.range.holds(frame) {
                     return None;
                 }

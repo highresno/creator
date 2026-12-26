@@ -139,6 +139,9 @@ fn belongs(desk: &Desk, id: &str) -> bool {
         | "asset.make_own"
         | "asset.update"
         | "asset.edit" => desk.why_not(id).is_none(),
+        "speed.show" | "speed.type" | "speed.reverse" | "speed.freeze" | "speed.normal" => {
+            !desk.app.timed().is_empty() && desk.why_not("speed.show").is_none()
+        }
         "name.number" => desk.app.selected().len() > 1,
         _ => desk.commands.get(id).is_some(),
     }

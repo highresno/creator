@@ -42,6 +42,7 @@ mod scenes;
 mod settings;
 mod small_things;
 mod space;
+mod speeds;
 mod timeline;
 mod timeline_ends;
 mod timeline_open;

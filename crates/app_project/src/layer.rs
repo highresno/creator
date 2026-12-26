@@ -1,5 +1,5 @@
 use crate::schema::{self, ParamSpec};
-use crate::{CompId, Items, LayerId, Marker, MediaId, Name, ParamSet, TrackId};
+use crate::{ClipTime, CompId, Items, LayerId, Marker, MediaId, Name, ParamSet, TrackId};
 use app_time::{Fps, Frame};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -76,6 +76,11 @@ impl LayerKind {
         !matches!(self, Self::Audio { .. } | Self::Empty | Self::Camera)
     }
 
+    /// It shows something that goes on by itself, so its speed can be another.
+    pub fn has_time(&self) -> bool {
+        matches!(self, Self::Video { .. } | Self::Audio { .. } | Self::Comp { .. })
+    }
+
     /// The code name of the kind, for names, icons and search.
     pub fn code(&self) -> &'static str {
         match self {
@@ -129,10 +134,13 @@ pub struct Layer {
     #[serde(default, skip_serializing_if = "is_zero")]
     pub place: u32,
     pub span: Span,
-    /// Where in the source `span.start` is, in seconds. Seconds, because the source has its own frame rate.
-    /// Never count with it yourself: ask `Layer::source_time`.
+    /// Where in its own time (`Layer::clip_time`) `span.start` is, in seconds. Seconds, because the source has its own
+    /// frame rate. Never count with it yourself: ask `Layer::source_time`.
     #[serde(default)]
     pub source_start: f64,
+    /// Which moment of the source is seen when. Only `Edit::set_clip_time` writes it.
+    #[serde(default, skip_serializing_if = "ClipTime::is_plain")]
+    pub time: ClipTime,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<LayerId>,
     /// Out of the result: no picture and no sound.
@@ -181,16 +189,47 @@ impl Layer {
         std::iter::once(&mut self.params).chain(self.items.all_mut().map(|(_, i)| &mut i.params))
     }
 
-    /// The moment in the source, in seconds, that is on screen at `frame` of the comp. The ONE place for this, for
-    /// picture, sound, thumbnails, nested comps and export; speed belongs here when it comes.
-    pub fn source_time(&self, frame: f64, comp: Fps) -> f64 {
+    /// The time of the clip itself, in seconds, at `frame` of the comp. It goes on evenly whatever the film does, and
+    /// what is done to the ends of a clip only changes where on it they are.
+    pub fn clip_time(&self, frame: f64, comp: Fps) -> f64 {
         self.source_start + (frame - self.span.start.0 as f64) / comp.per_second()
     }
 
-    /// The other way: the frame of the comp on which this moment in the source is on screen. A hair beside a whole frame
-    /// is that frame, or a keyframe that holds would come one too late.
+    /// The way back from `source_time`: the first frame of the comp on which this moment in the source is on screen. A
+    /// hair beside a whole frame is that frame, or a keyframe that holds would come one too late.
     pub fn frame_showing(&self, source_time: f64, comp: Fps) -> f64 {
-        let frame = self.span.start.0 as f64 + (source_time - self.source_start) * comp.per_second();
+        let ends = [self.span.start, self.span.end].map(|f| self.clip_time(f.0 as f64, comp));
+        let time = if self.time.is_plain() { source_time } else { self.time.first_time(source_time, ends) };
+        let frame = self.frame_of(time, comp);
         if (frame - frame.round()).abs() < 1e-6 { frame.round() } else { frame }
+    }
+
+    /// The frame of the comp at a time of the clip: the way back from `clip_time`.
+    pub fn frame_of(&self, time: f64, comp: Fps) -> f64 {
+        self.span.start.0 as f64 + (time - self.source_start) * comp.per_second()
+    }
+
+    /// The moment in the source, in seconds, that is on screen at `frame` of the comp. The ONE place for this, for
+    /// picture, sound, thumbnails, nested comps and export.
+    pub fn source_time(&self, frame: f64, comp: Fps) -> f64 {
+        self.time.film(self.clip_time(frame, comp))
+    }
+
+    /// The moment in the source whose picture is on screen at `frame`: what a frame of a film or a comp is found by. It
+    /// differs from `source_time` only where the film goes backwards. See `ClipTime::picture`.
+    pub fn picture_time(&self, frame: f64, comp: Fps) -> f64 {
+        self.time.picture(self.clip_time(frame, comp))
+    }
+
+    /// The first and the last moment of the source that is seen from one frame to another. With another speed these need
+    /// not be the ones at the two frames.
+    pub fn source_between(&self, from: f64, to: f64, comp: Fps) -> [f64; 2] {
+        self.time.film_between(self.clip_time(from, comp), self.clip_time(to, comp))
+    }
+
+    /// Its time as he sees it, with a point at each end of the clip. See `ClipTime::over`.
+    pub fn time_now(&self, comp: Fps) -> ClipTime {
+        let [from, to] = [self.span.start, self.span.end].map(|f| self.clip_time(f.0 as f64, comp));
+        self.time.over(from, to)
     }
 }

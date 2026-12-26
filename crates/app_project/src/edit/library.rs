@@ -3,8 +3,8 @@
 use super::Edit;
 use crate::refs::Refs;
 use crate::{
-    AnyId, Bin, BinId, ColorChoice, CompId, EditError, Filing, Filter, Home, LayerId, LayerKind, MediaId, MediaItem,
-    MediaKind, Name, NewMedia, Rule, SceneSource, SmartBin, SmartBinId, Thing, Value, schema,
+    AnyId, Bin, BinId, ClipTime, ColorChoice, CompId, EditError, Filing, Filter, Home, LayerId, LayerKind, MediaId,
+    MediaItem, MediaKind, Name, NewMedia, Rule, SceneSource, SmartBin, SmartBinId, Thing, Value, schema,
 };
 use app_time::Frame;
 use std::collections::BTreeSet;
@@ -110,8 +110,13 @@ impl Edit<'_> {
 
     /// The new kind with the values it has, and the anchor on the same spot of the new picture.
     fn fit_source(&mut self, id: LayerId, kind: LayerKind, old: [f64; 2]) -> Result<(), EditError> {
+        let fps = self.project.fps_of(Thing::Layer(id)).ok_or(EditError::Missing("the layer"))?;
         let layer = self.layer(id)?;
         layer.kind = kind;
+        if !layer.kind.has_time() {
+            layer.source_start = layer.source_time(layer.span.start.0 as f64, fps);
+            layer.time = ClipTime::default();
+        }
         let known: BTreeSet<_> = schema::layer_params(&layer.kind).map(|s| s.key.to_string()).collect();
         layer.params.keep(|key| known.contains(key));
         let sizes = self.sizes(Thing::Layer(id))?;

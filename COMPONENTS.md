@@ -307,6 +307,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | What clips do to others where he puts them: cut them, lie over them or stand beside them | `Edit::lay` with `Lands`, `Edit::put_between` | `crates/app_project/src/edit/stack.rs` |
 | Where clips and rows of the timeline are, for drawing and for the pointer | `Sight`, `rows::list` | `crates/app_panels/src/timeline/` |
 | A value drawn as a line over time, with its keyframes as points: the volume | `App::{add_points, pull_line, move_points, reset_points}` do it, `timeline/volume.rs` draws and hits | `crates/app_commands/src/levels.rs`, `crates/app_panels/src/timeline/volume.rs` |
+| The time of a clip: which moment of its film is seen when | `ClipTime` has the rules, `Edit::set_clip_time` gives a clip another one, `App::{set_speed, move_times, add_times, soften, type_places}` do it to all picked, `timeline/time_row.rs` draws and hits | `crates/app_project/src/clip_time.rs`, `crates/app_project/src/edit/speed.rs`, `crates/app_commands/src/speeds.rs`, `crates/app_panels/src/timeline/time_row.rs` |
 | Where the comp is on the screen, and back | `Stage` | `crates/app_panels/src/viewer/stage.rs` |
 | The film small in a corner of the 3D view | `Film`; its picture is a `Shot` with `is_beside`, which waits for the viewer's own | `crates/app_panels/src/viewer/film.rs`, `crates/app_render/src/engine.rs` |
 | Lines over the picture, seen on anything | `Line`, `dashes` | `crates/app_panels/src/viewer/lines.rs` |

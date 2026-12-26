@@ -18,11 +18,12 @@ impl Project {
     pub fn film_use(&self, comp: &Comp, layer: &Layer, at: Option<(CompId, Frame)>) -> Option<FilmUse<'_>> {
         let LayerKind::Video { media } = layer.kind else { return None };
         let item = self.media_item(media).filter(|m| m.scene.is_none() && m.facts.fps.is_some())?;
-        let shown = |frame: i64| item.frame_at(layer.source_time(frame as f64, comp.fps)).map_or(0, |f| f.0);
+        let shown = |seconds: f64| item.frame_at(seconds).map_or(0, |f| f.0);
         let at_here = at.filter(|(id, _)| *id == comp.id).map(|(_, frame)| frame);
         let span = used_of(layer.span, comp.range, at_here);
-        let frames @ [first, last] = [shown(span.start.0), shown(span.end.0 - 1)];
-        let near = at_here.map(|frame| shown(frame.0).max(first).min(last));
+        let used = layer.source_between(span.start.0 as f64, (span.end.0 - 1) as f64, comp.fps);
+        let frames @ [first, last] = used.map(shown);
+        let near = at_here.map(|f| shown(layer.picture_time(f.0 as f64, comp.fps)).max(first).min(last));
         (first <= last).then_some(FilmUse { item, frames, near })
     }
 }

@@ -68,7 +68,7 @@ fn look(project: &Project, comp: &Comp, frame: i64, used: &mut Used, seen: &mut 
     }
     let shown = comp.layers().filter(|l| l.span.start.0 <= frame && frame < l.span.end.0 && !comp.is_muted(l));
     for layer in shown {
-        let seconds = layer.source_time(frame as f64, comp.fps);
+        let seconds = layer.picture_time(frame as f64, comp.fps);
         match &layer.kind {
             LayerKind::Video { media } => {
                 let Some(item) = project.media_item(*media) else { continue };

@@ -40,7 +40,7 @@ pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
         let pointed = desk.app.session.pointed.clone();
         match (key.as_str(), pointed.value) {
             (RESET, _) if pointed.name.is_some() => desk.run("name.reset"),
-            (RESET, Some(_)) => {
+            (RESET, value) if value.is_some() || pointed.time.is_some() => {
                 let done = desk.app.reset_pointed();
                 desk.check(done);
             }
@@ -427,6 +427,11 @@ pub fn evenly(ctx: &Context) -> bool {
 /// Shift while something is moved: only the way it has gone furthest.
 pub fn straight(ctx: &Context) -> bool {
     fine(ctx)
+}
+
+/// Alt while he pulls: it stops nowhere on its way.
+pub fn freely(ctx: &Context) -> bool {
+    through_time(ctx)
 }
 
 /// Where he pressed. A drag is known first when he has moved a little.

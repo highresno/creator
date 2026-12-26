@@ -11,6 +11,7 @@ use app_project::graph::Socket;
 use app_project::schema::ParamSpec;
 use app_project::{
     Address, Comp, Eval, Family, Graph, Item, Layer, LayerId, LayerKind, Marker, Moment, Project, Prop, Span, Thing,
+    TimePoint,
 };
 use app_time::Fps;
 use serde::Deserialize;
@@ -262,7 +263,17 @@ impl Reading<'_> {
         put(&mut out, "sound_off", json!(layer.sound_off));
         put(&mut out, "color", json!(layer.color));
         if self.project.source_seconds(layer).is_some() {
-            put(&mut out, "begins_at_second_of_its_source", rounded(layer.source_start));
+            put(
+                &mut out,
+                "begins_at_second_of_its_source",
+                rounded(layer.source_time(layer.span.start.0 as f64, comp.fps)),
+            );
+            if !layer.time.is_plain() {
+                let now = layer.time_now(comp.fps);
+                let begins = now.ends()[0];
+                let point = |p: &TimePoint| json!([rounded(p.at - begins), rounded(p.film), rounded(p.soft)]);
+                put(&mut out, "time", now.points().iter().map(point).collect());
+            }
         }
         put(&mut out, "size", self.size(comp, layer));
         put(&mut out, "box_in_the_picture", self.corners(comp, layer.id));

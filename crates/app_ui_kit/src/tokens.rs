@@ -369,6 +369,34 @@ pub const LEVEL_EDGE: f32 = 4.0;
 pub const LEVEL_HIT: f32 = 9.0;
 pub const POINT_HIT: f32 = 11.0;
 pub const POINT_NEAR: f32 = 18.0;
+/// The row with the time of a clip: when he opens it, and the lowest and highest it can be.
+pub const TIME_ROW: f32 = 180.0;
+pub const TIME_ROW_LEAST: f32 = 64.0;
+pub const TIME_ROW_MOST: f32 = 480.0;
+/// Over the end of the film and under its beginning.
+pub const TIME_ROOM: [f32; 2] = [28.0, 20.0];
+/// A point, one under the pointer, and the handles beside it that say how soft it is, never closer than this.
+pub const TIME_POINT: f32 = 5.0;
+pub const TIME_POINT_LIT: f32 = 6.5;
+pub const TIME_SOFT_DOT: f32 = 3.5;
+pub const TIME_SOFT: f32 = 18.0;
+/// The number with a speed is at least this wide, and this is one figure in it.
+pub const TIME_PILL: f32 = 58.0;
+pub const TIME_FIGURE: f32 = 7.0;
+/// How far he pulls it from standing still to a quarter of the speed.
+pub const TIME_PULL: f32 = 60.0;
+/// From the last point to what makes the film go on, how large that is, and how near the pointer takes it.
+pub const TIME_PLUS: f32 = 22.0;
+pub const TIME_PLUS_SIZE: f32 = 10.0;
+pub const TIME_PLUS_HIT: f32 = 12.0;
+/// From a point to its number, above or under it and beside it.
+pub const TIME_WORDS: f32 = 15.0;
+pub const TIME_BESIDE: f32 = 11.0;
+pub const TIME_FIELD: f32 = 116.0;
+/// How dark it is where the clip has ended, and the edge of a clip that has no room for the rest.
+pub const TIME_HIDDEN: f32 = 0.65;
+pub const TIME_BLOCKED: f32 = 3.0;
+pub const TIME_TAG: f32 = 16.0;
 /// From the tip of the pointer to the middle of what it says.
 pub const BESIDE_POINTER: [f32; 2] = [40.0, -22.0];
 /// Between two places on the curve of a value with code, and how strong its second number is.

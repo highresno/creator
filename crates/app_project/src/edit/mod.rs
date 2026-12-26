@@ -21,6 +21,7 @@ mod resize;
 mod retime;
 mod sources;
 mod space;
+mod speed;
 mod stack;
 mod values;
 

@@ -108,7 +108,7 @@ impl Stage<'_> {
         let values = self.eval.values(Thing::Item(item.id), moment);
         let cleaning = Cleaning::of(&values)?;
         let comp = self.eval.project().comp(moment.comp)?;
-        let frame = media.frame_at(layer.source_time(moment.frame, comp.fps))?;
+        let frame = media.frame_at(layer.picture_time(moment.frame, comp.fps))?;
         let from = self.sources.media.as_ref();
         // When nothing moves there is time for the film itself. Until it is here he sees the next best.
         let closely = self.is_still.then(|| self.clean_now((&media, frame, true), cleaning, film)).flatten();

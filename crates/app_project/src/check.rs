@@ -262,6 +262,8 @@ pub(crate) fn check_layer(comp: &Comp, layer: &Layer) -> Result<(), EditError> {
     same(comp.track(layer.track).is_some(), || format!("layer {name} is on a track that does not exist"))?;
     same(layer.span.start < layer.span.end, || format!("layer {name} has no length"))?;
     same(layer.source_start.is_finite(), || format!("layer {name} starts at no real time"))?;
+    same(layer.time.is_whole(), || format!("the time of layer {name} does not hang together"))?;
+    same(layer.time.is_plain() || layer.kind.has_time(), || format!("layer {name} has no time to change"))?;
     check_parents(comp, layer)?;
     check_params(&layer.params, name, |key, value| layer.spec(key).map(|s| s.accept(value).as_ref() == Some(value)))?;
     for spec in schema::layer_params(&layer.kind) {

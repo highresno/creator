@@ -90,7 +90,7 @@ impl Among {
         let comp = project.comp_of(Thing::Layer(shown)).ok_or(EditError::Missing("the comp"))?;
         let LayerKind::Video { media } = layer.kind else { return Err(EditError::Missing("the scene")) };
         let item = project.media_item(media).ok_or(EditError::Missing("the scene"))?;
-        let at = |frame: i64| item.frame_at(layer.source_time(frame as f64, comp.fps)).map_or(0, |f| f.0);
+        let at = |frame: i64| item.frame_at(layer.picture_time(frame as f64, comp.fps)).map_or(0, |f| f.0);
         let frames = (layer.span.start.0..layer.span.end.0).map(|f| usize::try_from(at(f)).unwrap_or(0));
         let space = SceneSpace { size: comp.size.map(f64::from), per_unit: PER_UNIT };
         let place = Shown::of(project, layer, item).ok_or(EditError::Missing("the scene"))?;

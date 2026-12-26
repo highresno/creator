@@ -5,7 +5,7 @@ use crate::rate::{Rate, Stereo};
 use crate::source::{SoundSource, read_stereo, sound_facts};
 use crate::wave::Wave;
 use app_media::MediaError;
-use app_project::{Address, CompId, LayerId, LayerKind, MediaItem, Project, Prop, Span};
+use app_project::{Address, ClipTime, CompId, LayerId, LayerKind, MediaItem, Project, Prop, Span};
 use app_time::Fps;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -269,6 +269,7 @@ struct Heard {
     file: Option<(String, u64)>,
     span: Span,
     source_start: u64,
+    time: ClipTime,
     volume: Option<Prop>,
 }
 
@@ -312,6 +313,7 @@ impl Audible {
                     }),
                     span: layer.span,
                     source_start: layer.source_start.to_bits(),
+                    time: layer.time.clone(),
                     volume: layer.params.get("volume").cloned(),
                 });
             }

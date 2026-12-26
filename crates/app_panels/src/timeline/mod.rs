@@ -16,6 +16,7 @@ mod ruler;
 mod searches;
 mod sight;
 mod solo;
+mod time_row;
 mod values;
 mod view;
 mod volume;
@@ -66,8 +67,10 @@ pub struct Timeline {
     carries: bool,
     /// What a command wants, which needs to know where everything is.
     wishes: Vec<ViewRequest>,
-    /// How high the rows with sound were before he took hold of the edge of one.
-    heights: Option<BTreeMap<LayerId, f32>>,
+    /// How high the rows with sound and those with a time were before he took hold of the edge of one.
+    heights: Option<[BTreeMap<LayerId, f32>; 2]>,
+    /// A speed or a place in the film he types in the row with the time of a clip.
+    typed: Option<time_row::Typed>,
 }
 
 /// How high the rows of values under a track are together, and how many layers it has when it is open.
@@ -110,6 +113,7 @@ impl Default for Timeline {
             carries: false,
             wishes: Vec::new(),
             heights: None,
+            typed: None,
         }
     }
 }
@@ -203,6 +207,7 @@ impl Timeline {
         let click = self.hand.follow(ui.ctx(), desk, &sight, (body, over && (pressed || on_marker)));
         if let Some(click) = click {
             clicked(ui, desk, &sight, &click);
+            self.typed = clicked_time(desk, &sight, &click);
         }
         if let Some(at) = keys::menu_wanted(&clips) {
             open_menu(ui, desk, &sight, at);
@@ -228,6 +233,10 @@ impl Timeline {
         if self.hand.is_modal() {
             desk.app.session.hangs = true;
             pointer::shield(ui.ctx(), seen);
+        }
+        if let Some(typed) = &mut self.typed {
+            let goes_on = inside(ui, body, "typed", |ui| time_row::typing(ui, desk, typed));
+            self.typed.take_if(|_| !goes_on);
         }
         self.tool_box(ui, desk, over);
         self.floating(ui, desk);
@@ -434,6 +443,7 @@ impl Timeline {
                 ViewRequest::MarkerColors => {
                     menu::open(ui.ctx(), markers::colors_id(), by_pointer, tokens::MENU_MIN_WIDTH);
                 }
+                ViewRequest::TypeTime(layer, on) => self.typed = time_row::type_at(desk, sight, layer, on),
                 ViewRequest::TrackColors => names::open_colors(ui.ctx(), by_pointer),
                 ViewRequest::OpenTools(_) => pie::open(ui.ctx(), pie_id(), by_pointer),
                 _ => {}
@@ -446,6 +456,7 @@ impl Timeline {
         zero(ui, sight);
         let lit = self.lit(ui, desk, sight, over);
         values::lanes(ui, desk, sight, &lit);
+        time_row::draw(ui, desk, sight, &self.hand, lit.time.as_ref());
         let (picked, others): (Vec<_>, Vec<_>) = sight.clips.iter().partition(|c| c.picked);
         clips::heads(ui, desk, sight);
         others.into_iter().for_each(|c| clips::draw(ui, desk, sight, c, &lit));
@@ -486,6 +497,7 @@ impl Timeline {
         let tool = desk.app.session.timeline.tool;
         match &hit {
             Hit::Key { key, .. } => lit.key = Some(*key),
+            Hit::Time(..) | Hit::Soft(..) => lit.time = Some(hit.clone()),
             Hit::Line { at, frame, .. } if tool == TimelineTool::Select => lit.line = Some((at.clone(), *frame)),
             _ => {}
         }
@@ -519,27 +531,37 @@ impl Timeline {
         self.names_width = pulled(&response, self.names_width, 1.0).max(tokens::NAMES_LEAST);
     }
 
-    /// The lower edge of each row with sound, which makes it higher.
+    /// The lower edge of each row with sound or with a time, which makes it higher.
     fn heights(&mut self, ui: &Ui, desk: &mut Desk, sight: &Sight) {
         // Asked last: it takes the right button, which would else open a menu.
         if let Some(before) = self.heights.take_if(|_| keys::cancelled(ui.ctx())) {
             // They need not have been alike.
-            desk.app.session.timeline.heights = before;
+            let timeline = &mut desk.app.session.timeline;
+            [timeline.heights, timeline.time_heights] = before;
         }
         let mut held = false;
         for row in &sight.rows.all {
-            let Holds::Values { layer, row: ValueRow::Value { at, .. }, height, .. } = &row.holds else { continue };
-            let is_sound = |l: &app_project::Layer| has_speaker(desk.app.store.project(), l, at);
-            if !sight.comp.layer(*layer).is_some_and(|l| is_sound(l)) {
-                continue;
-            }
+            let Holds::Values { layer, row: value, height, .. } = &row.holds else { continue };
+            let least = match value {
+                ValueRow::Time => tokens::TIME_ROW_LEAST,
+                ValueRow::Value { at, .. } => {
+                    let project = desk.app.store.project();
+                    if !sight.comp.layer(*layer).is_some_and(|l| has_speaker(project, l, at)) {
+                        continue;
+                    }
+                    tokens::SUB_ROW
+                }
+                ValueRow::Group { .. } => continue,
+            };
+            let most = if *value == ValueRow::Time { tokens::TIME_ROW_MOST } else { tokens::SOUND_ROW_MOST };
             let (across, bottom) = (ui.clip_rect().x_range(), sight.strip(row).bottom());
             let half = tokens::SPACE_1 / 2.0;
-            let id = ui.scope_id().with(("height", layer));
+            let id = ui.scope_id().with(("height", layer, *value == ValueRow::Time));
             let line = Rect::from_x_y_ranges(across, bottom - half..=bottom + half);
             let response = divider(ui, id, line, ui.ctx().is_being_dragged(id));
             if response.drag_started_by(PointerButton::Primary) {
-                self.heights = Some(desk.app.session.timeline.heights.clone());
+                let timeline = &desk.app.session.timeline;
+                self.heights = Some([timeline.heights.clone(), timeline.time_heights.clone()]);
                 if desk.app.session.picked.contains(layer) {
                     // Of several this is the one that stays in its place.
                     desk.app.session.active = Some(*layer);
@@ -549,8 +571,8 @@ impl Timeline {
             if response.dragged() {
                 held = true;
                 if self.heights.is_some() {
-                    let new = new.round().clamp(tokens::SUB_ROW, tokens::SOUND_ROW_MOST);
-                    desk.app.set_row_height(*layer, new);
+                    let new = new.round().clamp(least, most);
+                    desk.app.set_row_height(*layer, value, new);
                 }
             }
         }
@@ -576,7 +598,9 @@ impl Timeline {
         let now = desk.app.session.timeline.tool.command();
         pie::show(ui.ctx(), desk, pie_id(), &slots, now);
         let keys = desk.app.mode() == Mode::Composite;
-        menu::show(ui.ctx(), on_clip(), |m| layer_menus::rows(m, desk, keys, &["timeline.frame_selected"], [&[], &[]]));
+        menu::show(ui.ctx(), on_clip(), |m| {
+            layer_menus::rows(m, desk, keys, &["timeline.frame_selected"], [time_row::OF_CLIP, &[]])
+        });
         menu::show(ui.ctx(), on_nothing(), |m| {
             const NEW: [&str; 6] = [
                 "layer.new_adjustment",
@@ -630,6 +654,7 @@ fn aim(ui: &Ui, desk: &mut Desk, sight: &Sight, parts: &Parts, over: bool) {
         let layer = sight.clip_at(at).map(|c| c.layer.id).or(of_row);
         app.session.pointed.layer = layer.or(app.session.pointed.layer);
         volume::point_at(app, sight, at);
+        time_row::point_at(app, sight, at);
     }
 }
 
@@ -665,6 +690,17 @@ fn clicked(ui: &Ui, desk: &mut Desk, sight: &Sight, click: &Click) {
     }
 }
 
+/// A click on a speed, twice on a point, or on what makes the film go on, opens a field.
+fn clicked_time(desk: &Desk, sight: &Sight, click: &Click) -> Option<time_row::Typed> {
+    let Hit::Time(layer, on) = click.hit else { return None };
+    let is_meant = match on {
+        app_commands::OnTime::Speed(_) | app_commands::OnTime::End => true,
+        app_commands::OnTime::Point(_) => click.twice.is_some(),
+        _ => false,
+    };
+    is_meant.then(|| time_row::type_at(desk, sight, layer, on)).flatten()
+}
+
 /// The right button picks what it is on when that was not picked, so the menu works on what he pointed at.
 fn open_menu(ui: &Ui, desk: &mut Desk, sight: &Sight, at: app_ui_kit::Pos2) {
     match sight.under(&desk.app, at) {
@@ -676,7 +712,7 @@ fn open_menu(ui: &Ui, desk: &mut Desk, sight: &Sight, at: app_ui_kit::Pos2) {
             }
             menu::open(ui.ctx(), on_clip(), at, tokens::MENU_MIN_WIDTH);
         }
-        hit @ (Hit::Key { .. } | Hit::Way { .. } | Hit::Line { .. } | Hit::Row(_)) => {
+        hit @ (Hit::Key { .. } | Hit::Way { .. } | Hit::Line { .. } | Hit::Time(..) | Hit::Soft(..) | Hit::Row(_)) => {
             let row = sight.rows.at(at.y - sight.room.top());
             if let Some(Holds::Values { layer, row, .. }) = row.map(|r| &r.holds) {
                 let on = match hit {
@@ -693,6 +729,12 @@ fn open_menu(ui: &Ui, desk: &mut Desk, sight: &Sight, at: app_ui_kit::Pos2) {
                         values::On::Way
                     }
                     Hit::Line { frame, .. } => values::On::Line(frame),
+                    Hit::Time(_, app_commands::OnTime::Point(id)) | Hit::Soft(_, id) => {
+                        if !desk.app.session.timeline.times.contains(&(*layer, id)) {
+                            desk.app.pick_time(*layer, id, false);
+                        }
+                        values::On::Key
+                    }
                     _ => values::On::Row,
                 };
                 values::open_menu(ui, *layer, row.clone(), on, at);
