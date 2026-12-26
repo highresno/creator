@@ -17,6 +17,8 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `holder` | The layer, mask or graph a part is on | same |
 | `outline` | A shape: made from numbers or from points | `crates/app_project/src/schema/shapes.rs` |
 | `matte` | Another layer's alpha or brightness as a part of a mask | same |
+| `cutout` | A person or a thing found in a film from what he painted on it, as a part of a mask. He reads "Roto brush" | same |
+| `hint` | One stroke of that brush: in or out, on one frame of the film | `crates/app_project/src/content/hints.rs` |
 | `ink` | What an outline is filled or stroked with: a colour or a gradient | `crates/app_geom/src/draw.rs` |
 | `pen` | How a stroke goes: width, side, corners, ends, dashes | same |
 | `contour` | One line of a path, open or closed | `crates/app_project/src/content.rs` |

@@ -10,6 +10,7 @@ workspace = true
 
 [dependencies]
 app_color.workspace = true
+app_cutout.workspace = true
 app_format.workspace = true
 app_geom.workspace = true
 app_project.workspace = true

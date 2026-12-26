@@ -13,6 +13,7 @@ use crate::work_file::WorkFile;
 use crate::{own_build, quick_build};
 use app_commands::browse::Browse;
 use app_commands::{AppFiles, Notice, WhyStay};
+use app_cutout::{CutoutLink, CutoutSetup};
 use app_expr::Scripts;
 use app_panels::Shell;
 use app_scenes::{SceneLink, SceneSetup};
@@ -83,6 +84,7 @@ impl Window {
         let ai = folder.as_ref().map(|folder| folder.join(AI_FOLDER));
         let films = Films::in_folder(folder.clone());
         let scenes = folder.as_ref().map(|folder| scenes_in(folder.join(SCENES_FOLDER)));
+        let cutouts = folder.as_ref().map(|folder| cutouts_in(folder.join(CUTOUTS_FOLDER)));
         let view = folder.map(|folder| {
             let (view, kept) = ViewFile::open(&folder);
             shell.take_up(&mut desk, kept);
@@ -123,6 +125,9 @@ impl Window {
         if let Some(setup) = scenes {
             window.link_scenes(&cc.egui_ctx, setup);
         }
+        if let Some(setup) = cutouts {
+            window.link_cutouts(setup);
+        }
         if let Some(folder) = ai {
             window.ai = Some(AiLine::new(folder));
         }
@@ -146,6 +151,16 @@ pub const SCENES_FOLDER: &str = "scenes";
 /// The memory for pictures of 3D scenes: about 30 whole ones of 4K.
 const SCENE_BYTES: usize = 2 << 30;
 
+/// The same for what is cut out of films, and for the models that do it.
+pub const CUTOUTS_FOLDER: &str = "cutouts";
+/// What can be made again may take so much of the disk.
+const CUTOUT_BYTES: u64 = 100 << 30;
+
+fn cutouts_in(folder: PathBuf) -> CutoutSetup {
+    let program = std::env::current_exe().inspect_err(|e| log::error!("no roto brush: {e}")).ok();
+    CutoutSetup::new(folder, CUTOUT_BYTES, program)
+}
+
 fn scenes_in(folder: PathBuf) -> SceneSetup {
     SceneSetup { folder, signs: app_scenes::signs_folder(), program: None, most_bytes: SCENE_BYTES }
 }
@@ -162,6 +177,18 @@ impl Window {
         }
         let ctx = ctx.clone();
         self.desk.app.scenes.start(link, Arc::new(move || ctx.request_repaint()));
+    }
+
+    /// The way to the helper that cuts out of films. Without it such a part of a mask covers nothing.
+    pub fn link_cutouts(&mut self, setup: CutoutSetup) {
+        let link = match CutoutLink::start(setup) {
+            Ok(link) => Arc::new(link),
+            Err(why) => return log::error!("no cutouts: {why}"),
+        };
+        if let Some(picture) = &mut self.picture {
+            picture.link_cutouts(&link);
+        }
+        self.desk.app.cutouts.start(link);
     }
 }
 
@@ -391,6 +418,7 @@ impl eframe::App for Window {
         self.desk.app.updates.close();
         // Whoever still waits for the 3D program lets go of it, so that it ends with the app.
         self.desk.app.scenes.link().into_iter().for_each(|link| link.interrupt());
+        self.desk.app.cutouts.link().into_iter().for_each(|link| link.interrupt());
         self.wait_for_move();
         self.finish_moving_files();
         if let Some(work) = &mut self.work {

@@ -3,7 +3,7 @@
 use crate::refs::{Names, written};
 use crate::{Refusal, refs};
 use app_color::{Picked, Written, hex};
-use app_project::content::{Drawing, Font, StyledText};
+use app_project::content::{Drawing, Font, Hints, StyledText};
 use app_project::schema::{Choices, ParamSpec};
 use app_project::{Project, Value, ValueKind};
 use app_text::Fonts;
@@ -35,6 +35,7 @@ pub fn to_json(value: &Value) -> Json {
         Value::Font(font) => json!({ "family": font.family, "style": font.style }),
         Value::Tags(tags) => json!(&**tags),
         Value::Drawing(drawing) => json!(format!("a drawing with {} strokes", drawing.strokes.len())),
+        Value::Hints(hints) => json!(format!("painted on with {} strokes", hints.strokes.len())),
     }
 }
 
@@ -81,6 +82,7 @@ impl Reader<'_> {
             ValueKind::Gradient => Value::Gradient(content(given, spec)?),
             ValueKind::Curves => Value::Curves(content(given, spec)?),
             ValueKind::Drawing => Value::Drawing(Arc::new(read_as::<Drawing>(given).map_err(|e| wrong(&e))?)),
+            ValueKind::Hints => Value::Hints(Arc::new(read_as::<Hints>(given).map_err(|e| wrong(&e))?)),
         };
         let fits =
             |v: &Value| matches!((spec.kind(), v), (ValueKind::Ref(Some(k)), Value::Ref(Some(t))) if t.kind() != k);

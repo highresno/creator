@@ -1,0 +1,97 @@
+//! Projects with films, sounds, scenes and cutouts in them.
+
+use app_commands::{App, Pointer, Pressed, ViewTool};
+use app_cutout::{CutoutLink, CutoutSetup};
+use app_project::{FileAbout, LayerKind, MediaFacts, MediaKind, Name, NewMedia, ScenePass, SceneSource, Span, Thing};
+use app_scenes::{SceneLink, SceneProgram, SceneSetup};
+use app_time::Frame;
+use std::sync::Arc;
+
+/// Clips with only sound, one after the other from frame 100, on the first track of the open comp.
+pub fn add_sounds(app: &mut App, count: i64) {
+    let (comp, track) = app.comp().map(|c| (c.id, c.tracks[0].id)).unwrap();
+    let facts = MediaFacts { kind: MediaKind::Audio, size: [0, 0], fps: None, seconds: 9.0, has_sound: true };
+    let place = app.place();
+    app.store
+        .edit("add", place, |e| {
+            let kind = LayerKind::Audio { media: e.add_media("a.wav", "a.wav", facts) };
+            (0..count).try_for_each(|i| {
+                let span = Span { start: Frame(100 + 20 * i), end: Frame(110 + 20 * i) };
+                e.add_layer(comp, track, span, kind.clone(), Name::Source).map(|_| ())
+            })
+        })
+        .unwrap();
+}
+
+/// A film, a still picture and a sound in the Media panel.
+pub fn add_files(app: &mut App) -> Vec<Thing> {
+    add_these(app, &[("sea.mov", MediaKind::Video), ("sea.png", MediaKind::Image), ("sea.wav", MediaKind::Audio)])
+}
+
+pub fn add_these(app: &mut App, files: &[(&str, MediaKind)]) -> Vec<Thing> {
+    let file = |&(path, kind): &(&str, MediaKind)| {
+        let size = if kind == MediaKind::Audio { [0, 0] } else { [1920, 1080] };
+        let facts = MediaFacts { kind, size, fps: None, seconds: 3.0, has_sound: kind != MediaKind::Image };
+        NewMedia { path: path.into(), facts, about: FileAbout::default(), color_profile: None }
+    };
+    let files = files.iter().map(file).collect();
+    let made = app.store.edit("add", app.place(), |e| Ok(e.add_files(files, None, 0))).unwrap();
+    made.into_iter().map(Thing::Media).collect()
+}
+
+/// A film that is not on the disk.
+pub fn add_film(app: &mut App) {
+    let (comp, track) = app.comp().map(|c| (c.id, c.tracks[0].id)).unwrap();
+    let facts = MediaFacts {
+        kind: MediaKind::Video,
+        size: [64, 36],
+        fps: Some(app_time::Fps::FPS_25),
+        seconds: 2.0,
+        has_sound: false,
+    };
+    let made = app.store.edit("add", app.place(), |e| {
+        let media = e.add_media("gone", "/nowhere/gone.mov", facts);
+        let span = Span { start: Frame(0), end: Frame(10) };
+        e.add_layer(comp, track, span, LayerKind::Video { media }, Name::Source)
+    });
+    app.pick([made.unwrap()]);
+}
+
+pub fn add_cutout(app: &mut App) {
+    add_film(app);
+    let folder = std::env::temp_dir().join(format!("every_command_cutouts_{}", std::process::id()));
+    let link = Arc::new(CutoutLink::start(CutoutSetup::new(folder, 0, None)).unwrap());
+    app.cutouts.start(link.clone());
+    app.session.view_tool = ViewTool::Cutout;
+    let at = Pointer { at: [960.0, 540.0], pixel: 1.0, pressure: 1.0, held: Default::default() };
+    let Pressed::Drag(drag) = app.tool_press(at, None).unwrap() else { panic!("he can not paint") };
+    drag.end(app).unwrap();
+    app.look_after_files();
+    while !link.has_failed() {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    app.look_after_files();
+    app.session.view_tool = ViewTool::Select;
+}
+
+/// Two layers that show 3D scenes, and a way to a 3D program that is not there.
+pub fn add_scenes(app: &mut App) {
+    let folder = std::env::temp_dir().join(format!("every_command_{}", std::process::id()));
+    let program = Some(SceneProgram::at(folder.join("none")));
+    let link = SceneLink::start(SceneSetup { folder, signs: None, program, most_bytes: 0 }).unwrap();
+    app.scenes.start(Arc::new(link), Arc::new(|| {}));
+    let (comp, track) = app.comp().map(|c| (c.id, c.tracks[0].id)).unwrap();
+    let facts = MediaFacts { kind: MediaKind::Video, size: [64, 36], fps: None, seconds: 2.0, has_sound: false };
+    let file = NewMedia { path: "a.blend".into(), facts, about: FileAbout::default(), color_profile: None };
+    let source = |scene: &str| SceneSource { scene: scene.into(), camera: None, pass: ScenePass::Picture, first: 1 };
+    let new = ["One", "Two"].map(|s| (file.clone(), source(s))).to_vec();
+    let made = app.store.edit("add", app.place(), |e| {
+        let media = e.add_scenes(new, None, 0);
+        let layers = media.into_iter().zip([0, 20]).map(|(media, start)| {
+            let span = Span { start: Frame(start), end: Frame(start + 10) };
+            e.add_layer(comp, track, span, LayerKind::Video { media }, Name::Source)
+        });
+        layers.collect::<Result<Vec<_>, _>>()
+    });
+    app.pick(made.unwrap());
+}

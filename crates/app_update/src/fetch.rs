@@ -7,15 +7,17 @@ use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum FetchFault {
+pub enum FetchFault {
     /// The net answered: it is not there.
     NotThere,
     Offline,
+    /// What came could not be written.
+    Disk,
     Canceled,
 }
 
 /// A program that never shows a window of its own.
-pub(crate) fn quiet(program: impl AsRef<std::ffi::OsStr>) -> Command {
+pub fn quiet(program: impl AsRef<std::ffi::OsStr>) -> Command {
     let mut command = Command::new(program);
     #[cfg(windows)]
     {
@@ -44,17 +46,18 @@ pub(crate) fn text(url: &str) -> Result<String, FetchFault> {
     Ok(String::from_utf8_lossy(&answer.stdout).into_owned())
 }
 
-/// 22 is the net saying no, 37 a file that is not there.
+/// 22 is the net saying no, 37 a file that is not there, 23 a disk that is full.
 fn ended(code: Option<i32>) -> Result<(), FetchFault> {
     match code {
         Some(0) => Ok(()),
         Some(22 | 37) => Err(FetchFault::NotThere),
+        Some(23) => Err(FetchFault::Disk),
         _ => Err(FetchFault::Offline),
     }
 }
 
 /// Tells how much has come, until it is all there. `go_on` says no when he has changed his mind.
-pub(crate) fn file(url: &str, to: &Path, mut go_on: impl FnMut(u64) -> bool) -> Result<(), FetchFault> {
+pub fn file(url: &str, to: &Path, mut go_on: impl FnMut(u64) -> bool) -> Result<(), FetchFault> {
     let child = curl(url).arg("--output").arg(to).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
     let mut child = child.map_err(|_| FetchFault::Offline)?;
     loop {
@@ -79,7 +82,7 @@ fn status(child: &mut Child) -> Option<Option<i32>> {
 }
 
 /// The SHA-256 of a file, in hexadecimal.
-pub(crate) fn sha256(path: &Path) -> std::io::Result<String> {
+pub fn sha256(path: &Path) -> std::io::Result<String> {
     let (mut file, mut sum, mut piece) = (std::fs::File::open(path)?, Sha256::new(), vec![0; 1 << 20]);
     loop {
         match file.read(&mut piece)? {

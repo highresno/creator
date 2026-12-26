@@ -34,10 +34,20 @@ Rust crates from crates.io are listed by `Cargo.lock`.
 | `exr` | Reading the pictures Blender writes | BSD-3-Clause |
 | `half` | Numbers of 16 bits | MIT or Apache-2.0 |
 | `rayon` | Unpacking on all cores | MIT or Apache-2.0 |
+| `ort` | The safe way to ONNX Runtime | MIT or Apache-2.0 |
+| ONNX Runtime 1.24.4 | Runs the models of the roto brush. Fetched when it is first used | MIT |
+| DirectML 1.15.4 | The same, on the graphics card. Fetched when it is first used | Microsoft's own: may be used and passed on with an app for Windows |
+| `flate2` | Unpacks those two | MIT or Apache-2.0 |
+| SAM 2.1 base+, as ONNX by `diffusionstudio` | The roto brush: follows what he painted on. Fetched when it is first used | Apache-2.0 |
+| MatAnyone 2, as ONNX by `kurzemnieks` | The roto brush: hair. Fetched when it is first used | S-Lab 1.0: **NOT for paid work** |
+| ViTMatte S, as ONNX by `leafwork-pbr` | The roto brush: soft edges. Fetched when it is first used | MIT. One of the sets it learned from is not for paid work |
 
 FFmpeg is built from its source by `cargo xtask libs` without the GPL and "nonfree" parts, and is linked into the app. It
 is not changed. If the app is ever given to others, they must get this list, the LGPL text and a way to link another
 FFmpeg into it (our object files, or FFmpeg as DLLs instead).
+
+The models are not in the app or in this repository. MatAnyone 2 may only be used because the roto brush is for his private use
+(his words, 2026-12-26). Why and what then: `docs/decisions/0023-cutouts.md`.
 
 The form of the file the Claude app installs is that of `github.com/anthropics/mcpb` (MIT). None of its code is used.
 

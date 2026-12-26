@@ -89,6 +89,7 @@ impl App {
             self.take_in(looked.ask, looked.files);
         }
         self.look_after_scenes();
+        self.look_after_cutouts();
         let project = self.store.project();
         if self.watched.as_ref().is_some_and(|w| Arc::ptr_eq(w, project)) {
             self.files.changed();

@@ -4,6 +4,7 @@
 mod closing;
 mod comp_menus;
 mod corner;
+mod cutouts;
 mod docking;
 mod easing;
 mod export;

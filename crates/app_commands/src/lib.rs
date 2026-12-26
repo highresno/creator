@@ -11,6 +11,7 @@ mod clip_cmds;
 mod command;
 mod comp_cmds;
 mod copied_keys;
+mod cutouts;
 pub mod cuts;
 mod drawing;
 mod drop_media;
@@ -76,13 +77,15 @@ mod view_tools;
 
 pub use add_cmds::{NewLayer, add_new_layer};
 pub use app::{App, Copied, Notice, OnLine, Pointed, Session, ViewRequest, WhyStay, Zoom};
+pub use app_cutout::{CUTOUT, CutoutState, Stage as CutoutStage};
 pub use app_media::FilmKind;
 pub use brushes::{Brush, BrushPart, Brushes};
 pub use command::{ActsOn, Command, Refused};
 pub use comp_cmds::Tabs;
+pub use cutouts::Cutouts;
 pub use drawing::{
-    DragView, Edges, GradientLine, GuideLine, HeldKeys, Landed, MASK, Pointer, Pressed, RangeHandle, Target, ToolDrag,
-    ToolShape, Under,
+    DragView, Edges, GradientLine, GuideLine, HeldKeys, HintLine, Landed, MASK, Pointer, Pressed, RangeHandle, Target,
+    ToolDrag, ToolShape, Under,
 };
 pub use drop_media::Landing;
 pub use ease_shelf::{EaseShelf, KeptEase, SOFT as SOFT_EASE};

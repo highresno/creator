@@ -196,6 +196,7 @@ impl Tools {
         }
         overlay.ranges(&desk.app);
         self.typing.draw(ui, &desk.app, &overlay);
+        overlay.hints(&desk.app);
         self.brush.draw(ui, desk, stage, response);
         overlay.drag(&self.drag.as_ref().map_or_else(DragView::default, |d| d.view()));
         menu::show(ui.ctx(), shape_menu(), |menu| {

@@ -55,6 +55,9 @@ impl Need {
                 when(tool == ViewTool::Select || app.free_view().is_none(), "in_free_view")?;
                 // The others make a comp when there is none.
                 when(!matches!(tool, ViewTool::Direct | ViewTool::Eraser) || app.comp().is_some(), "no_comp")?;
+                if tool == ViewTool::Cutout {
+                    app.can_cut_out()?;
+                }
                 when(app.session.view_tool != tool, "already_there")
             }
             Self::Check(check) => check(app),

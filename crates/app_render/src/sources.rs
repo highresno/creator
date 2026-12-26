@@ -1,6 +1,7 @@
 //! What the engine is given besides the project: fonts, the code on values, and the pictures in his files.
 
 use app_media::{MediaError, MediaPool, Picture, Purpose, Want};
+use app_project::content::Hints;
 use app_project::{Expressions, MediaItem};
 use app_text::Fonts;
 use app_time::Frame;
@@ -25,6 +26,11 @@ pub trait MediaPictures: Send + Sync {
         self.picture(item, frame)
     }
 
+    /// What is cut out of a picture of a film. `None` = it is not made yet, and then it covers nothing.
+    fn cover(&self, _: &CoverAsk<'_>) -> Option<Result<Arc<Cover>, MediaError>> {
+        None
+    }
+
     /// These are needed now or soon, the most urgent first.
     fn prepare(&self, _: Vec<(Arc<MediaItem>, Frame)>) {}
 
@@ -32,6 +38,24 @@ pub trait MediaPictures: Send + Sync {
     fn is_strict(&self) -> bool {
         false
     }
+}
+
+/// Which cutout is wanted, of which picture.
+#[derive(Clone, Copy)]
+pub struct CoverAsk<'a> {
+    pub item: &'a MediaItem,
+    pub hints: &'a Arc<Hints>,
+    /// The choice `cutout_edge`.
+    pub edge: &'a str,
+    pub frame: Frame,
+}
+
+/// How much of each part of a picture is in a cutout. It covers the whole picture, however large that is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Cover {
+    pub size: [u32; 2],
+    /// Row by row, 255 = all in.
+    pub alpha: Vec<u8>,
 }
 
 /// A project without files.

@@ -1,4 +1,4 @@
-use crate::content::{Curves, Drawing, Font, Gradient, Path, StyledText, Tags, tags_are_fine};
+use crate::content::{Curves, Drawing, Font, Gradient, Hints, Path, StyledText, Tags, tags_are_fine};
 use crate::{Thing, ThingKind};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -28,6 +28,7 @@ pub enum Value {
     /// Several codes at once, such as the features of a font.
     Tags(Tags),
     Drawing(Arc<Drawing>),
+    Hints(Arc<Hints>),
 }
 
 /// What sort of value it is, and for a reference what it may point at.
@@ -47,6 +48,7 @@ pub enum ValueKind {
     Font,
     Tags,
     Drawing,
+    Hints,
 }
 
 impl Value {
@@ -70,6 +72,7 @@ impl Value {
             Self::Font(_) => ValueKind::Font,
             Self::Tags(_) => ValueKind::Tags,
             Self::Drawing(_) => ValueKind::Drawing,
+            Self::Hints(_) => ValueKind::Hints,
         }
     }
 
@@ -87,6 +90,7 @@ impl Value {
             Self::Font(f) => f.is_finite(),
             Self::Tags(t) => tags_are_fine(t),
             Self::Drawing(d) => d.is_finite(),
+            Self::Hints(h) => h.is_fine(),
             _ => self.numbers().iter().all(|n| n.is_finite()),
         }
     }

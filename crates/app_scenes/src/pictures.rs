@@ -1,7 +1,7 @@
 use crate::link::SceneLink;
 use app_media::{MediaError, Picture};
 use app_project::MediaItem;
-use app_render::MediaPictures;
+use app_render::{Cover, CoverAsk, MediaPictures};
 use app_time::Frame;
 use std::collections::HashMap;
 use std::path::Path;
@@ -50,6 +50,10 @@ impl MediaPictures for WithScenes {
 
     fn picture_for_list(&self, item: &MediaItem, frame: Frame) -> Option<Result<Arc<Picture>, MediaError>> {
         if item.scene.is_none() { self.files.picture_for_list(item, frame) } else { self.picture(item, frame) }
+    }
+
+    fn cover(&self, ask: &CoverAsk<'_>) -> Option<Result<Arc<Cover>, MediaError>> {
+        self.files.cover(ask)
     }
 
     fn prepare(&self, wants: Vec<(Arc<MediaItem>, Frame)>) {

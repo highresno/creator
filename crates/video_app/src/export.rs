@@ -4,10 +4,11 @@ use crate::half_films::HalfFilms;
 use app_audio::FileSounds;
 use app_commands::file_names::file_name;
 use app_commands::{App, ExportProgress, Notice};
+use app_cutout::WithCutouts;
 use app_export::{Export, ExportError, ExportPlan, ExportState, PictureAsk, PictureFault, PictureSource};
 use app_media::{FilmColor, MediaPool, RgbaImage};
 use app_render::{Delivery, Files, Gpu, MediaPictures, NoMedia, RenderError, Renderer, Shot, Sources};
-use app_scenes::{SceneLink, WithScenes};
+use app_scenes::WithScenes;
 use app_text::Fonts;
 use app_ui_kit::Context;
 use std::collections::VecDeque;
@@ -216,8 +217,9 @@ impl Films {
         let is_stopping = asked.is_stopping(app);
         if is_stopping {
             export.cancel();
-            // It may be waiting for a frame of a scene.
+            // It may be waiting for a frame of a scene or a cutout.
             app.scenes.link().into_iter().for_each(|link| link.interrupt());
+            app.cutouts.link().into_iter().for_each(|link| link.interrupt());
         }
         match export.state() {
             ExportState::Working { done, all } => {
@@ -251,10 +253,12 @@ impl Films {
 
 fn begin(app: &App, gpu: Gpu, asked: Asked, plan: ExportPlan, half: &Arc<HalfFilms>) -> Running {
     let half = Arc::clone(half);
-    let (fonts, pool, link) = (app.fonts.clone(), app.files.pool().cloned(), app.scenes.link().cloned());
+    let (fonts, media) = (app.fonts.clone(), originals(app));
+    // What went wrong before may be right now.
+    app.cutouts.link().into_iter().for_each(|link| link.retry());
     let (answer, starting) = channel();
     std::thread::spawn(move || {
-        let (renderer, media) = (Renderer::new(gpu), originals(pool, link));
+        let renderer = Renderer::new(gpu);
         let pictures = EnginePictures { renderer, fonts, media, begun: VecDeque::new() };
         half.begins(&plan.path);
         // Nobody listens any more: the app has closed.
@@ -276,15 +280,22 @@ fn about(why: &ExportError) -> String {
     file_name(&PathBuf::from(path))
 }
 
-/// The files themselves and finished scenes, never light copies or drafts.
-pub(crate) fn originals(pool: Option<Arc<MediaPool>>, link: Option<Arc<SceneLink>>) -> Arc<dyn MediaPictures> {
-    let files: Arc<dyn MediaPictures> = match pool {
-        Some(pool) => Arc::new(Files::to_export(pool)),
+/// The files themselves, and finished scenes and cutouts, never light copies or drafts.
+pub(crate) fn originals(app: &App) -> Arc<dyn MediaPictures> {
+    let mut files = from_files(app.files.pool());
+    if let Some(link) = app.scenes.link() {
+        files = Arc::new(WithScenes::new(files, link.clone()));
+    }
+    if let Some(link) = app.cutouts.link() {
+        files = Arc::new(WithCutouts::new(files, link.clone()));
+    }
+    files
+}
+
+fn from_files(pool: Option<&Arc<MediaPool>>) -> Arc<dyn MediaPictures> {
+    match pool {
+        Some(pool) => Arc::new(Files::to_export(pool.clone())),
         None => Arc::new(NoMedia),
-    };
-    match link {
-        Some(link) => Arc::new(WithScenes::new(files, link)),
-        None => files,
     }
 }
 
@@ -351,7 +362,7 @@ mod tests {
         let media = store.project().media().find(|m| m.id == media).unwrap().clone();
         let seen = |copies| {
             let pool = Arc::new(MediaPool::new(1 << 28, copies).unwrap());
-            let picture = originals(Some(pool), None).picture(&media, Frame(7)).unwrap().unwrap();
+            let picture = from_files(Some(&pool)).picture(&media, Frame(7)).unwrap().unwrap();
             app_media::to_rgba(&picture)
         };
         assert!(seen(Some(copies)) == seen(None));

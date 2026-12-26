@@ -1,6 +1,6 @@
 use super::Shown;
 use super::text::AXIS;
-use crate::content::{Curves, Drawing, Font, FontAxis, Gradient, Path, StyledText};
+use crate::content::{Curves, Drawing, Font, FontAxis, Gradient, Hints, Path, StyledText};
 use crate::{Name, ParamKey, ThingKind, Value, ValueKind};
 use app_geom::space::{USUAL_FOCAL, View};
 use serde::{Deserialize, Serialize};
@@ -41,6 +41,7 @@ pub enum DefaultValue {
     BuiltInFont,
     NoTags,
     NoDrawing,
+    NoHints,
     /// The middle of the comp.
     CompCenter,
     /// The size of the comp.
@@ -104,6 +105,7 @@ pub enum Control {
     Font,
     Tags,
     Drawing,
+    Hints,
 }
 
 /// The list of a dropdown, by code name.
@@ -348,6 +350,7 @@ impl ParamSpec {
             DefaultValue::BuiltInFont => Value::Font(Font::built_in().into()),
             DefaultValue::NoTags => Value::Tags(Vec::new().into()),
             DefaultValue::NoDrawing => Value::Drawing(Drawing::default().into()),
+            DefaultValue::NoHints => Value::Hints(Hints::default().into()),
             DefaultValue::CompCenter => half(sizes.comp),
             DefaultValue::CompSize => Value::Pair(sizes.comp),
             DefaultValue::ViewDistance(times) => {
@@ -385,6 +388,7 @@ impl ParamSpec {
             ValueKind::Font => Control::Font,
             ValueKind::Tags => Control::Tags,
             ValueKind::Drawing => Control::Drawing,
+            ValueKind::Hints => Control::Hints,
             // What a font can be is known, also when it is wide.
             ValueKind::Number if self.key.starts_with(AXIS) => Control::Slider,
             ValueKind::Number => match (self.min, self.max) {

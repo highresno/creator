@@ -3,6 +3,7 @@
 
 mod blending;
 mod colors;
+mod cutouts;
 mod effects;
 mod exact;
 mod films;

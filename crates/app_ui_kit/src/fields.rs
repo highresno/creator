@@ -115,7 +115,7 @@ fn free(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Co
             }
         }
         Control::StyledText => written(ui, desk, field, rect, &value),
-        Control::Text | Control::Path | Control::Drawing => {}
+        Control::Text | Control::Path | Control::Drawing | Control::Hints => {}
     }
     ui.set_opacity(was);
 }

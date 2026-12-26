@@ -5,14 +5,14 @@ use crate::effects::{self, Setting};
 use crate::films::{AHEAD, Films};
 use crate::graph::{Kept, Look};
 use crate::marks::Marks;
-use crate::passes::{Onto, Passes, shader};
+use crate::passes::{Onto, Passes, shader, to_open_light};
 use crate::picture::Picture;
 use crate::recorded::Texture;
 use crate::stack::Around;
 use crate::{FreeLook, RenderError, Shot, Sources, blend};
 use app_geom::Mat3;
 use app_paint::StrokeShapes;
-use app_project::{Comp, CompId, Eval, Layer, LayerId, LayerKind, Moment, Thing};
+use app_project::{Comp, CompId, Eval, ItemId, Layer, LayerId, LayerKind, Moment, Thing};
 use kurbo::{Affine, Rect};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -34,6 +34,7 @@ pub(crate) struct Stage<'a> {
     pub look: &'a Look,
     pub at_work: Option<LayerId>,
     onion: Option<Thing>,
+    pub painting: Option<(ItemId, [f64; 3])>,
     solo: Option<&'a BTreeSet<LayerId>>,
     free: Option<&'a FreeLook>,
     pub depth: usize,
@@ -75,9 +76,25 @@ impl<'a> Stage<'a> {
         shot: &'a Shot,
     ) -> Self {
         let (at_work, onion, solo) = (shot.at_work, shot.onion, shot.solo.as_ref());
+        let painting = shot.painting.map(|(part, color)| (part, color.map(to_open_light)));
         let (look, free) = (&shot.look, shot.free.as_ref());
         let (depth, busy) = (0, Vec::new());
-        Self { passes, eval, sources, films, stroke_shapes, graphs, look, at_work, onion, solo, free, depth, busy }
+        Self {
+            passes,
+            eval,
+            sources,
+            films,
+            stroke_shapes,
+            graphs,
+            look,
+            at_work,
+            onion,
+            painting,
+            solo,
+            free,
+            depth,
+            busy,
+        }
     }
 
     pub fn comp(&mut self, id: CompId, frame: f64, detail: f64) -> Result<Picture, RenderError> {
@@ -126,6 +143,9 @@ impl<'a> Stage<'a> {
         self.stand((comp, &in_space, moment), &board);
         if let Some(owner) = self.onion.filter(|_| self.depth == 0) {
             self.drawings_around(owner, moment, &board);
+        }
+        if let Some(painting) = self.painting.filter(|_| self.depth == 0) {
+            self.painted_cutout(painting, moment, &board);
         }
         Ok(Picture::new(texture, [left, top], detail))
     }

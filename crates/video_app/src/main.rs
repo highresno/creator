@@ -13,7 +13,8 @@ const FOLDER_EXPERIMENTAL: &str = "video_app_experimental";
 const FOLDER_QUICK: &str = "video_app_quick_";
 
 fn main() -> eframe::Result {
-    if app_update::finish() {
+    // The helper for cutouts is this program too, started by the app itself.
+    if app_cutout::help() || app_update::finish() {
         return Ok(());
     }
     let folder = own_folder();

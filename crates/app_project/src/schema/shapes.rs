@@ -159,4 +159,17 @@ pub static SHAPES: &[ItemSpec] = &[
             percent("opacity", 100.0),
         ],
     },
+    // Found and followed in a film from where he has painted on it.
+    ItemSpec {
+        key: "cutout",
+        category: "mask",
+        params: &[
+            ParamSpec::picker("layer", crate::ThingKind::Layer),
+            ParamSpec::new("hints", DefaultValue::NoHints).not_keyable().hidden(),
+            ParamSpec::choice("cutout_edge", &["hair", "soft", "sharp"], "hair").not_keyable(),
+            ParamSpec::switch("frozen", false).not_keyable(),
+            COMBINE,
+            percent("opacity", 100.0),
+        ],
+    },
 ];

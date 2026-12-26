@@ -18,11 +18,13 @@ pub enum ViewTool {
     Brush,
     Eraser,
     Text,
+    /// Paints roughly on what is to be cut out of a film.
+    Cutout,
 }
 
 impl ViewTool {
-    /// In the order of the pie menu. It never changes: the hand remembers it.
-    pub const ALL: [Self; 10] = [
+    /// In the order of the pie menu. It never changes: the hand remembers it. One that came later is at the end.
+    pub const ALL: [Self; 11] = [
         Self::Select,
         Self::Direct,
         Self::Pen,
@@ -33,6 +35,7 @@ impl ViewTool {
         Self::Brush,
         Self::Eraser,
         Self::Text,
+        Self::Cutout,
     ];
 
     /// The command that picks it. Its icon and its name have the same code name.
@@ -48,7 +51,13 @@ impl ViewTool {
             Self::Brush => "paint.brush",
             Self::Eraser => "paint.eraser",
             Self::Text => "text.tool",
+            Self::Cutout => "tool.cutout",
         }
+    }
+
+    /// All but this one have a place in the pie menu.
+    pub fn is_in_pie(self) -> bool {
+        self != Self::Cutout
     }
 
     /// The four shapes made from numbers, which share a place in the pie.
