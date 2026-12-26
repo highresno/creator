@@ -7,7 +7,7 @@ use crate::passes::{Onto, shader};
 use crate::picture::Picture;
 use crate::recorded::Texture;
 use app_geom::Mat3;
-use app_project::schema::{DENOISE, GRAPH_EFFECT};
+use app_project::schema::{CLEAN_MATTE, DENOISE, GRAPH_EFFECT};
 use app_project::{Item, ItemId, Layer, LayerKind, Moment};
 use std::sync::Arc;
 
@@ -24,24 +24,51 @@ pub(crate) struct Around {
     pub to_comp: Mat3,
 }
 
+/// Which of the effects of a layer.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Part {
+    All,
+    Before(ItemId),
+    /// Those before, but nothing is cut away: what lies behind the edge of a mask or a key is there.
+    Whole(ItemId),
+}
+
+impl Part {
+    fn until(self) -> Option<ItemId> {
+        if let Self::Before(id) | Self::Whole(id) = self { Some(id) } else { None }
+    }
+}
+
+/// All these do is to cut. A Chroma Key also changes colours, so it is asked not to cut.
+const CUTS: &[&str] = &[MASK, "luma_key", "shrink_grow_matte", CLEAN_MATTE];
+
 fn is_mask(item: &Item) -> bool {
     item.kind.as_str() == MASK
 }
 
 impl Stage<'_> {
-    /// `until` = only those that come before this one.
     pub(crate) fn effects(
         &mut self,
         layer: &Layer,
         moment: Moment,
         start: Picture,
         around: Around,
-        until: Option<ItemId>,
+        part: Part,
     ) -> Picture {
         let on_adjustment = layer.kind == LayerKind::Adjustment;
-        let setting = |seen| Setting { moment, area: around.area, seen, on_adjustment, on_shape: false };
-        let mut picture = start;
-        for (item, seen) in self.seen_after_each(layer, until, &picture, setting(around.seen)) {
+        let setting = |seen| Setting {
+            moment,
+            area: around.area,
+            seen,
+            on_adjustment,
+            on_shape: false,
+            whole: matches!(part, Part::Whole(_)),
+        };
+        let mut picture = start.clone();
+        for (item, seen) in self.seen_after_each(layer, part.until(), &picture, setting(around.seen)) {
+            if matches!(part, Part::Whole(_)) && CUTS.contains(&item.kind.as_str()) {
+                continue;
+            }
             if is_mask(item) {
                 // An adjustment layer has no picture of its own to cut: there it limits where all of it shows.
                 if !on_adjustment && let Some(mask) = self.mask(item, moment, &picture, &around.to_comp) {
@@ -56,6 +83,10 @@ impl Stage<'_> {
                 self.painting(item, moment, (&picture, &around.to_comp), setting)
             } else if item.kind.as_str() == DENOISE {
                 self.denoise(layer, item, moment, &picture)
+            } else if item.kind.as_str() == CLEAN_MATTE {
+                let around = Around { seen, ..around };
+                let whole = self.effects(layer, moment, start.clone(), around, Part::Whole(item.id));
+                effects::clean_matte(self.passes, self.eval, item, (&picture, &whole), setting)
             } else {
                 effects::draw(self.passes, self.eval, item, &picture, setting)
             };
@@ -123,7 +154,8 @@ impl Stage<'_> {
                 self.passes.draw(shader!("layer"), &rows, &[], Onto::Nothing, &texture);
                 Picture { texture, ..frame.clone() }
             };
-            let setting = Setting { moment, area: frame.edges(), seen: None, on_adjustment: true, on_shape: true };
+            let setting =
+                Setting { moment, area: frame.edges(), seen: None, on_adjustment: true, on_shape: true, whole: false };
             let Some(after) = effects::draw(self.passes, self.eval, item, &start, setting) else { continue };
             // As much of it, and inside the same mask, as on what lies below.
             let mask = self.mask(item, moment, &after, &Mat3::IDENTITY);

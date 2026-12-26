@@ -30,6 +30,7 @@ pub fn showing(kind: &str) -> Vec<(&'static str, Value)> {
         "displace" => vec![("displace_size", number(20.0))],
         "corner_pin" => vec![("pin_top_left", pair(20.0, 10.0))],
         "lens_distortion" => vec![("lens_bend", number(80.0))],
+        "clean_matte" => vec![("matte_feather", number(6.0))],
         "crop" => vec![("crop_left", number(20.0))],
         "transform" => vec![("position", pair(12.0, 0.0))],
         "gaussian_blur" | "sharpen" | "glow" => vec![("radius", number(6.0))],
@@ -107,7 +108,7 @@ fn no_amount_is_no_effect_and_half_is_between() {
 #[test]
 fn neutral_values_change_nothing() {
     let zero = |param| (param, Value::Number(0.0));
-    let neutral: [(&str, Vec<_>); 20] = [
+    let neutral: [(&str, Vec<_>); 21] = [
         ("curves", vec![]),
         ("map_range", vec![]),
         ("hue_saturation", vec![]),
@@ -127,6 +128,7 @@ fn neutral_values_change_nothing() {
         ("glow", vec![zero("intensity")]),
         ("displace", vec![("displace_strength", Value::Pair([0.0; 2]))]),
         ("shrink_grow_matte", vec![zero("matte_size")]),
+        ("clean_matte", vec![]),
         ("mirror_tile", vec![("tiles", Value::Pair([1.0; 2]))]),
     ];
     let (mut scene, layer) = start();

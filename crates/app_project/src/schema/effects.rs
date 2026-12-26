@@ -25,6 +25,8 @@ pub static COMMON: &[ParamSpec] = &[
 pub static WITHOUT_COMMON: &[&str] = &["mask", "transform"];
 
 pub const DENOISE: &str = "denoise";
+/// Cleans what is seen of a layer. It also gets the layer as it is without anything cutting it.
+pub const CLEAN_MATTE: &str = "clean_matte";
 
 /// These stand before all others in the list of a layer, wherever they are put.
 pub static FIRST: &[&str] = &[DENOISE];
@@ -101,6 +103,8 @@ const EDGES: ParamSpec = edges("extend").counts_when(Shown::Used("clip"));
 const GREY: [f64; 4] = [128.0 / 255.0, 128.0 / 255.0, 128.0 / 255.0, 1.0];
 const WHITE: [f64; 4] = [1.0; 4];
 const BLACK: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
+/// There is a picture behind the edge to look for hair and colours in.
+const BY_ALPHA: Shown = Shown::Is("matte_from", &["alpha"]);
 const SCREEN_GREEN: [f64; 4] = [0.0, 177.0 / 255.0, 64.0 / 255.0, 1.0];
 
 /// What lies outside the picture when an effect reaches there.
@@ -125,6 +129,7 @@ const MAIN: &[(&str, &str)] = &[
     ("chroma_key", "key_gain"),
     ("luma_key", "luma_low"),
     ("spill_suppressor", "spill_strength"),
+    (CLEAN_MATTE, "matte_clean"),
     ("shrink_grow_matte", "matte_size"),
     ("displace", "displace_strength"),
     ("lens_distortion", "lens_bend"),
@@ -332,6 +337,21 @@ pub static EFFECTS: &[ItemSpec] = &[
         params: &[
             pixels("matte_size", -2.0).range(-500.0, 500.0).feel(0.1, 1.0, 1),
             pixels("matte_feather", 0.0).range(0.0, 500.0).feel(0.1, 1.0, 1),
+        ],
+    },
+    // Every value that changes something begins at 0. By brightness it then only takes the black out.
+    ItemSpec {
+        key: CLEAN_MATTE,
+        category: "key",
+        params: &[
+            ParamSpec::choice("matte_from", &["alpha", "brightness"], "alpha"),
+            pixels("matte_clean", 0.0).range(0.0, 50.0).feel(0.1, 1.0, 1),
+            pixels("matte_hair", 0.0).range(0.0, 100.0).feel(0.1, 1.0, 1).when(BY_ALPHA),
+            percent("matte_contrast", 0.0, 0.0, 100.0),
+            pixels("matte_size", 0.0).range(-100.0, 100.0).feel(0.1, 1.0, 1),
+            pixels("matte_feather", 0.0).range(0.0, 100.0).feel(0.1, 1.0, 1),
+            percent("matte_edge_color", 0.0, 0.0, 100.0).when(BY_ALPHA),
+            ParamSpec::choice("key_view", &["result", "matte"], "result"),
         ],
     },
     // ---------- distort ----------

@@ -8,7 +8,7 @@ use crate::marks::Marks;
 use crate::passes::{Onto, Passes, shader, to_open_light};
 use crate::picture::Picture;
 use crate::recorded::Texture;
-use crate::stack::Around;
+use crate::stack::{Around, Part};
 use crate::{FreeLook, RenderError, Shot, Sources, blend};
 use app_geom::Mat3;
 use app_paint::StrokeShapes;
@@ -235,11 +235,11 @@ impl<'a> Stage<'a> {
             self.busy.push(layer.id);
             let to_comp = self.eval.layer_matrix(layer.id, moment);
             let seen = seen.map(|[l, t, r, b]| [l - blur, t - blur, r + blur, b + blur]);
-            made = self.effects(layer, moment, made, Around { area: own, seen, to_comp }, None);
+            made = self.effects(layer, moment, made, Around { area: own, seen, to_comp }, Part::All);
             self.busy.pop();
         }
         if blur > 0.0 {
-            let setting = Setting { moment, area: own, seen, on_adjustment: false, on_shape: false };
+            let setting = Setting { moment, area: own, seen, on_adjustment: false, on_shape: false, whole: false };
             made = effects::out_of_focus(self.passes, &made, blur, setting);
         }
         // Where an effect has added room, the edge is where it ends. Without it, the layer's own edge stays sharp.
@@ -408,7 +408,7 @@ impl<'a> Stage<'a> {
         let touches = if is_soft { Some(whole) } else { touched(&laying.to_texels.corners(size), target.size()) };
         let Some(touches) = touches else { return };
         let around = Around { area: frame.edges(), seen: None, to_comp: Mat3::IDENTITY };
-        let made = self.effects(layer, moment, frame.clone(), around, None);
+        let made = self.effects(layer, moment, frame.clone(), around, Part::All);
         let flag = |on: bool| f64::from(u8::from(on));
         let how = [laying.opacity, laying.blend as f64, 0.0, 0.0];
         let rows = [a, b, c, shape, [0.0; 4], how, [flag(!is_soft), flag(cover.is_some()), 0.0, 0.0]];

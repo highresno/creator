@@ -7,6 +7,7 @@ mod assets;
 mod bench;
 mod cancel;
 mod choosing;
+mod clean_matte;
 mod code;
 mod code_tools;
 mod comps;

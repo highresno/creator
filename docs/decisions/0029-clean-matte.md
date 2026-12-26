@@ -1,0 +1,39 @@
+# 29. Clean Matte: one effect that cleans whatever cut the layer
+
+Accepted, 2026-12-26. Magnus asked for something like Key Cleaner in After Effects "but much better" for masks, roto, keys and
+other alpha, answered two cards and pressed Bygg on the summary.
+
+## What it is for him
+
+An effect he puts after the mask, the roto or the key: Use, Clean, Hair, Contrast, Size, Feather, Edge colour, View. All that
+changes something begins at 0. Contrast, steadying and edge colour are here and not on the roto, so there is one of each.
+
+## How
+
+- **It gets the layer uncut.** A mask multiplies the colours away. So the effects before this one are run once more without what
+  cuts (`stack::Part::Whole`). What is the same in both is drawn once, because pictures have numbers of what made them.
+  A Chroma Key is asked for its colours with nothing gone, so hair that comes back has no green in it.
+- **Clean:** the matte is made smaller by the size and then grows back, but only along itself. A speck has nothing to grow from. Hair
+  hangs on the head and stays. The other way round for holes. In a picture of at most 2048 texels.
+- **Hair:** the colours that are surely in and surely out are spread over the band between, with how much they vary. Each texel is placed
+  between the two in light, and what differs no more than the background does itself is background. Where the two can not be told
+  apart the matte stays as it was. Then a guided filter (He) takes the noise away.
+- **Edge colour:** the colours in front and behind that together give what is seen, each like its neighbours, from a tiny picture to the
+  whole one (Germer and others, 2020; written from the paper).
+- **Brightness** is what is known as Unmult: alpha is the brightest of red, green and blue IN LIGHT, and the premultiplied colours stay
+  as they are. Over black nothing changes at all, and over something bright there is no dark edge. A mask's Layer part uses
+  brightness as he sees it; that would leave a dark edge here. Hair and Edge colour are hidden then: nothing lies behind.
+- It is no node: a graph has no layer to ask for uncut.
+
+## Tested
+
+A photo with a known answer and a rough mask made from it. Error of the alpha near the edge, in percent: mask 7.5, with Clean and Hair
+4.7. Five other backgrounds: 7.4 before, 3.6 to 5.9 after; best on even ones. In the tests of the app: thin hair on green, holes, a strand
+of one pixel, pictures on black.
+
+## Limits
+
+- Not tried on his films, nor for speed on his graphics card.
+- A mask that is only in the Mask field of another effect is not reached: that one has no layer of its own.
+- Hair farther from the matte than Hair says, or longer than some 70 texels (Clean, in a picture of 2048), may be lost.
+- A background with the colours of the thing itself gives faint patches.

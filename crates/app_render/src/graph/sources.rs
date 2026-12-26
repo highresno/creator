@@ -5,7 +5,7 @@ use super::{Level, Made, Walk, is_adjustment, key_of};
 use crate::compose::Board;
 use crate::films::Ask;
 use crate::passes::{Onto, shader};
-use crate::stack::Around;
+use crate::stack::{Around, Part};
 use app_geom::Mat3;
 use app_project::graph::{IN, Spot};
 use app_project::{Layer, Moment, ParamKey, Thing, Value};
@@ -83,7 +83,7 @@ impl Walk<'_, '_> {
             moment,
             start,
             Around { area, seen: None, ..self.site.around },
-            Some(self.site.user.id),
+            Part::Before(self.site.user.id),
         );
         let key = id_of(&picture);
         Some(Made { picture, key })

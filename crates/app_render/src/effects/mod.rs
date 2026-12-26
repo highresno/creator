@@ -2,6 +2,7 @@
 //! a line there, a file here and a line in `DRAWERS`.
 
 mod blurs;
+mod clean_matte;
 mod color;
 mod distort;
 mod gaussian_blur;
@@ -73,6 +74,8 @@ pub(crate) struct Effect<'a> {
     /// It works on everything below an adjustment layer: the picture is the whole comp and can not grow.
     pub on_adjustment: bool,
     on_shape: bool,
+    /// Nothing is to be cut away: see `Setting::whole`.
+    is_whole: bool,
     /// Pictures that come in through its values instead of numbers.
     pub wired: &'a [(&'static str, Picture)],
     numbers: &'a [NumbersOn],
@@ -99,9 +102,9 @@ pub(crate) struct Given<'a> {
 
 impl<'a> Effect<'a> {
     fn new(passes: &'a mut Passes, from: From<'a>, picture: &Picture, setting: Setting) -> Self {
-        let Setting { moment, area, seen, on_adjustment, on_shape } = setting;
+        let Setting { moment, area, seen, on_adjustment, on_shape, whole: is_whole } = setting;
         let ends = if picture.loose { picture.edges() } else { area };
-        Self { passes, from, moment, area, ends, seen, on_adjustment, on_shape, wired: &[], numbers: &[] }
+        Self { passes, from, moment, area, ends, seen, on_adjustment, on_shape, is_whole, wired: &[], numbers: &[] }
     }
 }
 
@@ -150,6 +153,8 @@ pub(crate) struct Setting {
     pub on_adjustment: bool,
     /// It only softens the shape of an adjustment layer.
     pub on_shape: bool,
+    /// The layer is wanted as it is without anything cutting it.
+    pub whole: bool,
 }
 
 /// The effect by itself. `None` = it changes nothing.
@@ -161,13 +166,35 @@ pub(crate) fn draw(
     setting: Setting,
 ) -> Option<Picture> {
     let draw = drawer(item.kind.as_str())?;
+    laid_on(passes, eval, item, picture, setting, |effect| draw(effect, picture))
+}
+
+fn laid_on(
+    passes: &mut Passes,
+    eval: &Eval<'_>,
+    item: &Item,
+    picture: &Picture,
+    setting: Setting,
+    draw: impl FnOnce(&mut Effect<'_>) -> Option<Picture>,
+) -> Option<Picture> {
     let mut effect = Effect::new(passes, From::Layer(eval, item), picture, setting);
     if effect.amount() <= 0.0 {
         return None;
     }
     // At rest it still lies on the picture with its blend mode, so nothing jumps when a value leaves its neutral place.
     let is_blended = blend::number(&effect.choice("blend")) != blend::NORMAL;
-    draw(&mut effect, picture).or_else(|| is_blended.then(|| picture.clone()))
+    draw(&mut effect).or_else(|| is_blended.then(|| picture.clone()))
+}
+
+/// The one effect that also gets the layer as it is without anything cutting it.
+pub(crate) fn clean_matte(
+    passes: &mut Passes,
+    eval: &Eval<'_>,
+    item: &Item,
+    (picture, whole): (&Picture, &Picture),
+    setting: Setting,
+) -> Option<Picture> {
+    laid_on(passes, eval, item, picture, setting, |effect| clean_matte::draw(effect, picture, whole))
 }
 
 /// A picture that the camera is not focused on. The blur goes past its edge.
@@ -270,10 +297,13 @@ mod tests {
     #[test]
     fn every_effect_he_can_add_is_drawn() {
         // `crate::stack` cuts with a mask by itself. A graph is drawn by `crate::graph`, and `crate::denoise` needs more of
-        // the film than one picture. What is painted is laid on by `crate::paintings`.
+        // the film than one picture. What is painted is laid on by `crate::paintings`. Clean Matte gets two pictures.
         let all = schema::items(Family::Effect).iter().map(|i| i.key);
-        let mut described: Vec<_> =
-            all.filter(|kind| !["mask", "paint", schema::GRAPH_EFFECT, schema::DENOISE].contains(kind)).collect();
+        let mut described: Vec<_> = all
+            .filter(|kind| {
+                !["mask", "paint", schema::GRAPH_EFFECT, schema::DENOISE, schema::CLEAN_MATTE].contains(kind)
+            })
+            .collect();
         let mut drawn: Vec<_> = DRAWERS.iter().map(|(kind, _)| *kind).collect();
         described.sort_unstable();
         drawn.sort_unstable();
