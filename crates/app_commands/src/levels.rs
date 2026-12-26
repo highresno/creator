@@ -2,7 +2,7 @@
 //! everything that works on keyframes works on them. A pull changes every picked clip by as much.
 
 use crate::timeline::PickedKey;
-use crate::value_rows::ValueRow;
+use crate::value_rows::{ValueRow, has_speaker};
 use crate::{App, OnLine};
 use app_project::{Address, Edit, EditError, KeyId, LayerId, Prop, Thing, Value};
 use app_time::Frame;
@@ -42,17 +42,38 @@ impl App {
         prop.is_some_and(|p| p.drivers.is_empty() && p.expression.as_ref().is_none_or(|e| !e.enabled))
     }
 
-    /// How high the row with the volume or with the time is, on all picked clips when this is one of them.
-    pub fn set_row_height(&mut self, layer: LayerId, row: &ValueRow, height: f32) {
-        let all = if self.session.picked.contains(&layer) { self.session.picked.clone() } else { [layer].into() };
+    /// How high a row is. That with the volume or with the time is so on all picked clips when this is one of them. All
+    /// other values share one height, under every layer. `None` = as it was before he made it higher.
+    pub fn set_row_height(&mut self, layer: LayerId, row: &ValueRow, height: Option<f32>) {
+        let project = self.store.project();
+        let has_own = match row {
+            ValueRow::Group { .. } => return,
+            ValueRow::Time => true,
+            ValueRow::Value { at, .. } => project.layer(layer).is_some_and(|l| has_speaker(project, l, at)),
+        };
         let timeline = &mut self.session.timeline;
+        if !has_own {
+            timeline.values_height = height;
+            return;
+        }
+        let picked = &self.session.picked;
+        let all = if picked.contains(&layer) { picked.clone() } else { [layer].into() };
         let own = if *row == ValueRow::Time { &mut timeline.time_heights } else { &mut timeline.heights };
-        own.extend(all.into_iter().map(|l| (l, height)));
+        for layer in all {
+            match height {
+                Some(height) => own.insert(layer, height),
+                None => own.remove(&layer),
+            };
+        }
     }
 
     /// Backspace on what the pointer is on.
     pub fn reset_pointed(&mut self) -> Result<(), EditError> {
         let pointed = self.session.pointed.clone();
+        if let Some((layer, row)) = pointed.edge {
+            self.set_row_height(layer, &row, None);
+            return Ok(());
+        }
         if let Some((layer, on)) = pointed.time {
             return self.reset_pointed_time(layer, on);
         }

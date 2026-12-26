@@ -2,10 +2,10 @@
 
 #![cfg(test)]
 
-use app_commands::value_rows::ValueRow;
+use app_commands::value_rows::{RowGroup, ValueRow};
 use app_commands::{App, OnLine, Registry};
 use app_project::{
-    Address, Driver, Key, LayerId, LayerKind, MediaFacts, MediaKind, Name, Place, Project, Span, Thing, Value,
+    Address, Driver, Key, LayerId, LayerKind, MediaFacts, MediaKind, Name, Place, Project, Span, Store, Thing, Value,
 };
 use app_time::Frame;
 
@@ -248,10 +248,30 @@ fn a_row_gets_its_height_with_those_that_are_picked() {
     let [first, second, third] = bench.clips;
     bench.app.open_value(first, &bench.at(0));
     let row = bench.app.rows_of(bench.app.store.project().layer(first).unwrap()).pop().unwrap();
-    bench.app.set_row_height(first, &row, 50.0);
+    bench.app.set_row_height(first, &row, Some(50.0));
     bench.pick(&[1, 2]);
-    bench.app.set_row_height(second, &row, 120.0);
-    bench.app.set_row_height(second, &ValueRow::Time, 90.0);
+    bench.app.open_value(second, &bench.at(1));
+    let row = bench.app.rows_of(bench.app.store.project().layer(second).unwrap()).pop().unwrap();
+    bench.app.set_row_height(second, &row, Some(120.0));
+    bench.app.set_row_height(second, &ValueRow::Time, Some(90.0));
     let heights = &bench.app.session.timeline.heights;
     assert_eq!([first, second, third].map(|l| heights.get(&l).copied()), [Some(50.0), Some(120.0), Some(120.0)]);
+}
+
+#[test]
+fn all_other_rows_of_values_share_one_height_also_in_the_next_project() {
+    let mut bench = Bench::new();
+    let [first, second, _] = bench.clips;
+    let row =
+        |layer| ValueRow::Value { at: Address::layer(layer, "position"), group: RowGroup::Transform, inside: false };
+    bench.app.set_row_height(first, &row(first), Some(60.0));
+    assert_eq!(bench.app.session.timeline.values_height, Some(60.0));
+    bench.app.set_row_height(second, &row(second), Some(40.0));
+    assert_eq!(bench.app.session.timeline.values_height, Some(40.0));
+    assert!(bench.app.session.timeline.heights.is_empty(), "the sound has its own");
+    bench.app.take_project(Store::default());
+    assert_eq!(bench.app.session.timeline.values_height, Some(40.0));
+    bench.app.session.pointed.edge = Some((second, row(second)));
+    bench.app.reset_pointed().unwrap();
+    assert_eq!(bench.app.session.timeline.values_height, None);
 }

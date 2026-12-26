@@ -51,7 +51,7 @@ pub struct Sight {
     pub comp: Arc<Comp>,
     pub view: View,
     pub rows: Rows,
-    project: Arc<Project>,
+    pub(super) project: Arc<Project>,
     /// The part with the clips, right of the names and under the ruler.
     pub room: Rect,
     /// Above it, with the markers of the comp on its bottom edge.

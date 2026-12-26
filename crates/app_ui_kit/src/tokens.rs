@@ -370,6 +370,8 @@ pub const WAVE_BEHIND: f32 = 0.28;
 /// The row with the volume: when he opens it, and at most.
 pub const SOUND_ROW: f32 = 96.0;
 pub const SOUND_ROW_MOST: f32 = 240.0;
+/// All other rows with a value, when he makes them higher.
+pub const VALUES_ROW_MOST: f32 = 120.0;
 /// A row lower than this has no line for the volume, and one lower than the next no numbers beside it.
 pub const LEVEL_LEAST: f32 = 40.0;
 pub const LEVEL_NUMBERS: f32 = 64.0;

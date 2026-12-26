@@ -32,8 +32,8 @@ fn films() -> (Bench, [LayerId; 3]) {
     });
     let all = made.unwrap();
     app.pick([all[0]]);
-    app.set_row_height(all[0], &ValueRow::Time, ROW);
-    app.set_row_height(all[1], &ValueRow::Time, ROW);
+    app.set_row_height(all[0], &ValueRow::Time, Some(ROW));
+    app.set_row_height(all[1], &ValueRow::Time, Some(ROW));
     bench.settle();
     (bench, all)
 }
@@ -185,7 +185,7 @@ fn a_soft_change_freeze_and_backwards_look_like_it() {
     app.type_places(low, OnTime::End, &app_project::clip_time::read_places("-1.5")).unwrap();
     app.go_to(Frame(120));
     bench.window().desk.run("speed.freeze");
-    bench.window().desk.app.set_row_height(low, &ValueRow::Time, 180.0);
+    bench.window().desk.app.set_row_height(low, &ValueRow::Time, Some(180.0));
     bench.window().desk.app.pick_time(low, second, false);
     // More room for the timeline.
     bench.drag([700.0, 624.0], [700.0, 330.0]);
