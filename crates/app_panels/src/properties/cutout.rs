@@ -1,12 +1,24 @@
-//! How far a cutout is, under its values.
+//! The values of a cutout, and how far it is.
 
 use app_commands::CUTOUT;
 use app_labels::text as label;
-use app_project::ItemId;
+use app_project::schema::ParamSpec;
+use app_project::{ItemId, Thing};
 use app_ui_kit::buttons::tip;
 use app_ui_kit::paint::{progress, text_in};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Desk, Rect, Sense, Ui, vec2};
+use app_ui_kit::{Align2, Desk, Rect, Sense, Ui, rows, vec2};
+
+/// Of an effect that is a cutout to him: at the top, with nothing to pick first. Gives the height it took.
+pub(super) fn values(ui: &mut Ui, desk: &mut Desk, effect: ItemId, place: Rect) -> f32 {
+    let project = desk.app.store.project();
+    let Some(cutout) = project.item(effect).and_then(|e| project.cutout_of(e)).map(|i| i.id) else { return 0.0 };
+    // It works on nothing below it, and how much is seen of it is a value of the effect.
+    let wanted = |s: &ParamSpec| !["combine", "opacity"].contains(&&*s.key);
+    let high = rows::some(ui, desk, (Thing::Item(cutout), tokens::PART_ROW), place, wanted);
+    let row = place.with_min_y(place.top() + high).with_max_y(place.top() + high + tokens::PART_ROW);
+    high + state(ui, desk, cutout, row) + tokens::SPACE_2
+}
 
 /// Gives the height it took.
 pub(super) fn state(ui: &Ui, desk: &Desk, part: ItemId, row: Rect) -> f32 {

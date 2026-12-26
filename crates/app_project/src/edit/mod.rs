@@ -6,6 +6,7 @@ mod bring;
 mod clips;
 mod copies;
 mod exposed;
+mod fixes;
 mod groups;
 mod inputs;
 mod layers;

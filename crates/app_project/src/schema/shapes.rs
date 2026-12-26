@@ -174,4 +174,18 @@ pub static SHAPES: &[ItemSpec] = &[
             percent("opacity", 100.0),
         ],
     },
+    // Painted right into what was found. Its drawings are as those of strokes, and each is there for the frames he has
+    // put right.
+    ItemSpec {
+        key: "fixes",
+        category: "mask",
+        params: &[
+            ParamSpec::new("drawing", DefaultValue::NoDrawing).hidden(),
+            COMBINE,
+            POSITION.hidden(),
+            SCALE.hidden(),
+            ROTATION.hidden(),
+            percent("opacity", 100.0),
+        ],
+    },
 ];

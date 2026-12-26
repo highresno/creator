@@ -12,7 +12,7 @@ use crate::stack::{Around, Part};
 use crate::{FreeLook, RenderError, Shot, Sources, blend};
 use app_geom::Mat3;
 use app_paint::StrokeShapes;
-use app_project::{Comp, CompId, Eval, ItemId, Layer, LayerId, LayerKind, Moment, Thing};
+use app_project::{Comp, CompId, Eval, Layer, LayerId, LayerKind, MaskId, Moment, Thing};
 use kurbo::{Affine, Rect};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -36,7 +36,7 @@ pub(crate) struct Stage<'a> {
     /// Nothing plays and nothing is moved: there is time for the films themselves.
     pub is_still: bool,
     onion: Option<Thing>,
-    pub painting: Option<(ItemId, [f64; 3])>,
+    pub painting: Option<(MaskId, [f64; 3])>,
     solo: Option<&'a BTreeSet<LayerId>>,
     free: Option<&'a FreeLook>,
     pub depth: usize,
@@ -148,7 +148,7 @@ impl<'a> Stage<'a> {
             self.drawings_around(owner, moment, &board);
         }
         if let Some(painting) = self.painting.filter(|_| self.depth == 0) {
-            self.painted_cutout(painting, moment, &board);
+            self.painted_mask(painting, moment, &board);
         }
         Ok(Picture::new(texture, [left, top], detail))
     }

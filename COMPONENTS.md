@@ -169,6 +169,11 @@ Look here before you build. A new shared part gets a row in the same commit.
 | The original of a film for the viewer, when he stands still | `MediaPictures::original`, `Purpose::Look` | `crates/app_media/src/pool.rs` |
 | How large a copy of a film is that is only played | `copy_size` | `crates/app_media/src/copies.rs` |
 | Effects that only work on films, and those that always come first | `schema::ON_FILMS`, `schema::FIRST` | `crates/app_project/src/schema/effects.rs` |
+| Whether an effect is a Roto brush to him, and its name and sign | `Project::cutout_of`, `Project::shown_as` | `crates/app_project/src/mask.rs` |
+| Its marks, what a run from the playhead would reach, locking it | `App::cutout_marks`, `cutout_reach`, `switch_cutout_lock` | `crates/app_commands/src/drawing/cutout_runs.rs` |
+| Its padlock, on every row of the effect | `cutouts::padlock` | `crates/app_panels/src/cutouts.rs` |
+| Its two rows in the timeline | `cutout_rows` | `crates/app_panels/src/timeline/cutout_rows.rs` |
+| Painting in one frame only | `paint_once` | `crates/app_paint/src/drawings.rs` |
 | How far it is, in words | `cutouts::words` | `crates/app_panels/src/cutouts.rs` |
 | Which frames of which scenes a comp needs, and which are not made yet | `runs`, `SceneLink::not_made` | `crates/app_scenes/src/runs.rs` |
 | The camera and the empties of a scene as layers | `Tracks::add_layers` | `crates/app_scenes/src/layers.rs` |

@@ -100,7 +100,10 @@ pub fn thing(project: &Project, thing: Thing) -> String {
             if let Some(graph) = project.graph_of(item).filter(|_| family == Family::Node) {
                 return self::thing(project, Thing::Graph(graph));
             }
-            let kind = || text(&schema::label_key(family, item.kind.as_str())).to_owned();
+            let kind = || {
+                let (family, kind) = project.shown_as(family, item);
+                text(&schema::label_key(family, kind)).to_owned()
+            };
             item.name.as_ref().map_or_else(kind, named)
         }),
     };

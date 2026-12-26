@@ -7,7 +7,7 @@ use app_project::content::HintStroke;
 /// How sure it is where he has painted himself.
 const SURE: f32 = 8.0;
 /// So much of the width of a stroke is taken by its word. He paints roughly, and its side may be past the edge.
-const CORE: f64 = 0.5;
+pub(crate) const CORE: f64 = 0.5;
 
 /// Points along the strokes of one frame, no more than the model is asked about, with room for a few more.
 pub(crate) fn points(strokes: &[&HintStroke], size: [u32; 2]) -> Vec<Point> {
@@ -38,14 +38,15 @@ fn along(stroke: &HintStroke, (every, most): (f64, usize), size: [u32; 2]) -> Ve
     (0..count).map(|n| (place(at(length * (n as f64 + 0.5) / count as f64)), !stroke.out)).collect()
 }
 
-/// Where he has painted it is as he says, and the last stroke wins. `plane` covers the whole picture.
-pub(crate) fn force(strokes: &[&HintStroke], size: [u32; 2], plane: &mut Plane) {
+/// Where he has painted it is as he says, and the last stroke wins. `plane` covers the whole picture, and `core` is how
+/// much of the width of a stroke counts.
+pub(crate) fn force(strokes: &[&HintStroke], size: [u32; 2], core: f64, plane: &mut Plane) {
     let [width, height] = plane.size;
     let scale = [width as f64 / f64::from(size[0]), height as f64 / f64::from(size[1])];
     for stroke in strokes {
         // The middle of a pixel is never further away than this, so the smallest click still hits one.
         let least = std::f64::consts::FRAC_1_SQRT_2 / scale[0].min(scale[1]);
-        let reach = (stroke.size / 2.0 * CORE).max(least);
+        let reach = (stroke.size / 2.0 * core).max(least);
         let first = stroke.points.first().copied().unwrap_or_default();
         let ends = stroke.points.windows(2).map(|pair| (pair[0], pair[1])).chain([(first, first)]);
         for (a, b) in ends {
@@ -94,7 +95,7 @@ mod tests {
     fn where_he_painted_it_is_as_he_says() {
         let mut plane = Plane::even([96, 54], -20.0);
         let (yes, no) = (stroke(0, false, &[[100.0, 270.0], [800.0, 270.0]]), stroke(0, true, &[[480.0, 270.0]]));
-        force(&[&yes, &no], [960, 540], &mut plane);
+        force(&[&yes, &no], [960, 540], CORE, &mut plane);
         let at = |x: usize, y: usize| plane.data[y * 96 + x];
         assert_eq!((at(20, 27), at(48, 27), at(20, 40)), (SURE, -SURE, -20.0));
     }

@@ -53,7 +53,7 @@ pub use library::{
     SceneSource, SmartBin, SoundAbout,
 };
 pub use marker::{LayerGroup, Marker};
-pub use mask::Mask;
+pub use mask::{CUTOUT, FIXES, Mask};
 pub use name::Name;
 pub use project::{ColorView, Comp, MediaFacts, MediaItem, MediaKind, Project, Track};
 pub use space::{Focus, LARGEST_BLUR};

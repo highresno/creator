@@ -74,6 +74,20 @@ pub fn paint(
     }
 }
 
+/// Adds a stroke to what shows in this one frame. Those before and after stay as they are.
+pub fn paint_once(edit: &mut Edit<'_>, at: &Address, frame: Frame, stroke: BrushStroke) -> Result<(), EditError> {
+    let (here, next): (KeyId, KeyId) = (edit.new_id(), edit.new_id());
+    let prop = edit.prop(at)?;
+    let shown = drawing_at(prop, frame).unwrap_or_default();
+    if prop.key_at(frame + Frame(1)).is_none() {
+        prop.set_key(frame + Frame(1), Value::Drawing(Arc::clone(&shown)), next);
+    }
+    let mut drawing = Arc::unwrap_or_clone(shown);
+    drawing.strokes.push(Arc::new(stroke));
+    prop.set_key(frame, Value::Drawing(Arc::new(drawing)), here);
+    Ok(())
+}
+
 /// A drawing of its own from this frame on: empty, or a copy to work on. What was there so far stays until then.
 pub fn new_drawing(
     edit: &mut Edit<'_>,

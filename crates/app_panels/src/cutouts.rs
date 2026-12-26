@@ -1,7 +1,25 @@
-//! How far a cutout is, in words: the same in Properties and over the picture.
+//! What is the same of a cutout wherever it is seen: how far it is, in words, and its padlock.
 
 use app_commands::{CutoutStage, CutoutState};
 use app_labels::text as label;
+use app_project::ItemId;
+use app_ui_kit::buttons::{Button, tip};
+use app_ui_kit::{Desk, Rect, Ui, tokens};
+
+/// On the row of an effect that is a cutout to him. `false` = it is another effect, and nothing is there.
+pub(crate) fn padlock(ui: &Ui, desk: &mut Desk, effect: ItemId, rect: Rect) -> bool {
+    let project = desk.app.store.project();
+    let Some(cutout) = project.item(effect).and_then(|e| project.cutout_of(e)).map(|i| i.id) else { return false };
+    let locked = desk.app.is_cutout_locked(cutout);
+    let (sign, color) = if locked { ("locked", tokens::accent()) } else { ("unlocked", tokens::TEXT_MUTED) };
+    let words = label(if locked { "cutout.unlock" } else { "cutout.lock" });
+    let button = Button::new(sign).icon_size(tokens::ICON_SMALL).color(color);
+    if tip(button.show(ui, ui.scope_id().with(("padlock", effect)), rect), words, None).clicked() {
+        let done = desk.app.switch_cutout_lock(effect);
+        desk.check(done);
+    }
+    true
+}
 
 /// The words, how much of it is done, and whether something is wrong.
 pub(crate) fn words(state: &CutoutState) -> (String, Option<f32>, bool) {

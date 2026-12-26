@@ -4,6 +4,7 @@
 mod clips;
 mod covered;
 mod curves;
+mod cutout_rows;
 mod groups;
 mod hand;
 mod head;
@@ -497,6 +498,7 @@ impl Timeline {
         let tool = desk.app.session.timeline.tool;
         match &hit {
             Hit::Key { key, .. } => lit.key = Some(*key),
+            Hit::Fix { keys, .. } => lit.fix = keys.first().copied(),
             Hit::Time(..) | Hit::Soft(..) => lit.time = Some(hit.clone()),
             Hit::Line { at, frame, .. } if tool == TimelineTool::Select => lit.line = Some((at.clone(), *frame)),
             _ => {}
@@ -663,7 +665,7 @@ fn aim(ui: &Ui, desk: &mut Desk, sight: &Sight, parts: &Parts, over: bool) {
 fn clicked(ui: &Ui, desk: &mut Desk, sight: &Sight, click: &Click) {
     let Some(before) = &click.twice else { return };
     match click.hit {
-        Hit::Key { frame, .. } => {
+        Hit::Key { frame, .. } | Hit::Fix { frame, .. } => {
             desk.app.session.playing = false;
             desk.app.go_to(frame);
         }
@@ -712,13 +714,27 @@ fn open_menu(ui: &Ui, desk: &mut Desk, sight: &Sight, at: app_ui_kit::Pos2) {
             }
             menu::open(ui.ctx(), on_clip(), at, tokens::MENU_MIN_WIDTH);
         }
-        hit @ (Hit::Key { .. } | Hit::Way { .. } | Hit::Line { .. } | Hit::Time(..) | Hit::Soft(..) | Hit::Row(_)) => {
+        hit @ (Hit::Key { .. }
+        | Hit::Fix { .. }
+        | Hit::Way { .. }
+        | Hit::Line { .. }
+        | Hit::Time(..)
+        | Hit::Soft(..)
+        | Hit::Row(_)) => {
             let row = sight.rows.at(at.y - sight.room.top());
             if let Some(Holds::Values { layer, row, .. }) = row.map(|r| &r.holds) {
                 let on = match hit {
                     Hit::Key { key, .. } => {
                         if !desk.app.session.keys.contains(&key) {
                             desk.app.pick_key(*layer, key, false);
+                        }
+                        values::On::Key
+                    }
+                    Hit::Fix { keys, .. } => {
+                        if !keys.iter().all(|k| desk.app.session.keys.contains(k)) {
+                            for (n, key) in keys.iter().enumerate() {
+                                desk.app.pick_key(*layer, *key, n > 0);
+                            }
                         }
                         values::On::Key
                     }

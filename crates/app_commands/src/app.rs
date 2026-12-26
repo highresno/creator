@@ -3,7 +3,7 @@ use crate::assets::{AssetsSession, Library};
 use crate::browse::Browse;
 use crate::comp_cmds::Tabs;
 use crate::copied_keys::CopiedKeys;
-use crate::cutouts::Cutouts;
+use crate::cutouts::{Cutouts, UNLOCK};
 use crate::eases::Eased;
 use crate::export::ExportDesk;
 use crate::files::{AppFiles, FileRequest};
@@ -115,6 +115,8 @@ pub struct Pointed {
     pub layer: Option<LayerId>,
     /// It is in the row with the time of a clip.
     pub time: Option<(LayerId, crate::OnTime)>,
+    /// It is on the button that works this cutout out again, that way.
+    pub run: Option<(ItemId, app_project::content::HintWay)>,
 }
 
 /// Where on the line of a value the pointer is.
@@ -175,13 +177,23 @@ impl Notice {
         }
     }
 
+    /// Why what he did can not be done here, with a button when there is something that opens for it.
+    pub fn refused(why: &crate::Reason) -> Self {
+        let told = Self::new(app_labels::key("reason", why.0).unwrap_or("message.failed"), "");
+        if why.0 == "cutout_frozen" { told.with_undo(UNLOCK) } else { told }
+    }
+
     pub fn with_undo(self, command: &'static str) -> Self {
         Self { undo: Some(command), ..self }
     }
 
     /// The code of the words on the button.
     pub fn button(&self) -> Option<&'static str> {
-        self.undo.map(|command| if command == USE_AGX { "command.comp.use_agx" } else { "command.edit.undo" })
+        self.undo.map(|command| match command {
+            USE_AGX => "command.comp.use_agx",
+            UNLOCK => "cutout.unlock",
+            _ => "command.edit.undo",
+        })
     }
 
     pub fn text(&self) -> String {
@@ -500,6 +512,12 @@ impl App {
             Thing::Item(id) => project.holder(id),
             other => Some(other),
         };
+        // What is in a mask is locked when all the layers that use it are.
+        if let (Some(Thing::Mask(mask)), Some(comp)) = (layer, project.comp_of(thing)) {
+            let uses = |l: &&Arc<Layer>| l.items.of(Family::Effect).iter().any(|e| self.mask_of(e.id) == Some(mask));
+            let mut users = comp.layers().filter(uses).peekable();
+            return users.peek().is_some() && users.all(|l| comp.is_locked(l));
+        }
         let (Some(Thing::Layer(id)), Some(comp)) = (layer, project.comp_of(thing)) else { return false };
         comp.layer(id).is_some_and(|l| comp.is_locked(l))
     }
@@ -511,6 +529,7 @@ impl App {
             Thing::Item(id) => match project.holder(id) {
                 Some(Thing::Layer(layer)) => (layer, project.items(Thing::Layer(layer)).and_then(|i| i.get(id))),
                 Some(Thing::Graph(graph)) => return self.same_nodes(graph, id).into_iter().map(Thing::Item).collect(),
+                Some(Thing::Mask(_)) => return self.same_as_cutout(id, at.param.as_str()),
                 _ => return vec![at.owner],
             },
             _ => return vec![at.owner],
@@ -527,6 +546,21 @@ impl App {
             }
         };
         targets.into_iter().filter_map(owner_on).collect()
+    }
+
+    /// A cutout that is all there is in its mask is a value of the effect to him, so it follows the same effect on the
+    /// other picked layers. Each keeps its own film, and what is painted on it.
+    fn same_as_cutout(&self, cutout: ItemId, param: &str) -> Vec<Thing> {
+        let project = self.store.project();
+        let on = |layer: LayerId| project.items(Thing::Layer(layer)).map_or(&[][..], |i| i.of(Family::Effect));
+        let is_own = |e: &&Item| project.cutout_of(e).is_some_and(|i| i.id == cutout);
+        let own = self.targets().into_iter().flat_map(on).find(is_own);
+        let own = own.filter(|_| !["layer", "hints"].contains(&param));
+        let mut all = own.map_or_else(Vec::new, |e| self.same_cutouts(e.id));
+        if !all.contains(&cutout) {
+            all.push(cutout);
+        }
+        all.into_iter().map(Thing::Item).collect()
     }
 
     /// Picked shapes are changed as one, all but their points.

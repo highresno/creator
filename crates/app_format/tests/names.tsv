@@ -2337,3 +2337,15 @@ effect.clean_matte.matte_from=brightness
 effect.clean_matte.matte_hair
 effect.clean_matte.matte_size
 effect.clean_matte.matte_steady
+shape.fixes
+shape.fixes.combine
+shape.fixes.combine=add
+shape.fixes.combine=exclude
+shape.fixes.combine=intersect
+shape.fixes.combine=own
+shape.fixes.combine=subtract
+shape.fixes.drawing
+shape.fixes.opacity
+shape.fixes.position
+shape.fixes.rotation
+shape.fixes.scale

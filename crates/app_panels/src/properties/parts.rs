@@ -111,7 +111,7 @@ impl Properties {
     ) -> Response {
         let id = ui.scope_id().with(("part", item.id));
         let response = ui.interact(rect, id, Sense::click_and_drag());
-        let sign = of_item(family, item);
+        let sign = of_item(desk.app.store.project(), family, item);
         let on = desk.app.session.parts.contains(&item.id);
         let color = ground(ui, rect, &response, &Look { icon: &sign, on, off: !item.enabled });
         if desk.app.session.solo_parts.contains(&item.id) {
@@ -129,6 +129,11 @@ impl Properties {
                 desk.check(done);
             }
             right = eye.left();
+        }
+        // The padlock is always there, so it keeps its place beside that of the eye.
+        let lock = Rect::from_center_size(rect.right_center() - vec2(36.0, 0.0), vec2(20.0, 20.0));
+        if family == Family::Effect && crate::cutouts::padlock(ui, desk, item.id, lock) {
+            right = lock.left();
         }
         if let Some(mix) = mix(desk, item).filter(|m| *m < 100.0) {
             let words = format!("{mix:.0}%");

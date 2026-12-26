@@ -50,6 +50,17 @@ impl Found {
         self.seen > 0.0 && self.sure.iter().any(|v| *v > f16::ZERO)
     }
 
+    /// From now on it counts as if he had painted on this picture, with this put right in it.
+    pub fn make_sure(&mut self, force: impl FnOnce(&mut Plane)) {
+        let mut plane = self.plane();
+        force(&mut plane);
+        self.sure = plane.data.iter().map(|v| f16::from_f32(*v)).collect();
+        self.painted = true;
+        if self.sure.iter().any(|v| *v > f16::ZERO) {
+            self.seen = self.seen.max(1.0);
+        }
+    }
+
     pub fn plane(&self) -> Plane {
         Plane::new([COARSE, COARSE], self.sure.iter().map(|v| v.to_f32()).collect())
     }
@@ -230,10 +241,7 @@ impl Follower {
             }
         };
         if let Some((_, force)) = paint {
-            let mut plane = found.plane();
-            force(&mut plane);
-            found.sure = plane.data.iter().map(|v| f16::from_f32(*v)).collect();
-            found.painted = true;
+            found.make_sure(force);
             found.seen = found.seen.max(1.0);
         }
         self.remember(trail, step, &sight, &found)?;

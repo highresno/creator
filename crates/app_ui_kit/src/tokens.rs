@@ -35,6 +35,8 @@ pub const DRIVER: Color32 = grey(0x7A_62_C9);
 pub const DANGER: Color32 = grey(0xFF_8F_66);
 /// A wire that carries a finished film.
 pub const WIRE_FILE: Color32 = grey(0xEE_8A_4A);
+/// What he has put right by hand.
+pub const FIX: Color32 = WIRE_FILE;
 /// Label colours by code name, for clips, tracks, markers, nodes and media.
 pub const LABELS: [(&str, Color32); 8] = [
     ("red", grey(0xE5_60_5C)),
@@ -420,6 +422,9 @@ pub const DRAWING_TOP: f32 = 0.45;
 pub const DRAWING_QUIET: f32 = 0.55;
 /// The line an effect draws across the time its clip is there: how high, and how much of its colour.
 pub const PART_LINE: f32 = 4.0;
+/// Where he has painted on a cutout, and how much of the colour the line has where it is made.
+pub const HINT_MARK: f32 = 8.0;
+pub const MADE_LINE: f32 = 0.45;
 pub const LINE_FILL: f32 = 0.38;
 pub const SEARCH_BUTTON_MAX: f32 = 180.0;
 

@@ -19,6 +19,9 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `matte` | Another layer's alpha or brightness as a part of a mask | same |
 | `cutout` | A person or a thing found in a film from what he painted on it, as a part of a mask. He reads "Roto brush" | same |
 | `hint` | One stroke of that brush: in or out, on one frame of the film | `crates/app_project/src/content/hints.rs` |
+| `run` (of hints) | A stretch of the film that was worked out again from one frame, forward or back | same |
+| `mark` (of a cutout) | A frame where he has painted on it, or where a run began | `crates/app_commands/src/drawing/cutout_runs.rs` |
+| `fixes` | What he has put right by hand in a cutout, as a part of the mask. He reads "Fixes" | `crates/app_project/src/schema/shapes.rs` |
 | `denoise` | The effect that takes the noise out of a film | `crates/app_render/src/denoise/mod.rs` |
 | `clean copy` | A film with its noise taken out already, on the disk, to be played. A `light copy` is only smaller | `crates/app_denoise/src/link.rs` |
 | `clean_matte` | The effect that cleans what cut a layer out, whatever it was: a mask, a roto, a key. Also takes the black away from what is filmed on black ("Unmult") | `crates/app_render/src/effects/clean_matte.rs` |

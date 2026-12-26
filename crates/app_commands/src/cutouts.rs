@@ -3,7 +3,8 @@
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Notice, Reason};
 use app_cutout::{CutoutLink, CutoutState};
-use app_project::{CompId, ItemId, Project};
+use app_project::content::HintWay;
+use app_project::{CompId, EditError, ItemId, Project};
 use app_time::Frame;
 use std::sync::Arc;
 
@@ -44,12 +45,30 @@ impl Cutouts {
 }
 
 pub fn commands() -> Vec<Command> {
-    vec![Command::new("cutout.retry", Need::Check(some_failed), ActsOn::NotLayers, |app| {
-        app.cutouts.asked += 1;
-        app.cutouts.link.iter().for_each(|link| link.retry());
-        Ok(())
-    })]
+    use HintWay::{Back, Forward};
+    let on_all =
+        |id: &'static str, need: fn(&App) -> Result<(), Reason>, run: fn(&mut App) -> Result<(), EditError>| {
+            Command::new(id, Need::Check(need), ActsOn::AllSelected, run)
+        };
+    vec![
+        on_all("cutout.render_back", |app| app.can_run_cutouts(Back), |app| app.run_cutouts(Back)),
+        on_all("cutout.render_forward", |app| app.can_run_cutouts(Forward), |app| app.run_cutouts(Forward)),
+        on_all("cutout.lock", |app| app.can_lock_cutouts(true), |app| app.lock_cutouts(true)),
+        on_all(UNLOCK, |app| app.can_lock_cutouts(false), |app| app.lock_cutouts(false)),
+        Command::looks("cutout.previous_mark", Need::Check(|app| app.can_go_to_mark(Back)), |app| app.go_to_mark(Back)),
+        Command::looks("cutout.next_mark", Need::Check(|app| app.can_go_to_mark(Forward)), |app| {
+            app.go_to_mark(Forward);
+        }),
+        Command::new("cutout.retry", Need::Check(some_failed), ActsOn::NotLayers, |app| {
+            app.cutouts.asked += 1;
+            app.cutouts.link.iter().for_each(|link| link.retry());
+            Ok(())
+        }),
+    ]
 }
+
+/// The command behind the button when he paints on a locked one.
+pub(crate) const UNLOCK: &str = "cutout.unlock";
 
 fn some_failed(app: &App) -> Result<(), Reason> {
     when(app.cutouts.link.as_ref().is_some_and(|link| link.has_failed()), "no_failed_cutout")

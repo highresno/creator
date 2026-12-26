@@ -4,7 +4,7 @@
 use super::rows::Rows;
 use super::sight::{Hit, Sight};
 use super::view::nearest;
-use super::{time_row, volume};
+use super::{cutout_rows, time_row, volume};
 use app_commands::cuts::{Becomes, Cut, End, at_source_end, plan};
 use app_commands::{App, Clip, OnTime, Picked, PickedKey, Shift, Snap, TimelineTool, best_snap};
 use app_project::{Address, Axis, Key, KeyId, LayerId, MarkerId, Span, Thing};
@@ -303,7 +303,7 @@ impl Hand {
                 }
                 let held = match &hit {
                     Hit::Clip(l) | Hit::End(l, _) => sight.clip(*l).map(|c| c.layer.span),
-                    Hit::Key { frame, .. } => Some(point(*frame)),
+                    Hit::Key { frame, .. } | Hit::Fix { frame, .. } => Some(point(*frame)),
                     Hit::Marker(m) | Hit::MarkerEnd(m) => marker_span(&desk.app, *m),
                     _ => None,
                 };
@@ -319,6 +319,11 @@ impl Hand {
         if matches!(press.hit, Hit::Row(_)) && time_row::rows(sight).any(|(_, strip)| strip.contains(press.at)) {
             // Beside the line he looks at that time.
             desk.app.go_to(app_time::Frame(sight.frame(press.at.x).round() as i64));
+        }
+        cutout_rows::pick_effect(&mut desk.app, sight, press.at);
+        if let (Hit::Row(_), Some(mark)) = (&press.hit, cutout_rows::mark_at(&desk.app, sight, press.at)) {
+            desk.app.session.playing = false;
+            desk.app.go_to(mark);
         }
         let same = |(hit, then, _): &(Hit, f64, Picked)| *hit == press.hit && now - then < tokens::DOUBLE_CLICK;
         let twice = self.before.take().filter(same).map(|(.., picked)| picked);
@@ -382,6 +387,7 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
         Hit::Key { key, .. } => app.session.keys.contains(key),
         Hit::Marker(m) | Hit::MarkerEnd(m) => app.session.timeline.markers.contains(m),
         Hit::Way { keys, .. } => keys.iter().all(|k| app.session.keys.contains(k)),
+        Hit::Fix { keys, .. } => keys.iter().all(|k| app.session.keys.contains(k)),
         Hit::Time(l, OnTime::Point(id)) => app.session.timeline.times.contains(&(*l, *id)),
         Hit::Line { .. }
         | Hit::Time(..)
@@ -405,6 +411,7 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
     let boxes = beside || ctrl && !matches!(hit, Hit::End(..) | Hit::Marker(_) | Hit::MarkerEnd(_));
     if !was_picked && !boxes && !ctrl {
         pick(app, &hit, more);
+        cutout_rows::pick_effect(app, sight, at);
     }
     let doing = match &hit {
         _ if boxes => Doing::Box { was: before.clone(), adds: more, to: (0.0, 0.0) },
@@ -417,6 +424,7 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
             Some(grip) => Doing::Points { keys: app.picked_keys(), grip },
             None => Doing::Keys(app.picked_keys()),
         },
+        Hit::Fix { .. } => Doing::Keys(app.picked_keys()),
         Hit::Line { at: value, .. } => {
             let frame = sight.frame(at.x);
             Doing::Line { frame, grip: volume::line(app, value, frame)? }
@@ -442,6 +450,11 @@ fn pick(app: &mut App, hit: &Hit, more: bool) {
     match hit {
         Hit::Clip(l) | Hit::End(l, _) => app.pick_one(Some(*l), more),
         Hit::Key { layer, key, .. } => app.pick_key(*layer, *key, more),
+        Hit::Fix { layer, keys, .. } => {
+            for (n, key) in keys.iter().enumerate() {
+                app.pick_key(*layer, *key, more || n > 0);
+            }
+        }
         Hit::Marker(m) | Hit::MarkerEnd(m) => app.pick_marker(*m, more),
         Hit::Time(layer, OnTime::Point(id)) => app.pick_time(*layer, *id, more),
         Hit::Way { layer, at, keys } => app.pick_way(*layer, at, *keys, more),

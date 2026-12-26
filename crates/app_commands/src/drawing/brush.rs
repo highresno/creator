@@ -8,12 +8,12 @@ use crate::add_cmds::{NewLayer, add_new_layer};
 use crate::needs::{Reason, when};
 use crate::{App, ViewTool};
 use app_geom::{Mat3, Point, tenths};
-use app_paint::{Smoother, on_layer, paint};
+use app_paint::{Smoother, on_layer, paint, paint_once};
 use app_path::add_part;
 use app_project::content::BrushStroke;
 use app_project::{
-    Address, Edit, EditError, Eval, Expressions, Family, Item, ItemId, Layer, LayerId, LayerKind, Mask, MaskId, Moment,
-    Project, Thing, Value, schema::IN_SPACE,
+    Address, CUTOUT, Edit, EditError, Eval, Expressions, FIXES, Family, Item, ItemId, Layer, LayerId, LayerKind, Mask,
+    MaskId, Moment, Project, Thing, Value, schema::IN_SPACE,
 };
 use app_time::Frame;
 
@@ -92,21 +92,43 @@ impl App {
                 return None;
             }
         }
-        let on = effects.iter().rev().filter(|e| e.enabled && is_paint(e));
-        on.filter_map(|e| Some((e, DrawnKind::Painting.used_by(project, e)?))).next()
+        let mut on = effects.iter().rev().filter(|e| e.enabled);
+        let painting =
+            on.clone().find_map(|e| Some((e, DrawnKind::Painting.used_by(project, e).filter(|_| is_paint(e))?)));
+        // With nothing picked and nothing painted, a Roto brush is what there is to paint in.
+        let is_none_picked = !effects.iter().any(|e| self.session.parts.contains(&e.id));
+        painting.or_else(|| {
+            let cutout = on.find(|e| is_none_picked && project.cutout_of(e).is_some())?;
+            Some((cutout, DrawnKind::Mask.used_by(project, cutout)?))
+        })
     }
 
-    /// The strokes in it that are picked, else the uppermost part when that one is painted.
+    /// The strokes in it that are picked, else the uppermost part when that one is painted. Where something is cut out
+    /// of a film, else what he has put right in that.
     fn strokes_at_hand(&self, drawn: MaskId) -> Option<ItemId> {
         let items = self.shape_items(Thing::Mask(drawn));
-        let is_strokes = |i: &&Item| i.enabled && i.kind.as_str() == "strokes";
+        let is_strokes = |i: &&Item| i.enabled && [STROKES, FIXES].contains(&i.kind.as_str());
         let picked = items.iter().rev().find(|i| self.session.parts.contains(&i.id) && is_strokes(i));
-        picked.or(items.last().filter(is_strokes)).map(|i| i.id)
+        let fixes = || items.iter().rev().find(|i| i.enabled && i.kind.as_str() == FIXES);
+        picked.or(items.last().filter(is_strokes)).or_else(fixes).map(|i| i.id)
     }
 
-    /// The strokes on a layer that the brush, the eraser and the drawings in time are about.
+    /// The mask of a cutout that he puts right by hand now, with the brush or the eraser.
+    pub(crate) fn mask_put_right(&self) -> Option<MaskId> {
+        if !self.session.view_tool.paints() {
+            return None;
+        }
+        let layer = self.comp()?.layer(self.session.active?)?;
+        let (_, drawn) = self.painted_effect(layer)?;
+        let is_cutout = self.shape_items(Thing::Mask(drawn)).iter().any(|i| i.enabled && i.kind.as_str() == CUTOUT);
+        is_cutout.then_some(drawn)
+    }
+
+    /// The strokes on a layer that the drawings in time are about. What is put right by hand has none of its own: it
+    /// belongs to the frame he painted it in.
     pub(crate) fn painted_part(&self, layer: &Layer) -> Option<ItemId> {
-        self.strokes_at_hand(self.painted_effect(layer)?.1)
+        let part = self.strokes_at_hand(self.painted_effect(layer)?.1)?;
+        self.store.project().item(part).filter(|i| i.kind.as_str() != FIXES).map(|i| i.id)
     }
 
     /// Everything is seen of what he paints on now, also what comes later when it paints itself.
@@ -188,6 +210,15 @@ impl BrushDrag {
         }
         app.store.end_drag()?;
         app.land(self.landed);
+        // The first time he puts a cutout right by hand.
+        if let (PaintTarget::In { part: None, .. }, Some(part), Some(effect)) =
+            (self.target, self.landed.shape, self.landed.effect)
+        {
+            let at = Address::new(Thing::Item(part), DRAWING);
+            if app.store.project().is_fixes(&at) {
+                app.show_cutout_row(effect, &at);
+            }
+        }
         app.session.last_stroke = app.session.comp.map(|comp| (comp, self.end));
         Ok(())
     }
@@ -226,6 +257,7 @@ struct Plan<'a> {
 }
 
 const DRAWING: &str = "drawing";
+const STROKES: &str = "strokes";
 
 impl Plan<'_> {
     fn put(&self, e: &mut Edit<'_>) -> Result<Landed, EditError> {
@@ -274,13 +306,17 @@ impl Plan<'_> {
     }
 
     /// A mask has one drawing, whatever auto key says: its strokes paint themselves with start and end. Once he has made
-    /// a second one it is painted frame by frame, as a painting always is.
+    /// a second one it is painted frame by frame, as a painting always is. Over what is cut out of a film a stroke is
+    /// only for the frame he sees.
     fn paint_in(&self, e: &mut Edit<'_>, drawn: MaskId, part: Option<ItemId>) -> Result<ItemId, EditError> {
         let holder = Thing::Mask(drawn);
         let part = match part {
             Some(part) => part,
             None => {
-                let part = add_part(e, holder, "strokes", "strokes")?;
+                let items = e.project().items(holder).map_or(&[][..], |i| i.of(Family::Shape));
+                let is_cutout = items.iter().any(|i| i.enabled && i.kind.as_str() == CUTOUT);
+                let kind = if is_cutout { FIXES } else { STROKES };
+                let part = add_part(e, holder, kind, kind)?;
                 // Its middle is where the first stroke begins.
                 let first = self.stroke.points.first().map_or([0.0; 2], |[x, y, _]| [*x, *y]);
                 let to_part = self.place(e, part)?.inverse().unwrap_or(Mat3::IDENTITY);
@@ -296,6 +332,11 @@ impl Plan<'_> {
         stroke.erase ^= matches!(combine, Some(Value::Choice(c)) if &**c == "subtract");
         let mask = e.project().mask(drawn).ok_or(EditError::Missing("the mask"))?;
         let at = Address::new(owner, DRAWING);
+        if e.project().item(part).is_some_and(|i| i.kind.as_str() == FIXES) {
+            stroke.color = [1.0; 4];
+            paint_once(e, &at, self.frame, stroke)?;
+            return Ok(part);
+        }
         let (start, by_frame) = if mask.paints {
             (first_frame(e.project(), mask), true)
         } else {

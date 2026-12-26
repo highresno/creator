@@ -2,6 +2,7 @@
 
 use super::clips::{Lit, draw_key};
 use super::curves;
+use super::cutout_rows;
 use super::names::colored;
 use super::parts;
 use super::rows::{Holds, on_track};
@@ -10,11 +11,11 @@ use super::time_row;
 use super::volume;
 use super::waves::{self, Look};
 use super::ways::Ways;
-use app_commands::value_rows::{RowGroup, ValueRow, has_speaker, is_volume};
+use app_commands::value_rows::{RowGroup, ValueRow, has_speaker, is_of_cutout, is_volume};
 use app_commands::value_search::group_code;
 use app_commands::{DrawnKind, OnTime};
 use app_project::schema::{Control, GRAPH_EFFECT, Unit};
-use app_project::{Address, Family, KeyId, Thing};
+use app_project::{Address, Family, ItemId, KeyId, Thing};
 use app_time::Frame;
 use app_ui_kit::buttons::{Button, tip};
 use app_ui_kit::fields::{Columns, Field, code, control, stopwatch};
@@ -92,7 +93,7 @@ pub fn name(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, row: &Valu
 }
 
 /// What is picked stays picked when this is one of them.
-fn make_active(desk: &mut Desk, clip: &Clip) {
+pub fn make_active(desk: &mut Desk, clip: &Clip) {
     if clip.picked {
         desk.app.session.active = Some(clip.layer.id);
     } else {
@@ -177,16 +178,23 @@ fn head(
     let mut right = rect.right() - tokens::SPACE_2;
     if let Some((family, item)) = item {
         let muted = if shown { tokens::accent() } else { tokens::TEXT_MUTED };
-        sign(ui, &of_item(family, item), shade(muted));
+        sign(ui, &of_item(desk.app.store.project(), family, item), shade(muted));
         if off || ui.rect_contains_pointer(rect) {
-            let eye = Rect::from_center_size(pos2(right - 10.0, middle), vec2(20.0, 20.0));
+            let eye =
+                Rect::from_center_size(pos2(right - 10.0, middle), vec2(tokens::CONTROL_TINY, tokens::CONTROL_TINY));
             let words = app_labels::text(if off { "effect_list.turn_on" } else { "effect_list.turn_off" });
             let button = Button::new(if off { "eye_off" } else { "eye" }).icon_size(tokens::ICON_SMALL);
             if tip(button.show(ui, response.id.with("eye"), eye), words, None).clicked() && !clip.locked {
                 let done = desk.app.switch_part(item.id);
                 desk.check(done);
             }
-            right = eye.left() - tokens::SPACE_1;
+        }
+        // The padlock is always there, so it keeps its place beside that of the eye.
+        let lock = Rect::from_center_size(pos2(right - 32.0, middle), vec2(tokens::CONTROL_TINY, tokens::CONTROL_TINY));
+        if crate::cutouts::padlock(ui, desk, item.id, lock) {
+            right = lock.left() - tokens::SPACE_1;
+        } else if off || ui.rect_contains_pointer(rect) {
+            right -= tokens::CONTROL_TINY + tokens::SPACE_1;
         }
     }
     let mut parts = of_layer(desk, sight, clip);
@@ -195,7 +203,8 @@ fn head(
     let end = names(ui, desk, &parts, room, shade(color));
     // With a name of its own it still says what it is.
     if let Some((family, item)) = item.filter(|(_, i)| i.name.is_some()) {
-        let code = app_project::schema::label_key(family, item.kind.as_str());
+        let (family, kind) = desk.app.store.project().shown_as(family, item);
+        let code = app_project::schema::label_key(family, kind);
         let kind = app_labels::text(&code);
         let after = room.with_min_x((end + tokens::SPACE_2).min(room.right()));
         text_in(ui.painter(), after, Align2::LEFT_CENTER, kind, Type::Small, tokens::TEXT_MUTED);
@@ -221,6 +230,9 @@ fn value(
     rect: Rect,
     hovered: bool,
 ) {
+    if let (RowGroup::Part(effect), true) = (group, is_of_cutout(desk.app.store.project(), at)) {
+        return cutout_value(ui, desk, sight, clip, (at, effect, inside), rect, hovered);
+    }
     let Some(spec) = desk.app.store.project().spec(at) else { return };
     let indent = if inside { tokens::ICON_SMALL } else { 0.0 };
     let left = rect.left() + tokens::SPACE_2 + indent;
@@ -296,6 +308,28 @@ fn value(
     }
 }
 
+/// What he has painted on a cutout, or put right by hand: marks to go between, no field.
+fn cutout_value(
+    ui: &mut Ui,
+    desk: &mut Desk,
+    sight: &Sight,
+    clip: &Clip,
+    (at, effect, inside): (&Address, ItemId, bool),
+    rect: Rect,
+    hovered: bool,
+) {
+    let left = rect.left() + tokens::SPACE_2 + if inside { tokens::ICON_SMALL } else { 0.0 };
+    let mut parts = of_layer(desk, sight, clip);
+    if !inside {
+        parts.push(of_group(desk, clip, RowGroup::Part(effect)));
+    }
+    let is_fix = desk.app.store.project().is_fixes(at);
+    parts.push((None, app_labels::text(if is_fix { "shape.fixes" } else { "param.hints" }).to_owned()));
+    let color = if hovered { tokens::TEXT } else { tokens::TEXT_MUTED };
+    let right = cutout_rows::buttons(ui, desk, clip, (at, effect), rect);
+    names(ui, desk, &parts, rect.with_min_x(left + 28.0).with_max_x(right - tokens::SPACE_1), color);
+}
+
 /// The only shape of a mask needs no name beside its values.
 fn is_alone(desk: &Desk, owner: Thing) -> bool {
     let project = desk.app.store.project();
@@ -322,6 +356,20 @@ fn shared_with(desk: &Desk, group: RowGroup, at: &Address) -> Option<Option<(Str
     Some(mark)
 }
 
+/// To the one before and to the next, where they are, and what they are called.
+pub fn step_buttons(ui: &Ui, desk: &mut Desk, id: app_ui_kit::Id, ways: [(Option<Frame>, Rect, &str); 2]) {
+    for ((to, rect, name), sign) in ways.into_iter().zip(["previous", "next"]) {
+        let color = if to.is_some() { tokens::TEXT_MUTED } else { tokens::faded(tokens::TEXT_MUTED, tokens::DISABLED) };
+        let button = Button::new(sign).icon_size(tokens::ICON_SMALL).color(color);
+        if tip(button.show(ui, id.with(sign), rect), app_labels::text(name), None).clicked()
+            && let Some(frame) = to
+        {
+            desk.app.session.playing = false;
+            desk.app.go_to(frame);
+        }
+    }
+}
+
 /// To the key before, a key here on or off, to the next key.
 fn key_buttons(ui: &Ui, desk: &mut Desk, at: &Address, [back, here, on]: [Rect; 3]) {
     let id = ui.scope_id().with(("key_buttons", at));
@@ -330,17 +378,7 @@ fn key_buttons(ui: &Ui, desk: &mut Desk, at: &Address, [back, here, on]: [Rect; 
         let frames = p.keys.iter().map(|k| k.frame);
         (frames.clone().filter(|f| *f < now).max(), frames.filter(|f| *f > now).min())
     });
-    for (what, sign, to, rect) in [("previous", "previous", before, back), ("next", "next", after, on)] {
-        let color = if to.is_some() { tokens::TEXT_MUTED } else { tokens::faded(tokens::TEXT_MUTED, tokens::DISABLED) };
-        let button = Button::new(sign).icon_size(tokens::ICON_SMALL).color(color);
-        let words = app_labels::text(if what == "next" { "timeline.next_key" } else { "timeline.previous_key" });
-        if tip(button.show(ui, id.with(what), rect), words, None).clicked()
-            && let Some(frame) = to
-        {
-            desk.app.session.playing = false;
-            desk.app.go_to(frame);
-        }
-    }
+    step_buttons(ui, desk, id, [(before, back, "timeline.previous_key"), (after, on, "timeline.next_key")]);
     let is_here = desk.app.has_key_here(at) == Some(true);
     let response = Button::new("").show(ui, id.with("here"), here);
     let (fill, edge) = match (is_here, response.hovered()) {
@@ -395,6 +433,9 @@ pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, lit: &Lit) {
                 ui.painter().rect_filled(line, tokens::RADIUS_SMALL, color);
             }
             ValueRow::Group { .. } | ValueRow::Time => {}
+            ValueRow::Value { at, .. } if is_of_cutout(desk.app.store.project(), at) => {
+                cutout_rows::lane(ui, desk, sight, (clip, at, strip), lit);
+            }
             ValueRow::Value { at, .. } => {
                 let is_line = sight.lines().any(|(_, line, _)| line == at);
                 if has_speaker(desk.app.store.project(), &clip.layer, at) {
@@ -432,7 +473,9 @@ pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, lit: &Lit) {
 fn of_line(m: &mut menu::Menu<'_>, desk: &mut Desk, row: &ValueRow, on: On) {
     let ValueRow::Value { at, .. } = row else { return };
     if matches!(on, On::Key | On::Way) {
-        ["ease.copy", "ease.paste", "ease.reverse", "key.hold"].iter().for_each(|c| m.command(desk, c));
+        if !desk.app.store.project().is_fixes(at) {
+            ["ease.copy", "ease.paste", "ease.reverse", "key.hold"].iter().for_each(|c| m.command(desk, c));
+        }
         if on == On::Key {
             m.command(desk, "key.delete_selected");
         }

@@ -5,7 +5,7 @@
 
 use app_cutout::{CUTOUT, CutoutFault, CutoutLink, CutoutSetup, CutoutState, WithCutouts};
 use app_media::MediaError;
-use app_project::content::{HintStroke, Hints};
+use app_project::content::{HintStroke, HintWay, Hints};
 use app_project::{
     Address, CompId, Family, ItemId, LayerKind, MediaFacts, MediaKind, Name, Place, Span, Store, Thing, Value,
 };
@@ -79,7 +79,7 @@ impl Bench {
 
     fn paint(&mut self, frame: i64, out: bool, points: &[[f64; 2]]) {
         let mut hints = Hints::clone(&self.hints());
-        hints.strokes.push(Arc::new(HintStroke { frame, out, size: 30.0, points: points.to_vec() }));
+        hints.paint(HintStroke { frame, out, size: 30.0, points: points.to_vec() }, vec![]);
         self.set("hints", &Value::Hints(hints.into()));
     }
 
@@ -154,6 +154,24 @@ fn from_paint_to_frames(folder: &Path, test: &Path) {
     assert_eq!(before[..7], after[..7]);
     assert_ne!(before[7], after[7]);
     picture(test, "corrected", &after);
+
+    // Worked out again from there towards the first stroke, with a piece put right by hand: what is past the two is left.
+    let mut hints = Hints::clone(&bench.hints());
+    let fixed = HintStroke { frame: 15, out: true, size: 60.0, points: vec![[340.0, 150.0], [340.0, 235.0]] };
+    assert!(hints.run(15, HintWay::Back, vec![Arc::new(fixed)]));
+    bench.set("hints", &Value::Hints(hints.into()));
+    assert_eq!(bench.wait(), CutoutState::Ready);
+    let again = all(&bench, "hair");
+    assert_eq!((&after[..=4], &after[8]), (&again[..=4], &again[8]));
+    assert!((5..8).all(|n| after[n] != again[n]));
+    picture(test, "again", &again);
+    // And a stroke in it is the start of its own.
+    bench.paint(14, false, &[[342.0, 150.0], [340.0, 235.0]]);
+    assert_eq!(bench.wait(), CutoutState::Ready);
+    let painted = all(&bench, "hair");
+    let same = [0, 1, 2, 3, 4, 5, 7, 8].into_iter().all(|n| painted[n] == again[n]);
+    assert!(same && painted[6] != again[6]);
+    picture(test, "painted", &painted);
 
     for edge in ["soft", "sharp"] {
         bench.set("cutout_edge", &Value::Choice(edge.into()));

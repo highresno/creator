@@ -2,6 +2,7 @@
 //! row it stands, is for the panel.
 
 use crate::app::depth_of;
+use crate::drawing::HINTS;
 use crate::{App, Mode};
 use app_project::schema::{TRANSFORM, VOLUME};
 use app_project::{Address, GraphId, Item, ItemId, Layer, LayerId, LayerKind, ParamKey, Project, Prop, Thing, TrackId};
@@ -68,7 +69,8 @@ fn graphs_in(project: &Project, item: &Item) -> Vec<GraphId> {
 /// What moves in the mask, the painting or the graph an effect uses. It belongs to those, so it stands under every effect that uses
 /// them, and can be changed in any of them. The path of a mask always has its row.
 pub fn shared_values(project: &Project, effect: &Item) -> Vec<Address> {
-    let mut out = Vec::new();
+    let strokes = project.cutout_in(effect).map(|cutout| Address::new(Thing::Item(cutout.id), HINTS));
+    let mut out = Vec::from_iter(strokes);
     for (item, used) in shared_items(project, effect) {
         let owner = Thing::Item(item.id);
         for spec in project.rows(owner) {
@@ -85,6 +87,12 @@ pub fn shared_values(project: &Project, effect: &Item) -> Vec<Address> {
         }
     }
     out
+}
+
+/// The row with what he has painted on a cutout, or that with what he has put right in it by hand. They have no fields:
+/// all he does in them is over time.
+pub fn is_of_cutout(project: &Project, at: &Address) -> bool {
+    at.param.as_str() == HINTS || project.is_fixes(at)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -136,7 +144,10 @@ pub fn value_groups(project: &Project, layer: &Layer) -> Vec<(RowGroup, Vec<Addr
     out.extend(layer.items.all().map(|(_, item)| {
         let owner = Thing::Item(item.id);
         let own = project.rows(owner).iter().map(|s| at(owner, &s.key)).collect::<Vec<_>>();
-        (RowGroup::Part(item.id), own.into_iter().chain(shared_values(project, item)).collect())
+        // What a cutout is worked on in comes first.
+        let (first, rest): (Vec<_>, Vec<_>) =
+            shared_values(project, item).into_iter().partition(|at| is_of_cutout(project, at));
+        (RowGroup::Part(item.id), first.into_iter().chain(own).chain(rest).collect())
     }));
     out
 }
@@ -161,7 +172,8 @@ fn worth_showing(project: &Project, layer: &Layer) -> BTreeSet<Address> {
     let all = value_groups(project, layer);
     let sound = |at: &Address| has_speaker(project, layer, at);
     let keyed = |at: &Address| project.prop(at).is_some_and(|p| p.is_animated() || p.expression.is_some());
-    all.into_iter().flat_map(|(_, values)| values).filter(|at| keyed(at) || sound(at)).collect()
+    let painted = |at: &Address| at.param.as_str() == HINTS;
+    all.into_iter().flat_map(|(_, values)| values).filter(|at| keyed(at) || sound(at) || painted(at)).collect()
 }
 
 /// The volume of a layer that has sound.
@@ -280,6 +292,19 @@ impl App {
             self.make_room_for_rows([track].into_iter());
             self.session.timeline.rows.entry(layer).or_default().time = true;
         }
+    }
+
+    /// The row where he works on a cutout stands under the clip from when he makes it, with the effect over it.
+    pub(crate) fn show_cutout_row(&mut self, effect: ItemId, at: &Address) {
+        let project = self.store.project();
+        let Some(Thing::Layer(layer)) = project.holder(effect) else { return };
+        let Some(track) = project.layer(layer).map(|l| l.track).filter(|_| !self.is_value_open(layer, at)) else {
+            return;
+        };
+        self.make_room_for_rows([track].into_iter());
+        let open = self.session.timeline.rows.entry(layer).or_default();
+        open.groups.entry(RowGroup::Part(effect)).or_insert(false);
+        open.values.insert(at.clone());
     }
 
     pub(crate) fn can_show_value(&self, param: &str) -> bool {

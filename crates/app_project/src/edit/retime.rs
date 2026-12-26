@@ -1,8 +1,9 @@
 //! Another frame rate for a comp. All in it stays on its second: what lasted four seconds still does.
 
 use super::Edit;
+use super::fixes::carry_fixes;
 use crate::schema::Unit;
-use crate::{CompId, EditError, Items, Key, Layer, Marker, ParamSet, Project, Prop, Span, Swing, TrackId};
+use crate::{CompId, EditError, FIXES, Items, Key, Layer, Marker, ParamSet, Project, Prop, Span, Swing, TrackId};
 use app_time::{Fps, Frame};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -95,7 +96,12 @@ pub(super) fn carry_params(params: &mut ParamSet, to: Carry<'_>) {
 }
 
 pub(super) fn carry_items(items: &mut Items, to: Carry<'_>) {
-    items.all_mut().for_each(|(_, item)| carry_params(&mut item.params, to));
+    for (_, item) in items.all_mut() {
+        let is_fixes = item.kind.as_str() == FIXES;
+        for (key, prop) in item.params.iter_mut() {
+            if is_fixes && key.as_str() == "drawing" { carry_fixes(prop, to) } else { carry_keys(prop, to) }
+        }
+    }
 }
 
 impl Edit<'_> {

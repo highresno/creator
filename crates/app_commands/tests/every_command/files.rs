@@ -67,23 +67,49 @@ pub fn add_films(app: &mut App, count: i64) {
 
 /// So many clips of it over each other, which begin at half speed, and all are picked. The playhead is on them.
 pub fn add_timed(app: &mut App, count: i64) {
-    let comp = app.comp().unwrap().id;
-    let facts = MediaFacts { kind: MediaKind::Video, size: [64, 36], fps: None, seconds: 9.0, has_sound: false };
     let time = ClipTime::through(&[[0.0, 0.0, 0.0], [1.0, 0.5, 0.0], [2.0, 2.5, 0.0], [3.0, 1.0, 0.0]]).unwrap();
+    add_over(app, count, None, Some(&time));
+    let per_second = app.comp().unwrap().fps.per_second();
+    app.go_to(Frame((per_second * 1.5).round() as i64));
+}
+
+fn add_over(app: &mut App, count: i64, fps: Option<app_time::Fps>, time: Option<&ClipTime>) {
+    let comp = app.comp().unwrap().id;
+    let facts = MediaFacts { kind: MediaKind::Video, size: [64, 36], fps, seconds: 9.0, has_sound: false };
     let made = app.store.edit("add", app.place(), |e| {
         let media = e.add_media("gone", "/nowhere/gone.mov", facts);
         let clips = (0..count).map(|_| {
             let track = e.add_track(comp, None)?;
             let span = Span { start: Frame(0), end: Frame(10) };
             let clip = e.add_layer(comp, track, span, LayerKind::Video { media }, Name::Source)?;
-            e.set_clip_time(clip, &time, None)?;
+            time.map_or(Ok(()), |time| e.set_clip_time(clip, time, None))?;
             Ok(clip)
         });
         clips.collect::<Result<Vec<_>, _>>()
     });
     app.pick(made.unwrap());
-    let per_second = app.comp().unwrap().fps.per_second();
-    app.go_to(Frame((per_second * 1.5).round() as i64));
+}
+
+fn paint_a_cutout(app: &mut App) {
+    app.session.view_tool = ViewTool::Cutout;
+    let at = Pointer { at: [960.0, 540.0], pixel: 1.0, pressure: 1.0, held: Default::default() };
+    let Pressed::Drag(drag) = app.tool_press(at, None).unwrap() else { panic!("he can not paint") };
+    drag.end(app).unwrap();
+    app.session.view_tool = ViewTool::Select;
+}
+
+/// So many films over each other, all picked, each with a cutout he began in its frame 5. The playhead is on frame 8.
+pub fn add_cutouts(app: &mut App, count: i64) {
+    let fps = app.comp().unwrap().fps;
+    add_over(app, count, Some(fps), None);
+    let all: Vec<_> = app.selected().iter().map(|l| l.id).collect();
+    app.go_to(Frame(5));
+    for layer in &all {
+        app.pick([*layer]);
+        paint_a_cutout(app);
+    }
+    app.pick(all);
+    app.go_to(Frame(8));
 }
 
 /// The second point of the first picked clip, or of all of them.
@@ -105,16 +131,12 @@ pub fn add_cutout(app: &mut App) {
     let folder = std::env::temp_dir().join(format!("every_command_cutouts_{}", std::process::id()));
     let link = Arc::new(CutoutLink::start(CutoutSetup::new(folder, 0, None)).unwrap());
     app.cutouts.start(link.clone());
-    app.session.view_tool = ViewTool::Cutout;
-    let at = Pointer { at: [960.0, 540.0], pixel: 1.0, pressure: 1.0, held: Default::default() };
-    let Pressed::Drag(drag) = app.tool_press(at, None).unwrap() else { panic!("he can not paint") };
-    drag.end(app).unwrap();
+    paint_a_cutout(app);
     app.look_after_files();
     while !link.has_failed() {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     app.look_after_files();
-    app.session.view_tool = ViewTool::Select;
 }
 
 /// Two layers that show 3D scenes, and a way to a 3D program that is not there.
@@ -137,4 +159,14 @@ pub fn add_scenes(app: &mut App) {
         layers.collect::<Result<Vec<_>, _>>()
     });
     app.pick(made.unwrap());
+}
+
+pub fn handed_out(app: &mut App) {
+    let installed = Some((app_update::Channel::Experimental, "a1".into()));
+    app.updates = app_update::Updates::only_showing(app_update::Look { installed, ..Default::default() });
+}
+
+pub fn lock_first(app: &mut App) {
+    let track = app.comp().unwrap().tracks[0].id;
+    app.store.edit("lock", app.place(), |e| e.track(track).map(|t| t.locked = true)).unwrap();
 }
