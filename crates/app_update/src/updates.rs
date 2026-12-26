@@ -123,6 +123,8 @@ pub struct Updates {
 
 type Wake = Box<dyn Fn() + Send>;
 
+const TIME_TO_STOP: Duration = Duration::from_secs(3);
+
 /// Nobody writes to a download that has stood still for so long.
 const PART_IS_OLD: Duration = Duration::from_secs(3600);
 
@@ -150,6 +152,7 @@ impl Updates {
                 .or(state.went_back.take().map(Fault::WentBack)),
             history: state.history.clone(),
             bad: state.bad.clone(),
+            not_built: state.not_built.clone(),
             is_first_time: state.coming.as_ref().is_some_and(|c| c.commit == installed.1),
             ..Look::default()
         };
@@ -220,6 +223,15 @@ impl Updates {
 
     pub fn cancel(&self) {
         self.canceled.store(true, Ordering::Relaxed);
+    }
+
+    /// The app closes. What builds is stopped, for so long as it takes.
+    pub fn close(&self) {
+        self.cancel();
+        let began = Instant::now();
+        while matches!(self.look().step, Step::Building { .. }) && began.elapsed() < TIME_TO_STOP {
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 
     pub fn dismiss(&self) {
@@ -381,6 +393,7 @@ impl Worker {
             l.checking = false;
             if answered {
                 l.checked = Some(now());
+                l.fault.take_if(|f| *f == Fault::Offline);
             }
             if newest.is_some() {
                 // What could not be built is not the newest any more.
@@ -388,6 +401,14 @@ impl Worker {
                 l.fault.take_if(|f| matches!(f, Fault::NotBuilt(_)));
             }
         });
+        // GitHub needs some minutes longer than he does.
+        let waits = {
+            let look = lock(&self.look);
+            look.not_built.is_some() && look.not_built == look.next().map(|b| b.commit.clone())
+        };
+        if waits && let Some(finished) = self.finished() {
+            self.change(|l| l.finished = Some(finished));
+        }
         answered
     }
 
@@ -416,7 +437,9 @@ impl Worker {
             Err(BuildFault::Failed) => {
                 log::error!("{} could not be built, see {}", build.commit, source.log().display());
                 let finished = self.finished();
-                self.change(|l| (l.finished, l.not_built) = (finished, Some(build.commit.clone())));
+                let not_built = Some(build.commit.clone());
+                State { not_built: not_built.clone(), ..State::read(&self.folder) }.write(&self.folder);
+                self.change(|l| (l.finished, l.not_built) = (finished, not_built));
                 Err(Some(Fault::NotBuilt(build.commit.clone())))
             }
         }

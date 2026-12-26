@@ -50,6 +50,11 @@ impl Source {
         self.folder.join("src")
     }
 
+    /// Where the recipe puts what it has built. One name, so that nobody has to read a path in what is said.
+    fn program(&self) -> PathBuf {
+        self.folder.join("video_app.exe")
+    }
+
     pub fn log(&self) -> PathBuf {
         self.folder.join("log.txt")
     }
@@ -96,6 +101,7 @@ impl Source {
             let _ = writeln!(&log, "git could not take out {commit}");
             return Err(BuildFault::Failed);
         }
+        let _ = fs::remove_file(self.program());
         let mut recipe = recipe(&self.project());
         recipe.arg(&self.folder).env("APP_CHANNEL", BRANCH).env("APP_COMMIT", commit);
         let run = recipe.stdout(Stdio::piped()).stderr(errors).spawn();
@@ -104,7 +110,8 @@ impl Source {
             BuildFault::Failed
         })?;
         let Some(said) = run.stdout.take() else { return Err(BuildFault::Failed) };
-        follow(&mut run, &listen(said), log, tell)
+        let is_built = follow(&mut run, &listen(said), log, tell)?;
+        Some(self.program()).filter(|program| is_built && program.is_file()).ok_or(BuildFault::Failed)
     }
 }
 
@@ -139,13 +146,12 @@ fn follow(
     lines: &Receiver<String>,
     mut log: File,
     mut tell: impl FnMut(u32) -> bool,
-) -> Result<PathBuf, BuildFault> {
-    let (mut parts, mut ready) = (0, None);
+) -> Result<bool, BuildFault> {
+    let mut parts = 0;
     let mut hear = |line: String| {
         if let Ok(said) = serde_json::from_str::<Said>(&line) {
             parts += u32::from(said.reason == "compiler-artifact" && !said.fresh);
         } else {
-            ready = line.strip_prefix("ready: ").map(PathBuf::from).or(ready.take());
             let _ = writeln!(log, "{line}");
         }
         parts
@@ -170,7 +176,7 @@ fn follow(
     while let Ok(line) = lines.recv_timeout(end.saturating_duration_since(Instant::now())) {
         hear(line);
     }
-    ready.filter(|program| ended && program.is_file()).ok_or(BuildFault::Failed)
+    Ok(ended)
 }
 
 /// The compilers it has started as well.
@@ -232,7 +238,7 @@ pub(crate) mod tests {
     /// Two parts are built, one was there.
     pub const GOOD: &str = r#"echo '{"reason":"compiler-artifact","fresh":true}'
 echo '{"reason":"compiler-artifact","fresh":false}'; echo '{"reason":"compiler-artifact","fresh":false}'
-echo "built $APP_COMMIT" > "$1/program"; echo "ready: $1/program""#;
+echo "built $APP_COMMIT" > "$1/video_app.exe""#;
 
     #[test]
     #[cfg_attr(windows, ignore = "the recipe is a script for sh here")]

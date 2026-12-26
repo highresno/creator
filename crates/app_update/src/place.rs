@@ -68,29 +68,27 @@ fn change(program: &Path, old: &Path, time: Duration) {
     let _ = fs::remove_file(folder.join(UP));
     // As long as the old one is closing, Windows does not let go of its file.
     let placed = again_and_again(|| put(&next, program));
-    if let Err(why) = &placed {
-        log::error!("the new version could not be put in place: {why}");
+    // Not before the old one has let go of its file: it writes his work down on the way out. No copy, no new version.
+    let copies = placed.and_then(|()| again_and_again(|| before::copy(&folder)));
+    if let Err(why) = &copies {
+        log::error!("his work could not be copied, or the new version not put in place: {why}");
     }
-    // Not before the old one has let go of its file: it writes his work down on the way out.
-    let copies = placed.is_ok().then(|| before::copy(&folder));
-    if let Some(Err(why)) = &copies {
-        log::error!("his work could not be copied before the update: {why}");
-    }
-    let up = placed.is_ok() && comes_up(program, &folder, time);
+    let up = copies.is_ok() && comes_up(program, &folder, time);
     // Read now: the new one may have written in it as well.
     let mut state = State::read(&folder);
     if up {
         state.came_up();
-    } else if placed.is_ok() {
-        state.did_not_come_up();
-        let _ = again_and_again(|| put(old, program));
-        if let Some(Ok(copies)) = &copies
-            && let Err(why) = before::put_back(copies)
-        {
-            log::error!("his work as it was could not be put back: {why}");
-        }
     } else {
-        state.was_not_placed();
+        let _ = again_and_again(|| put(old, program));
+        match &copies {
+            Ok(copies) => {
+                state.did_not_come_up();
+                if let Err(why) = before::put_back(copies) {
+                    log::error!("not all of his work could be put back as it was: {why}");
+                }
+            }
+            Err(_) => state.was_not_placed(),
+        }
     }
     state.write(&folder);
     let _ = fs::remove_file(&next);

@@ -36,8 +36,8 @@
         $env:APP_COMMIT = (git -C $source rev-parse HEAD).Trim()
         Write-Host "Building $name. The first time takes some minutes."
         powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $source 'xtask\local.ps1') -Folder $build |
-            ForEach-Object { if ($_ -match '^ready: (.+)$') { $built = $Matches[1] } elseif ($_ -notmatch '^\{') { Write-Host $_ } }
-        if ($LASTEXITCODE) { $built = $null }
+            Where-Object { $_ -notmatch '^\{' } | ForEach-Object { Write-Host $_ }
+        if (-not $LASTEXITCODE) { $built = Join-Path $build 'video_app.exe' }
         Remove-Item Env:APP_CHANNEL, Env:APP_COMMIT
         if (-not $built) { Write-Host "It could not be built. $name is fetched finished instead." }
     }

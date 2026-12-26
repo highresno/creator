@@ -26,6 +26,8 @@ pub(crate) struct State {
     pub history: Vec<Entry>,
     /// Commits that did not come up. Never taken by itself again.
     pub bad: Vec<String>,
+    /// The last one that could not be built here. Never tried again by itself.
+    pub not_built: Option<String>,
     /// The one that was gone back from, until he has been told.
     pub went_back: Option<String>,
     /// The last one could not be put in place. The program is as it was.

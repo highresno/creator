@@ -41,7 +41,8 @@ logic properly here, and never copy a fault. Read its README section for your fe
 
 - The first `cargo xtask check` builds the video library (a few minutes, once; needs nasm and clang). `cargo xtask libs`
   does only that. `cargo xtask windows` builds everything for his PC (needs mingw-w64).
-- He sits at his PC and waits for a change: `cargo xtask quick <name>` and put it there (`docs/decisions/0019-quick-builds.md`).
+- A push to `experimental` can be built on his PC seconds later, before GitHub has tested it: be sure first
+  (`docs/decisions/0021-built-on-his-pc.md`). To show him something that is not pushed: `docs/decisions/0019-quick-builds.md`.
 - Who builds what: `docs/threads.md`. What fits where: `docs/architecture.md`. How things feel: `FEEL.md`. What words mean: `GLOSSARY.md`.
 - A new value: one `ParamSpec` in `crates/app_project/src/schema/`. It then has a field in every panel, keys, drivers,
   undo and a place in the file by itself. Give it its true range; the range picks the control.

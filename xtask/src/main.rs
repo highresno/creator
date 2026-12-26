@@ -54,11 +54,7 @@ fn built(profile: &str) -> PathBuf {
 
 /// On his PC, with the tools `xtask/local.ps1` has fetched. The app counts the parts it reads about in what cargo says.
 fn local() -> bool {
-    let done = release("quick", None, &["--message-format=json-render-diagnostics"]);
-    if done {
-        println!("ready: {}", built("quick").join("video_app.exe").display());
-    }
-    done
+    release("quick", None, &["--message-format=json-render-diagnostics"])
 }
 
 /// Built like the program he opens, but a change takes seconds. Each thread has its own name, so that none is in the way

@@ -1,6 +1,7 @@
 //! What he made in quick builds, while Experimental was not built on his PC yet. It comes to Experimental as projects of
 //! their own in the folder `projects`, beside what he has there.
 
+use crate::his_file::sign_of;
 use crate::work_file::newest_work;
 use app_commands::file_names::free;
 use app_format::EXTENSION;
@@ -12,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 /// What has come already: from where, the file it became, and a sign of what was in it then.
 const CAME: &str = "quick_work.json";
-type Came = BTreeMap<String, (PathBuf, u32)>;
+type Came = BTreeMap<String, (PathBuf, String)>;
 
 /// `folder` = the app's own. Every folder beside it whose name begins with `quick` is one of a quick build. Nothing there is
 /// changed, and what has come before is only taken again when he has done more to it. `true` = something came.
@@ -47,20 +48,16 @@ fn bring(folder: &Path, from: &Path, short: &str, came: &mut Came) -> io::Result
             .into_iter()
             .flatten()
             .any(|own| own.project().same_content(project));
-        let to = place_for(&projects.join(format!("{short}.{EXTENSION}")), came.get(short), project);
-        if let Some(to) = to.filter(|_| !is_known) {
-            fs::create_dir_all(&projects)?;
-            app_format::save(project, &to).map_err(io::Error::other)?;
-            let sign = sign_of(&to)?;
-            came.insert(short.to_owned(), (to, sign));
+        if !is_known {
+            bring_open(&projects, short, project, came)?;
         }
     }
     // The projects he has left there.
-    let own: Vec<u32> = files(&projects).iter().filter_map(|f| sign_of(f).ok()).collect();
+    let own: Vec<String> = files(&projects).iter().filter_map(|f| sign_of(f)).collect();
     for file in files(&from.join("projects")) {
-        let (name, sign) = (file.file_name().unwrap_or_default(), sign_of(&file)?);
+        let (name, Some(sign)) = (file.file_name().unwrap_or_default(), sign_of(&file)) else { continue };
         let key = format!("{short}/{}", name.to_string_lossy());
-        if own.contains(&sign) || came.get(&key).is_some_and(|(_, known)| *known == sign) {
+        if is_older(&file, from) || own.contains(&sign) || came.get(&key).is_some_and(|(_, known)| *known == sign) {
             continue;
         }
         fs::create_dir_all(&projects)?;
@@ -71,22 +68,32 @@ fn bring(folder: &Path, from: &Path, short: &str, came: &mut Came) -> io::Result
     Ok(())
 }
 
-/// `None` = it is there as it is. The file it became last time, unless he has gone on with that one here.
-fn place_for(file: &Path, last: Option<&(PathBuf, u32)>, project: &Project) -> Option<PathBuf> {
-    let Some((file, sign)) = last else { return Some(free(file)) };
-    let is_as_it_came = sign_of(file).is_ok_and(|now| now == *sign);
-    if !is_as_it_came {
-        return Some(free(file));
+/// The project he has open there. It becomes the same file as last time, unless he has gone on with that one here.
+fn bring_open(projects: &Path, short: &str, project: &Project, came: &mut Came) -> io::Result<()> {
+    fs::create_dir_all(projects)?;
+    // Written first: the sign of what is written tells whether he has done anything since it came.
+    let half = projects.join("quick_work.saving");
+    app_format::save(project, &half).map_err(io::Error::other)?;
+    let sign = sign_of(&half).unwrap_or_default();
+    let last = came.get(short);
+    if last.is_some_and(|(_, known)| *known == sign) {
+        return fs::remove_file(&half);
     }
-    let is_the_same = app_format::open(file).is_ok_and(|o| o.store.project().same_content(project));
-    (!is_the_same).then(|| file.clone())
+    let as_it_came = last.filter(|(file, known)| sign_of(file).as_ref() == Some(known)).map(|(file, _)| file.clone());
+    let to = as_it_came.unwrap_or_else(|| free(&projects.join(format!("{short}.{EXTENSION}"))));
+    fs::rename(&half, &to)?;
+    came.insert(short.to_owned(), (to, sign));
+    Ok(())
+}
+
+/// It was there when the quick build began, as a copy of what Experimental had. Windows keeps the time of a file it copies.
+fn is_older(file: &Path, quick: &Path) -> bool {
+    let changed = fs::metadata(file).and_then(|m| m.modified()).ok();
+    let begun = fs::metadata(quick).and_then(|m| m.created()).ok();
+    changed.zip(begun).is_some_and(|(changed, begun)| changed < begun)
 }
 
 fn files(folder: &Path) -> Vec<PathBuf> {
     let all = fs::read_dir(folder).into_iter().flatten().filter_map(|e| Some(e.ok()?.path()));
     all.filter(|f| f.extension().is_some_and(|e| e == EXTENSION)).collect()
-}
-
-fn sign_of(file: &Path) -> io::Result<u32> {
-    fs::read(file).map(|bytes| crc32fast::hash(&bytes))
 }

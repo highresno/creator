@@ -2,6 +2,8 @@
 
 Accepted, 2026-12-25 (Magnus pressed "Bygg"). Beside note 14, not instead of it.
 
+- Note 21 takes its place for changes that are pushed: the app itself is then built on his PC. A quick build is still the way to
+  show something that should not go to `experimental` yet.
 - When he sits at the PC and says what should be different, the way through GitHub is too slow: the tests take most of it.
   `cargo xtask quick <name>` builds the program in the thread's own machine. The first time takes some minutes, a change
   after that under a minute. The thread puts the file on his PC, and he opens it.

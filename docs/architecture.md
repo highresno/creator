@@ -11,7 +11,7 @@ A crate may only use crates in rows above its own. `cargo xtask rules` stops any
 | 2 | `app_project` | The project, what values exist, the one way to change it, undo |
 | 3 | `app_format`, `app_labels` | Project files and autosave. Every word on screen |
 | 4 | `app_media`, `app_text`, `app_path`, `app_paint`, `app_expr` | Decoding, text, shapes, strokes, expressions |
-| 4 | `app_update` | Finds, fetches and puts in place a new version of the app |
+| 4 | `app_update` | Finds a new version of the app, fetches or builds it, and puts it in place |
 | 5 | `app_render`, `app_audio` | A project and a frame in, a picture or sound out |
 | 6 | `app_export` | Files out, through the same picture as the viewer |
 | 6 | `app_scenes` | Scenes from Blender as media: has their pictures made, and says which frames a film needs |

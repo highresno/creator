@@ -38,24 +38,24 @@ function Until($what, $minutes, $there) {
 }
 function One-Runs { @(Get-Process video_app -ErrorAction SilentlyContinue).Count -eq 1 }
 
-# What he made in a quick build. The work is made by the app itself, further down.
 $env:CREATE_FROM = $pushed
 $began = Get-Date
 Get-Content -Raw "$pushed\setup.ps1" | Invoke-Expression
 Write-Host "setup.ps1 took $([int]((Get-Date) - $began).TotalSeconds) seconds"
 if (-not (Test-Path "$app\build\src\.git")) { throw 'the project is not beside the app' }
 Until 'the app is open' 1 { (One-Runs) -and (Test-Path "$app\updates\is_up") }
-$log = Get-Content "$app\updates\updates.json" -Raw
 
 # From here it updates by itself, as when he has turned that on: nobody can press here.
 Get-Process video_app | ForEach-Object { $null = $_.CloseMainWindow() }
 Until 'it is closed, with his work written down' 1 { -not (Get-Process video_app -ErrorAction SilentlyContinue) -and (Test-Path $last) }
+# What he made in a quick build.
 $state = State
 $state.automatic = $true
 [IO.File]::WriteAllText("$app\updates\updates.json", ($state | ConvertTo-Json -Depth 5))
 $quick = "${data}_quick".Replace('video_app_experimental_quick', 'video_app_quick_try')
 New-Item -ItemType Directory -Force "$quick\projects" | Out-Null
 Copy-Item "$pushed\crates\app_format\tests\files\$((Get-ChildItem "$pushed\crates\app_format\tests\files" -Filter *.create | Select-Object -Last 1).Name)" "$quick\projects\mine.create"
+(Get-Item "$quick\projects\mine.create").LastWriteTime = Get-Date
 Start-Process "$app\video_app.exe"
 Until 'the work from the quick build is there' 1 { Test-Path "$data\projects\mine.create" }
 
