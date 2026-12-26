@@ -24,6 +24,14 @@ pub static COMMON: &[ParamSpec] = &[
 /// These have only their own values. Transform moves the whole picture, and half a move is a double picture.
 pub static WITHOUT_COMMON: &[&str] = &["mask", "transform"];
 
+pub const DENOISE: &str = "denoise";
+
+/// These stand before all others in the list of a layer, wherever they are put.
+pub static FIRST: &[&str] = &[DENOISE];
+
+/// These only do something on a film.
+pub static ON_FILMS: &[&str] = &[DENOISE];
+
 /// The shape belongs to the mask and is shared; how it is used belongs to each that uses it. Sizes are in pixels of the
 /// comp, so the edge is equally soft on all layers.
 const MASK: ParamSpec = ParamSpec::picker("mask", ThingKind::Mask);
@@ -102,6 +110,7 @@ const fn edges(default: &'static str) -> ParamSpec {
 
 /// The one value that says how much of it there is: `blur 80` in a search means this one.
 const MAIN: &[(&str, &str)] = &[
+    ("denoise", "denoise_strength"),
     ("gaussian_blur", "radius"),
     ("directional_blur", "length"),
     ("radial_blur", "strength"),
@@ -150,6 +159,17 @@ pub static EFFECTS: &[ItemSpec] = &[
     },
     // The panel and Properties draw the picker of the graph themselves, with its name and its users.
     ItemSpec { key: GRAPH_EFFECT, category: "utility", params: &[ParamSpec::picker(GRAPH, ThingKind::Graph).hidden()] },
+    // Works on what the camera wrote, so it is always the first and only on a film: see `FIRST`.
+    ItemSpec {
+        key: DENOISE,
+        category: "filter",
+        params: &[
+            percent("denoise_strength", 100.0, 0.0, 200.0),
+            percent("denoise_color", 100.0, 0.0, 200.0),
+            percent("denoise_detail", 50.0, 0.0, 100.0),
+            count("denoise_frames", 2.0, 0.02).range(0.0, 4.0),
+        ],
+    },
     // ---------- blur ----------
     ItemSpec {
         key: "gaussian_blur",

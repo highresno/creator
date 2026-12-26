@@ -108,6 +108,9 @@ impl AddPart {
         if !home.kind.has_picture() {
             return Err(format!("{} has no picture for an effect", written(Thing::Layer(layer))));
         }
+        if schema::ON_FILMS.contains(&&*self.kind) && !app_commands::is_film(work.edit.project(), home) {
+            return Err(format!("{} only works on a layer that shows a film from a file", self.kind));
+        }
         let effect = work.edit.add_item(Thing::Layer(layer), Family::Effect, &self.kind).map_err(said)?;
         let fps = work.edit.project().fps_of(Thing::Layer(layer));
         if let Some(fps) = fps.filter(|_| self.kind == schema::GRAPH_EFFECT) {

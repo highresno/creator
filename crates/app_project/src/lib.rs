@@ -12,6 +12,7 @@ mod ease;
 mod edit;
 mod error;
 mod eval;
+mod film_use;
 pub mod graph;
 mod guide;
 mod id;
@@ -33,6 +34,7 @@ pub use ease::{Ease, Swing, SwingKind};
 pub use edit::{Between, CopyTo, Edit, Laid, Lands, SwapTo};
 pub use error::EditError;
 pub use eval::{Eval, Expressions, Fault, Memory, Moment, Runner, Values};
+pub use film_use::FilmUse;
 pub use graph::{Graph, Link, Socket};
 pub use guide::{Axis, RulerGuide};
 pub use id::{

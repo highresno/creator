@@ -10,7 +10,11 @@ use app_media::{Layout, RgbaImage, to_rgba};
 use std::sync::Arc;
 use wgpu::util::DeviceExt;
 
-const CODE: &str = concat!(include_str!("../shaders/light.wgsl"), include_str!("../shaders/film.wgsl"));
+const CODE: &str = concat!(
+    include_str!("../shaders/light.wgsl"),
+    include_str!("../shaders/film_light.wgsl"),
+    include_str!("../shaders/film.wgsl")
+);
 const PLANES: usize = 4;
 
 pub(super) struct FilmPass {
@@ -27,6 +31,24 @@ struct Load<'a> {
     stride: usize,
     size: [u32; 2],
     format: wgpu::TextureFormat,
+}
+
+/// What the numbers of the file become.
+#[derive(Clone, Copy)]
+pub(super) enum Into<'a> {
+    Light {
+        profile: &'a Profile,
+        is_soft: bool,
+        is_distance: bool,
+    },
+    /// Red, green and blue as the camera wrote them.
+    Stored,
+    /// Light, from a clean copy that was written smaller by so much, to have room for what is brighter than white.
+    LightTimes {
+        profile: &'a Profile,
+        is_soft: bool,
+        times: f64,
+    },
 }
 
 impl FilmPass {
@@ -77,7 +99,7 @@ impl FilmPass {
         source: &app_media::Picture,
         size: [u32; 2],
         detail: f64,
-        color: (&Profile, bool, bool),
+        into: Into<'_>,
     ) -> Picture {
         let longest = passes.gpu.longest_side();
         if source.size().iter().any(|n| *n > longest) {
@@ -87,7 +109,7 @@ impl FilmPass {
                 passes,
                 &Numbers::of_image(&smaller),
                 &[image_load(&smaller, &bytes)],
-                (size, detail, color),
+                (size, detail, into),
             );
         }
         let format = format_of(source.layout());
@@ -95,7 +117,7 @@ impl FilmPass {
             .filter_map(|i| source.plane(i))
             .map(|p| Load { bytes: p.bytes, stride: p.stride, size: p.size, format })
             .collect();
-        self.convert(passes, &Numbers::of(source), &planes, (size, detail, color))
+        self.convert(passes, &Numbers::of(source), &planes, (size, detail, into))
     }
 
     fn convert(
@@ -103,7 +125,7 @@ impl FilmPass {
         passes: &mut Passes,
         numbers: &Numbers,
         planes: &[Load<'_>],
-        (size, detail, (profile, is_soft, is_distance)): ([u32; 2], f64, (&Profile, bool, bool)),
+        (size, detail, into): ([u32; 2], f64, Into<'_>),
     ) -> Picture {
         let there = planes.first().map_or(size, |p| p.size);
         let shown = size.map(f64::from);
@@ -114,10 +136,20 @@ impl FilmPass {
         // A light copy has no more to give than it has.
         let (texels, detail) = passes.fit(shown, detail.min(ratio(0).max(ratio(1))));
         let step = [ratio(0) / detail, ratio(1) / detail];
+        let (profile, is_soft, times) = match into {
+            Into::Light { profile, is_soft, .. } => (profile, is_soft, 1.0),
+            Into::LightTimes { profile, is_soft, times } => (profile, is_soft, times),
+            Into::Stored => (app_color::PLAIN, false, 1.0),
+        };
         // The curves for HDR have an end of their own.
         let top = if profile.group == Group::Hdr { 1.0 } else { numbers.top };
-        let [a, b, c] = profile.to_rec709.map(|[r, g, b]| [r, g, b, top]);
-        let curve = f64::from(if is_distance { DISTANCE } else { curve_number(profile.curve) });
+        let [a, [d, e, f, _], c] = profile.to_rec709.map(|[r, g, b]| [r, g, b, top]);
+        let b = [d, e, f, times];
+        let curve = f64::from(match into {
+            Into::Stored => STORED,
+            Into::Light { is_distance: true, .. } => DISTANCE,
+            _ => curve_number(profile.curve),
+        });
         let end = there.map(f64::from);
         let rows = [
             numbers.layout,
@@ -237,11 +269,13 @@ fn format_of(layout: Layout) -> wgpu::TextureFormat {
     }
 }
 
-/// The place in `film.wgsl` of what shows distances from near to far. It is no profile a file can have.
+/// The place in `film_light.wgsl` of what shows distances from near to far. It is no profile a file can have.
 const DISTANCE: u8 = 14;
+/// No curve at all.
+pub(crate) const STORED: u8 = 15;
 
-/// The curve's place in `film.wgsl`.
-fn curve_number(curve: Curve) -> u8 {
+/// The curve's place in `film_light.wgsl`.
+pub(super) fn curve_number(curve: Curve) -> u8 {
     match curve {
         Curve::Srgb => 0,
         Curve::Linear => 1,

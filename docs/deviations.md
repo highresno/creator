@@ -316,3 +316,4 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Copy expression and Paste expression, on all picked layers. A name in it means what has that name where it is pasted | As in After Effects | yes |
 | 2026-12-26 | The lines of shapes and masks and the box around what is picked are one pixel of the screen without a dark edge, and gone while a stroke is pulled at | They lay over the stroke, so he could not see it | yes |
 | 2026-12-26 | In Composite `P`, `S`, `R` and `O` over the timeline open only Position, Scale, Rotation or Opacity of the picked layers, and with Shift beside what is open. `S` scales keyframes when some are picked | As in After Effects; he asked for it | yes |
+| 2026-12-26 | A new effect, Denoise. It stands before the other effects on a layer, wherever he puts it, and only goes on films | Noise is known in the numbers of the camera, before anything has changed them. He approved it on a card | yes |

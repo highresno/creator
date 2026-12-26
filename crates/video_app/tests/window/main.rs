@@ -12,6 +12,7 @@ mod comps;
 mod curves;
 mod cutouts;
 mod danger;
+mod denoise;
 mod docking;
 mod drawing;
 mod easing;

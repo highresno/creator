@@ -10,7 +10,7 @@ mod places;
 mod trouble;
 mod work;
 
-pub use drives::{Drive, Drives};
+pub use drives::{Drive, Drives, free_on};
 pub use folder::{Fits, Look, MOST, Reader, State};
 pub use item::{Item, SortBy, sort};
 pub use places::{add, below, moved, same};

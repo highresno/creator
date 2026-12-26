@@ -17,6 +17,12 @@ pub struct Drive {
     pub is_offline: bool,
 }
 
+/// The room left on the drive a folder is on, in bytes. `None` = not known. Asks the drive, so not on the thread of the
+/// window.
+pub fn free_on(folder: &std::path::Path) -> Option<u64> {
+    system::free_on(folder)
+}
+
 /// One that has not answered by then is taken for gone, until it does.
 const LATE: Duration = Duration::from_secs(3);
 
@@ -124,6 +130,12 @@ mod system {
         path.rsplit('\\').next().filter(|n| !n.is_empty()).map(str::to_owned)
     }
 
+    pub fn free_on(folder: &std::path::Path) -> Option<u64> {
+        let mut free = 0;
+        w::GetDiskFreeSpaceEx(Some(&folder.to_string_lossy()), Some(&mut free), None, None).ok()?;
+        Some(free)
+    }
+
     /// `None` = there is nothing in it.
     pub fn ask(drive: Drive) -> Option<Drive> {
         let root = drive.path.to_string_lossy().into_owned();
@@ -143,7 +155,11 @@ mod system {
 #[cfg(not(windows))]
 mod system {
     use super::Drive;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
+
+    pub fn free_on(_: &Path) -> Option<u64> {
+        None
+    }
 
     pub fn all() -> Vec<Drive> {
         vec![Drive { path: PathBuf::from("/"), letter: "/".to_owned(), ..Drive::default() }]

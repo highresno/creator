@@ -3,16 +3,17 @@
 
 use crate::half_films::BEGUN;
 use crate::work_file::take_work_along;
-use crate::{AI_FOLDER, CUTOUTS_FOLDER, SCENES_FOLDER};
+use crate::{AI_FOLDER, CLEAN_FOLDER, CUTOUTS_FOLDER, SCENES_FOLDER};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 /// Files that can be made again, or are in use, stay behind.
-const STAY: [&str; 11] = [
+const STAY: [&str; 12] = [
     AI_FOLDER,
     "light_copies",
     SCENES_FOLDER,
     CUTOUTS_FOLDER,
+    CLEAN_FOLDER,
     "autosave",
     "log.txt",
     "log.before.txt",

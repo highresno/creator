@@ -14,6 +14,7 @@ use crate::{own_build, quick_build};
 use app_commands::browse::Browse;
 use app_commands::{AppFiles, Notice, WhyStay};
 use app_cutout::{CutoutLink, CutoutSetup};
+use app_denoise::CleanSetup;
 use app_expr::Scripts;
 use app_panels::Shell;
 use app_scenes::{SceneLink, SceneSetup};
@@ -85,6 +86,7 @@ impl Window {
         let films = Films::in_folder(folder.clone());
         let scenes = folder.as_ref().map(|folder| scenes_in(folder.join(SCENES_FOLDER)));
         let cutouts = folder.as_ref().map(|folder| cutouts_in(folder.join(CUTOUTS_FOLDER)));
+        let clean = folder.as_ref().map(|folder| folder.join(CLEAN_FOLDER));
         let view = folder.map(|folder| {
             let (view, kept) = ViewFile::open(&folder);
             shell.take_up(&mut desk, kept);
@@ -128,6 +130,9 @@ impl Window {
         if let Some(setup) = cutouts {
             window.link_cutouts(setup);
         }
+        if let Some(folder) = clean {
+            window.link_clean(CleanSetup { folder, most_bytes: CLEAN_BYTES });
+        }
         if let Some(folder) = ai {
             window.ai = Some(AiLine::new(folder));
         }
@@ -155,6 +160,10 @@ const SCENE_BYTES: usize = 2 << 30;
 pub const CUTOUTS_FOLDER: &str = "cutouts";
 /// What can be made again may take so much of the disk.
 const CUTOUT_BYTES: u64 = 100 << 30;
+
+/// The same for films with their noise taken out. In HD this is about an hour.
+pub const CLEAN_FOLDER: &str = "clean_copies";
+const CLEAN_BYTES: u64 = 100 << 30;
 
 fn cutouts_in(folder: PathBuf) -> CutoutSetup {
     let program = std::env::current_exe().inspect_err(|e| log::error!("no roto brush: {e}")).ok();
@@ -189,6 +198,13 @@ impl Window {
             picture.link_cutouts(&link);
         }
         self.desk.app.cutouts.start(link);
+    }
+
+    /// The way to clean copies of films. Without it noise is taken out when it is seen.
+    pub fn link_clean(&mut self, setup: CleanSetup) {
+        if let (Some(picture), Some(pool)) = (&mut self.picture, self.desk.app.files.pool()) {
+            picture.link_clean(setup, pool);
+        }
     }
 }
 
@@ -403,6 +419,9 @@ impl eframe::App for Window {
         }
         let picture = &self.picture;
         self.films.look(&mut self.desk.app, ctx, || picture.as_ref().map(EnginePicture::gpu));
+        if let Some(picture) = &mut self.picture {
+            picture.look_after_clean(&self.desk.app, self.films.is_busy());
+        }
         self.keep_work(ctx);
         self.look_after_updates(ctx);
         self.look_after_asked();

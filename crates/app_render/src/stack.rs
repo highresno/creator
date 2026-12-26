@@ -6,7 +6,7 @@ use crate::passes::{Onto, shader};
 use crate::picture::Picture;
 use crate::recorded::Texture;
 use app_geom::Mat3;
-use app_project::schema::GRAPH_EFFECT;
+use app_project::schema::{DENOISE, GRAPH_EFFECT};
 use app_project::{Item, ItemId, Layer, LayerKind, Moment};
 use std::sync::Arc;
 
@@ -51,6 +51,8 @@ impl Stage<'_> {
             let setting = setting(seen);
             let after = if item.kind.as_str() == GRAPH_EFFECT {
                 self.graph((layer, item), moment, &picture, around)
+            } else if item.kind.as_str() == DENOISE {
+                self.denoise(layer, item, moment, &picture)
             } else {
                 effects::draw(self.passes, self.eval, item, &picture, setting)
             };

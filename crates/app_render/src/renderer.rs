@@ -30,6 +30,8 @@ pub struct Shot {
     pub onion: Option<Thing>,
     /// The cutout he paints on: it does not cut, and lies over everything in this colour, in display values.
     pub painting: Option<(ItemId, [f64; 3])>,
+    /// He looks at one frame, so what is too heavy to play is done as for an export.
+    pub still: bool,
     /// How he looks at the nodes of a graph.
     pub look: Look,
     /// Only what stands in space, seen from somewhere else than the camera.
@@ -59,6 +61,7 @@ impl Shot {
             at_work: None,
             onion: None,
             painting: None,
+            still: false,
             look: Look::default(),
             free: None,
             output: None,
@@ -153,7 +156,7 @@ impl Renderer {
     }
 
     /// When the card has failed, nothing that was made meanwhile can be trusted, so all of it is made anew.
-    fn checked<T>(&mut self, made: Result<T, RenderError>) -> Result<T, RenderError> {
+    pub(crate) fn checked<T>(&mut self, made: Result<T, RenderError>) -> Result<T, RenderError> {
         if let Err(RenderError::Card(_)) = made {
             self.passes.forget();
             self.films.forget();

@@ -1,7 +1,7 @@
 use crate::link::SceneLink;
 use app_media::{MediaError, Picture};
 use app_project::MediaItem;
-use app_render::{Cover, CoverAsk, MediaPictures};
+use app_render::MediaPictures;
 use app_time::Frame;
 use std::collections::HashMap;
 use std::path::Path;
@@ -38,6 +38,10 @@ impl WithScenes {
 }
 
 impl MediaPictures for WithScenes {
+    fn under(&self) -> Option<&dyn MediaPictures> {
+        Some(self.files.as_ref())
+    }
+
     fn picture(&self, item: &MediaItem, frame: Frame) -> Option<Result<Arc<Picture>, MediaError>> {
         if item.scene.is_none() {
             return self.files.picture(item, frame);
@@ -52,8 +56,8 @@ impl MediaPictures for WithScenes {
         if item.scene.is_none() { self.files.picture_for_list(item, frame) } else { self.picture(item, frame) }
     }
 
-    fn cover(&self, ask: &CoverAsk<'_>) -> Option<Result<Arc<Cover>, MediaError>> {
-        self.files.cover(ask)
+    fn original(&self, item: &MediaItem, frame: Frame) -> Option<Result<Arc<Picture>, MediaError>> {
+        if item.scene.is_none() { self.files.original(item, frame) } else { self.picture(item, frame) }
     }
 
     fn prepare(&self, wants: Vec<(Arc<MediaItem>, Frame)>) {
@@ -63,10 +67,6 @@ impl MediaPictures for WithScenes {
         if !self.is_strict() {
             self.link.prepare(&scenes);
         }
-    }
-
-    fn is_strict(&self) -> bool {
-        self.files.is_strict()
     }
 }
 

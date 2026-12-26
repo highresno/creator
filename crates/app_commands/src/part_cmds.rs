@@ -2,7 +2,7 @@
 
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Notice, Reason};
-use app_project::{Address, EditError, Family, Item, ItemId, Thing};
+use app_project::{Address, EditError, Family, Item, ItemId, Thing, schema};
 use std::collections::BTreeSet;
 
 const SORTED: [Family; 3] = [Family::Effect, Family::Shape, Family::Animator];
@@ -124,6 +124,8 @@ fn duplicate(app: &mut App) -> Result<(), EditError> {
 /// The order of a list when the picked ones go one place up or down. Those at the end stay, and stop the ones behind.
 fn moved(all: &[Item], picked: &[ItemId], by: isize) -> Vec<usize> {
     let mut order: Vec<usize> = (0..all.len()).collect();
+    // What works on the film itself stays before the others.
+    let is_first = |i: &usize| all.get(*i).is_some_and(|item| schema::FIRST.contains(&item.kind.as_str()));
     let is_picked = |i: usize| all.get(i).is_some_and(|item| picked.contains(&item.id));
     let mut places: Vec<usize> = order.clone();
     if by > 0 {
@@ -131,7 +133,8 @@ fn moved(all: &[Item], picked: &[ItemId], by: isize) -> Vec<usize> {
     }
     for place in places {
         let Some(to) = place.checked_add_signed(by).filter(|to| *to < all.len()) else { continue };
-        if order.get(place).is_some_and(|i| is_picked(*i)) && order.get(to).is_some_and(|i| !is_picked(*i)) {
+        let (Some(own), Some(other)) = (order.get(place), order.get(to)) else { continue };
+        if is_picked(*own) && !is_picked(*other) && is_first(own) == is_first(other) {
             order.swap(place, to);
         }
     }

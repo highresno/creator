@@ -5,14 +5,18 @@
 
 mod card;
 mod covers;
+mod numbers;
 
 use crate::passes::Passes;
 use crate::picture::Picture;
 use crate::{MediaPictures, RenderError};
 use app_project::{LayerId, MediaId, MediaItem, ScenePass};
 use app_time::Frame;
-use card::FilmPass;
+pub(crate) use card::STORED;
+use card::{FilmPass, Into};
 use covers::Covers;
+use numbers::Noises;
+pub(crate) use numbers::{Frames, ROOM_ABOVE};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Weak};
 
@@ -34,6 +38,8 @@ pub(crate) struct Ask<'a> {
     pub detail: f64,
     /// It is for looking at. Distances are then seen from near to far; as they are, nearly all of them are above white.
     pub to_look_at: bool,
+    /// From the film itself, not from a light copy of it, as soon as that is here.
+    pub closely: bool,
 }
 
 /// What makes two pictures the same.
@@ -47,6 +53,8 @@ struct Key {
     profile: &'static str,
     is_soft: bool,
     is_distance: bool,
+    /// As the camera wrote it, not light.
+    is_stored: bool,
 }
 
 struct Kept {
@@ -61,6 +69,9 @@ pub(crate) struct Films {
     card: Option<FilmPass>,
     kept: HashMap<Key, Kept>,
     covers: Covers,
+    noises: Noises,
+    /// The memory that is needed for the originals of films in this picture.
+    originals: usize,
     /// The last one that was here, for each layer.
     last: HashMap<(LayerId, MediaId), Key>,
     clock: u64,
@@ -90,6 +101,7 @@ impl Films {
         self.is_small = false;
         self.wanted.clear();
         (self.is_waiting, self.has_hole) = (false, false);
+        self.originals = 0;
         self.fault = None;
     }
 
@@ -113,6 +125,10 @@ impl Films {
         self.covers.tidy();
     }
 
+    pub fn is_small(&self) -> bool {
+        self.is_small
+    }
+
     pub fn is_waiting(&self) -> bool {
         self.is_waiting
     }
@@ -126,6 +142,7 @@ impl Films {
         self.kept.clear();
         self.covers = Covers::default();
         self.last.clear();
+        self.noises = Noises::default();
     }
 
     /// The next frames are fetched, from the one that is `first` frames of the comp from now, which is at `seconds`.
@@ -160,12 +177,17 @@ impl Films {
             profile: profile.code,
             is_soft,
             is_distance,
+            is_stored: false,
         };
         let place = (ask.layer, item.id);
-        let answer = match self.is_small {
+        let closely = if ask.closely { media.original(item, key.frame) } else { None };
+        self.is_waiting |= ask.closely && closely.is_none();
+        // One that can not be read just now is no reason to show nothing, when there is a light copy of it.
+        let closely = closely.filter(|answer| answer.is_ok());
+        let answer = closely.or_else(|| match self.is_small {
             true => media.picture_for_list(item, key.frame),
             false => media.picture(item, key.frame),
-        };
+        });
         match answer {
             Some(Ok(source)) => {
                 let picture = match self.found(&key).filter(|k| k.source.as_ptr() == Arc::as_ptr(&source)) {
@@ -176,7 +198,7 @@ impl Films {
                             &source,
                             item.facts.size,
                             ask.detail,
-                            (profile, is_soft, is_distance),
+                            Into::Light { profile, is_soft, is_distance },
                         );
                         let (source, used) = (Arc::downgrade(&source), self.clock);
                         self.kept.insert(key.clone(), Kept { picture: picture.clone(), source, used });

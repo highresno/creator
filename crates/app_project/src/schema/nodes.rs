@@ -3,7 +3,7 @@
 //! What flows between them follows one number logic: black is 0, white is 1, on is 1 and 100 % is 1, so everything may
 //! go into everything. The values here say how they take a picture: see `ParamSpec::per_pixel`.
 
-use super::effects::{AMOUNT, BLEND, EFFECTS};
+use super::effects::{AMOUNT, BLEND, DENOISE, EFFECTS};
 use super::{DefaultValue, ItemSpec, ParamSpec, Shown, Unit};
 use crate::ThingKind;
 
@@ -259,7 +259,7 @@ pub(super) fn extra(kind: &str) -> &'static [ParamSpec] {
 
 /// The effect that puts a graph on a layer. It is not a node: a graph inside a graph is a group.
 pub const GRAPH_EFFECT: &str = "effect_nodes";
-const NOT_NODES: &[&str] = &[GRAPH_EFFECT, "mask"];
+const NOT_NODES: &[&str] = &[GRAPH_EFFECT, "mask", DENOISE];
 
 /// Effects that make a picture from nothing, so as nodes they have no picture in.
 const FROM_NOTHING: &[&str] = &["gradient", "shape", "checker", "voronoi"];

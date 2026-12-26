@@ -428,6 +428,7 @@ fn changed<T>(
     let mut edit = Edit { runner: runner.clone(), ..Edit::new(&mut project) };
     let result = change(&mut edit)?;
     edit.settle_graphs(Some(before));
+    edit.settle_firsts(Some(before));
     let freed = std::mem::take(&mut edit.freed);
     // One table for as many steps as it is right for.
     let homes = check_change(before, &project)?;
