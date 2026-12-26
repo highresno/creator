@@ -288,6 +288,10 @@ fn begin(app: &App, gpu: Gpu, asked: Asked, plan: ExportPlan, half: &Arc<HalfFil
 fn about(why: &ExportError) -> String {
     let path = match why {
         ExportError::Exists(path) | ExportError::InUse(path) | ExportError::Sound { path, .. } => path,
+        // Only the edge that Clean Matte asks for belongs to no file.
+        ExportError::Picture { fault: PictureFault::File { path, .. }, .. } if path.is_empty() => {
+            return app_labels::text("effect.clean_matte").to_owned();
+        }
         ExportError::Picture { fault: PictureFault::File { path, .. }, .. } => path,
         ExportError::FilesMissing(paths) => {
             return paths.iter().map(|p| file_name(&PathBuf::from(p))).collect::<Vec<_>>().join(", ");

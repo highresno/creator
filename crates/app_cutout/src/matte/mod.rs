@@ -88,7 +88,8 @@ impl MatteLink {
         open(&self.fault).now.is_some()
     }
 
-    pub(crate) fn take_news(&self) -> Vec<CutoutFault> {
+    /// What went wrong since the last time, once for each.
+    pub fn take_news(&self) -> Vec<CutoutFault> {
         std::mem::take(&mut open(&self.fault).news)
     }
 

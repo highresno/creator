@@ -175,7 +175,13 @@ impl Keeper {
                         }
                         Err(RenderError::File { error: MediaError::Canceled, .. }) => self.left.push(place),
                         // What the model said is known to the link, and told there.
-                        Err(why) => log::warn!("no edge for {place:?}: {why}"),
+                        Err(why) => {
+                            log::warn!("no edge for {place:?}: {why}");
+                            // It is the model, and he may have it tried again.
+                            if self.link.mattes().is_hopeless() {
+                                self.left.push(place);
+                            }
+                        }
                     }
                     last_work = Instant::now();
                     continue;

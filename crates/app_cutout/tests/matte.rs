@@ -150,13 +150,14 @@ fn a_model_that_can_not_run(folder: &Path) {
     }
     let mut bench = Bench::new(setup);
     let quick = bench.wrong(0, false).unwrap();
-    assert!(bench.renderer.is_waiting() && bench.link.take_news().is_empty());
+    assert!(bench.renderer.is_waiting() && bench.link.mattes().take_news().is_empty());
     let Err(RenderError::File { error: MediaError::NotMade { code, .. }, .. }) = bench.wrong(0, true) else {
         panic!("a film was made without the edge he asked for")
     };
     assert_eq!(code, "error.cutout.runtime");
     assert!(bench.link.has_failed());
-    assert!(matches!(bench.link.take_news()[..], [CutoutFault::Runtime(_)]));
+    assert!(bench.link.take_news().is_empty(), "it is not the roto brush");
+    assert!(matches!(bench.link.mattes().take_news()[..], [CutoutFault::Runtime(_)]));
     assert_eq!(bench.wrong(0, false).unwrap(), quick);
     assert!(!bench.renderer.is_waiting(), "nothing more will come");
     bench.link.retry();
@@ -179,7 +180,7 @@ fn made_before_he_looks(folder: &Path, test: &Path) {
         loop {
             let found = bench.wrong(frame, false).unwrap();
             if !bench.renderer.is_waiting() {
-                assert!(bench.link.take_news().is_empty(), "it failed");
+                assert!(bench.link.mattes().take_news().is_empty(), "it failed");
                 println!("frame {frame}: {found:.3} off, the quick one {quick:.3}");
                 assert!(found < 0.15);
                 break;

@@ -190,11 +190,9 @@ impl CutoutLink {
         self.shared.lock().has_failed() || self.mattes.has_failed()
     }
 
-    /// What went wrong since the last time, once for each.
+    /// What went wrong with the cutouts since the last time, once for each. The mattes have their own.
     pub fn take_news(&self) -> Vec<CutoutFault> {
-        let mut news = std::mem::take(&mut self.shared.lock().news);
-        news.extend(self.mattes.take_news());
-        news
+        std::mem::take(&mut self.shared.lock().news)
     }
 
     /// Forgets what went wrong and tries again.

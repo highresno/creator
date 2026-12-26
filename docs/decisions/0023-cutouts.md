@@ -86,3 +86,8 @@ Measured 2026-12-26: 98.6 to 99.8 % the same as the original in the following, 0
 Tried on GitHub's Windows, 2026-12-26: everything is fetched, checked and unpacked, ONNX Runtime and DirectML open, and the models run on the
 processor there. That machine has no graphics card, so NOT tried: the models on DirectML, how fast they are and how much memory they
 take on his card, and what comes out of them there. All of that needs his PC.
+
+ViTMatte did not start on his card: DirectML refuses a Reshape that has both -1 and `allowzero`. `mend` in `model/net.rs` takes the second away as
+the file is loaded. DirectML can be tried without a card: GitHub's Windows has a software one (WARP), which gives the same error
+and, mended, runs the whole model. ONNX Runtime only takes it from a program that makes the device itself
+(`SessionOptionsAppendExecutionProvider_DML1`). It is slow, some three minutes for a picture.
