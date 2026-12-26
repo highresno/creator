@@ -54,6 +54,7 @@ impl App {
                 | LayerKind::Empty
                 | LayerKind::Camera
                 | LayerKind::Trace
+                | LayerKind::Survey
                 | LayerKind::Audio { .. } => true,
             }
     }
@@ -75,7 +76,11 @@ impl App {
         let then = Moment { comp: inner.id, frame: (frame + 1e-6).floor() };
         inner.layers().filter(|l| l.span.holds(then.frame) && !inner.is_muted(l)).any(|layer| {
             match layer.kind {
-                LayerKind::Empty | LayerKind::Camera | LayerKind::Trace | LayerKind::Audio { .. } => return false,
+                LayerKind::Empty
+                | LayerKind::Camera
+                | LayerKind::Trace
+                | LayerKind::Survey
+                | LayerKind::Audio { .. } => return false,
                 _ => {}
             }
             let matrix = eval.layer_matrix(layer.id, then);

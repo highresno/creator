@@ -768,3 +768,16 @@ effect.cine_bars	7	not_verified	app_render/tests/pictures/framing.rs::bars_stay_
 effect.vignette	7	not_verified	app_render/tests/pictures/framing.rs::a_vignette_takes_light_away_at_the_corners_and_leaves_the_middle
 command.nodes.add_cine_bars	7	not_verified	app_render/tests/pictures/framing.rs::bars_on_an_adjustment_layer_and_in_a_graph_are_the_same
 command.nodes.add_vignette	7	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
+command.survey.new	7	not_verified	app_commands/tests/surveys.rs::a_layer_on_a_point_stays_on_it_through_the_film
+command.survey.solve	7	not_verified	app_commands/tests/surveys.rs::a_layer_on_a_point_stays_on_it_through_the_film
+command.survey.stop	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.survey.camera	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.survey.to_keys	7	not_verified	app_commands/tests/surveys.rs::a_layer_on_a_point_stays_on_it_through_the_film
+command.survey.floor	7	not_verified	app_commands/tests/surveys.rs::a_layer_on_a_point_stays_on_it_through_the_film
+command.survey.distance	7	not_verified	app_commands/tests/surveys.rs::a_layer_on_a_point_stays_on_it_through_the_film
+command.survey.put_empty	7	not_verified	app_commands/tests/surveys.rs::a_layer_on_a_point_stays_on_it_through_the_film
+command.survey.put_solid	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.survey.put_text	7	not_verified	video_app/tests/window/surveys.rs::he_tracks_a_film_picks_points_and_puts_something_on_them
+command.survey.move_to_point	7	not_verified	app_commands/tests/surveys.rs::a_layer_on_a_point_stays_on_it_through_the_film
+command.survey.delete_points	7	not_verified	app_commands/tests/surveys.rs::a_layer_on_a_point_stays_on_it_through_the_film
+command.survey.restore_points	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing

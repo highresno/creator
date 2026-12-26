@@ -163,4 +163,7 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `trace` | What is followed through a film, on screen `Track`: a layer that hangs on the film. `track` is a row of the timeline | `crates/app_project/src/content/trace.rs` |
 | `anchor` (trace) | A frame where he has said himself where it lies. The same as a repair | same |
 | `spot` | One place of his own on a trace, on screen `Point` | `crates/app_project/src/schema/trace.rs` |
+| `survey` | How the camera of a film moved, on screen `Camera Track`: a layer that hangs on the film. Its **room** is what it found: the way of the camera (`stands`) and the places (`points`) | `crates/app_project/src/content/survey.rs` |
+| `mark` (survey) | A point of his own in a camera track, by the frames where he has said where it is | same |
+| `lay` | How a room lies in the comp: the turn, the size and the place | same |
 | `tied_at` | The frame of the film in which a layer or a mask was tied to a trace | `crates/app_project/src/layer.rs` |

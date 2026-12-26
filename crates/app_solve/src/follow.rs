@@ -148,6 +148,13 @@ fn corners(picture: &Gray) -> Vec<f32> {
         .collect()
 }
 
+impl Steps {
+    /// Where a point of this picture is in the next one. `None` = it does not find its way back.
+    pub fn follow(&self, next: &Self, at: [f64; 2]) -> Option<[f64; 2]> {
+        follow_both_ways(self, next, at)
+    }
+}
+
 fn follow_both_ways(from: &Steps, to: &Steps, at: [f64; 2]) -> Option<[f64; 2]> {
     let start = at.map(|v| v as f32 - 0.5);
     let there = follow(from, to, start)?;

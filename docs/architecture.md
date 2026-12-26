@@ -22,11 +22,12 @@ A crate may only use crates in rows above its own. `cargo xtask rules` stops any
 | 6 | `app_cutout` | The roto brush: finds and follows what he painted on, in a helper of its own |
 | 6 | `app_denoise` | Films with their noise taken out, made in the background and kept on the disk |
 | 6 | `app_trace` | Follows something flat through a film, or single places on it |
-| 7 | `app_commands` | Everything the app can do, without a window |
-| 8 | `app_ai` | What an AI can do in the app, without a window: reads, changes, runs commands, asks for pictures and films |
-| 9 | `app_ui_kit` | Tokens and building blocks. The only place that touches egui's own controls |
-| 10 | `app_panels` | Viewer, timeline, Properties, Nodes, Render, Media |
-| 11 | `video_app` | The window, threads, files, start and crash recovery |
+| 7 | `app_survey` | The camera track of a film: follows the points, has the way of the camera worked out, and lays the room in the comp |
+| 8 | `app_commands` | Everything the app can do, without a window |
+| 9 | `app_ai` | What an AI can do in the app, without a window: reads, changes, runs commands, asks for pictures and films |
+| 10 | `app_ui_kit` | Tokens and building blocks. The only place that touches egui's own controls |
+| 11 | `app_panels` | Viewer, timeline, Properties, Nodes, Render, Media |
+| 12 | `video_app` | The window, threads, files, start and crash recovery |
 
 ## How a change travels
 

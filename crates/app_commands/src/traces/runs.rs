@@ -136,8 +136,9 @@ impl App {
         }
     }
 
-    fn left_out(&self, on: &OnFilm<'_>) -> Option<LeftOut> {
-        let at = Address::layer(on.layer.id, LEAVE_OUT);
+    /// What the mask this layer has for it covers of the film.
+    pub(crate) fn left_out(&self, layer: LayerId, film: LayerId) -> Option<LeftOut> {
+        let at = Address::layer(layer, LEAVE_OUT);
         let mask: MaskId = match self.store.project().prop(&at)?.base {
             Value::Ref(Some(Thing::Mask(mask))) => mask,
             _ => return None,
@@ -146,7 +147,7 @@ impl App {
             Some(link) => Arc::new(WithCutouts::new(Arc::new(Strict), link.clone())),
             None => Arc::new(Strict),
         };
-        Some(LeftOut { project: self.store.project().clone(), code: self.code(), mask, film: on.film.id, covers })
+        Some(LeftOut { project: self.store.project().clone(), code: self.code(), mask, film, covers })
     }
 
     /// The way to go from the playhead, or why there is none.
@@ -231,7 +232,7 @@ impl App {
             size: on.media.facts.size,
             subject: self.subject(&on),
             work: Work { anchors, about, legs: legs.clone(), lay },
-            left_out: self.left_out(&on),
+            left_out: self.left_out(on.layer.id, on.film.id),
         };
         let job = link.begin(job);
         self.traces.busy.insert(id, Busy { job, step, legs });

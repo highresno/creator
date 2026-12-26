@@ -98,7 +98,7 @@ pub fn commands() -> Vec<Command> {
     all
 }
 
-fn some_film(app: &App) -> Result<(), Reason> {
+pub(crate) fn some_film(app: &App) -> Result<(), Reason> {
     Need::Targets.check(app)?;
     when(!app.films_picked().is_empty(), "no_film_picked")
 }
@@ -108,7 +108,7 @@ fn some_busy(app: &App) -> Result<(), Reason> {
 }
 
 impl App {
-    fn films_picked(&self) -> Vec<LayerId> {
+    pub(crate) fn films_picked(&self) -> Vec<LayerId> {
         let project = self.store.project();
         let mut all = self.targets();
         all.retain(|id| project.layer(*id).is_some_and(|layer| is_film(project, layer)));

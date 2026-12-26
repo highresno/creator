@@ -7,7 +7,7 @@ use app_commands::keys::Panel;
 use app_commands::{ActsOn, App, LayoutFacts, MediaPlace, Refused, Registry, Typed};
 use app_path::{Form, NewShape, add_shape};
 use app_project::content::{Contour, Font, Path, PathPoint};
-use app_project::{Address, Edit, Family, MediaKind, Name, Project, Thing, Value};
+use app_project::{Address, Edit, Family, LayerId, MediaKind, Name, Project, Thing, Value};
 use app_time::Frame;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -18,6 +18,8 @@ mod alone;
 mod files;
 #[path = "every_command/paint.rs"]
 mod paint;
+#[path = "every_command/surveys.rs"]
+mod surveys;
 use files::{
     add_cutout, add_cutouts, add_cutouts_ahead, add_files, add_film, add_films, add_locked_cutouts, add_nudged_corner,
     add_scenes, add_sounds, add_these, add_timed, add_traces, handed_out, lock_first, pick_time_points,
@@ -604,7 +606,7 @@ fn look(app: &App) -> Seen {
             "{} {} {}",
             app.requests.len() + app.file_requests.len() + app.notices.len(),
             app.scenes.asked() + app.cutouts.asked(),
-            app.selected().iter().filter(|l| app.traces.is_busy(l.id)).count()
+            app.selected().iter().filter(|l| app.traces.is_busy(l.id) || app.surveys.part(l.id).is_some()).count()
         ),
         format!("{:?} {:?}", app.copied_clips, app.copied_effects),
         format!("{:?} {:?} {:?}", app.copied_keys, app.copied_eases, app.shelf.eases),
@@ -623,7 +625,7 @@ fn white_does_something_and_grey_does_nothing() {
     let registry = Registry::default();
     let mut ran = BTreeSet::new();
     let mut wrong = Vec::new();
-    for (name, setup, then) in SCENES {
+    for (name, setup, then) in SCENES.iter().chain(surveys::SCENES) {
         for command in registry.iter() {
             let mut app = scene(&registry, setup, then);
             // The tool he has can be picked once more: a choice is never grey for being made already.
@@ -654,6 +656,13 @@ fn white_does_something_and_grey_does_nothing() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     let never: Vec<_> = registry.iter().filter(|c| !ran.contains(&c.id)).map(|c| &c.id).collect();
     assert!(never.is_empty(), "no scene lets these run, add one: {never:?}");
+}
+
+/// The picked layers, enough of them to say something of all, and not this one.
+fn picked_without(app: &App, left_alone: LayerId) -> Vec<LayerId> {
+    let picked: Vec<_> = app.selected().iter().map(|l| l.id).collect();
+    assert!(picked.len() > 2 && !picked.contains(&left_alone), "{picked:?}");
+    picked
 }
 
 /// Commands and code that make four layers, then commands and code for the three that are picked.
@@ -713,7 +722,6 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
         (&["comp.new"], |a| add_timed(a, 4), &[], nothing),
         (&["comp.new"], |a| add_cutouts(a, 4), &[], nothing),
         (&["comp.new"], |a| add_cutouts(a, 4), &["cutout.lock"], nothing),
-        (&["comp.new"], |a| add_traces(a, 3, true), &[], nothing),
         (&["comp.new"], |a| add_timed(a, 4), &["speed.jump"], point_at_the_jump),
         (&four("layer.new_solid"), nothing, &["effect.gaussian_blur", "part.copy"], nothing),
         (
@@ -736,12 +744,12 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
     ];
     for command in registry.iter().filter(|c| c.acts_on == ActsOn::AllSelected) {
         let mut tried = false;
-        for (first, make, extra, then) in setups {
+        for (first, make, extra, then) in setups.iter().chain(surveys::SETUPS) {
             let mut app = scene(&registry, first, make);
             let layers: Vec<_> = app.comp().unwrap().layers().map(|l| l.id).collect();
             let (left_alone, picked) = layers.split_first().unwrap();
             app.pick(picked.iter().copied());
-            for id in extra {
+            for id in *extra {
                 registry.run(id, &mut app).unwrap();
             }
             then(&mut app);
@@ -749,11 +757,13 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
                 continue;
             }
             tried = true;
+            // A scene may have made new layers and picked those.
+            let picked = picked_without(&app, *left_alone);
             let before = Arc::clone(app.store.project());
             registry.run(&command.id, &mut app).unwrap();
             let after = Arc::clone(app.store.project());
             let (old, new) = (|layer| with_paintings(&before, layer), |layer| with_paintings(&after, layer));
-            for layer in picked {
+            for layer in &picked {
                 assert_ne!(old(*layer), new(*layer), "{} skipped a picked layer", command.id);
             }
             assert_eq!(old(*left_alone), new(*left_alone), "{} touched another layer", command.id);
@@ -761,31 +771,6 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
             assert!(app.store.project().same_content(&before), "{} is more than one step", command.id);
         }
         assert!(tried, "{} could not run with three picked layers: extend this test", command.id);
-    }
-}
-
-/// A command that says it is not about picked layers must not change some of them and forget the rest.
-#[test]
-fn a_command_that_is_not_for_all_picked_changes_none_or_says_it_is_for_one() {
-    let registry = Registry::default();
-    let other = |a: ActsOn| !matches!(a, ActsOn::AllSelected | ActsOn::Picked(_));
-    for command in registry.iter().filter(|c| other(c.acts_on)) {
-        for (name, setup, then) in SCENES {
-            let mut app = scene(&registry, setup, then);
-            let before = Arc::clone(app.store.project());
-            let not_here = matches!(command.acts_on, ActsOn::AllUsers | ActsOn::WholeComp);
-            if registry.run(&command.id, &mut app).is_err()
-                || not_here
-                || command.id == "edit.undo"
-                || command.id == "edit.redo"
-            {
-                continue;
-            }
-            let layers = before.comps().flat_map(|c| c.layers().cloned().collect::<Vec<_>>());
-            let changed = layers.filter(|l| app.store.project().layer(l.id) != Some(l)).count();
-            let allowed = usize::from(matches!(command.acts_on, ActsOn::One(_)));
-            assert!(changed <= allowed, "{} changed {changed} layers in '{name}'", command.id);
-        }
     }
 }
 

@@ -105,6 +105,7 @@ impl App {
         self.look_after_scenes();
         self.look_after_cutouts();
         self.look_after_traces();
+        self.look_after_surveys();
         let project = self.store.project();
         if self.watched.as_ref().is_some_and(|w| Arc::ptr_eq(w, project)) {
             self.files.changed();

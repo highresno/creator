@@ -35,6 +35,7 @@ pub(crate) use middle::Middle;
 pub use snap::GuideLine;
 pub use text_box::{Edges, RangeHandle};
 
+use crate::surveys::RoomDrag;
 use crate::traces::TraceDrag;
 use crate::{App, Reason, Session, ViewTool};
 use app_geom::Point;
@@ -128,6 +129,7 @@ enum Kind {
     Lamp(Box<LampDrag>),
     Trace(Box<TraceDrag>),
     Edge(EdgeDrag),
+    Room(Box<RoomDrag>),
 }
 
 /// What a drag shows that is not in the project.
@@ -171,6 +173,9 @@ impl App {
                 Ok(drag) => Pressed::Drag(Box::new(drag)),
                 Err(why) => Pressed::Refused(why),
             });
+        }
+        if let Some(drag) = self.room_press(&pointer, under)? {
+            return Ok(Pressed::Drag(Box::new(ToolDrag::new(Kind::Room(Box::new(drag)), pointer, before))));
         }
         if self.session.view_tool == ViewTool::Spot {
             self.add_spot(&pointer)?;
@@ -270,6 +275,7 @@ impl ToolDrag {
             Kind::Lamp(drag) => drag.moved(app, &self.from, &to),
             Kind::Trace(drag) => drag.moved(app, &to),
             Kind::Edge(drag) => drag.moved(app, &self.from, &to),
+            Kind::Room(drag) => drag.moved(app, &to),
         }
     }
 
@@ -283,6 +289,7 @@ impl ToolDrag {
             Kind::Mark(_) | Kind::Box(_) | Kind::Range(_) | Kind::Lamp(_) | Kind::Edge(_) => Ok(()),
             Kind::Text(drag) => drag.end(app),
             Kind::Trace(drag) => drag.end(app),
+            Kind::Room(drag) => drag.end(app),
             Kind::Form(drag) => drag.end(app),
             Kind::Cutout(drag) => drag.end(app),
             Kind::Brush(drag) => {
@@ -305,6 +312,7 @@ impl ToolDrag {
             Kind::Direct(drag) => drag.view(),
             Kind::Pen(_) | Kind::Brush(_) | Kind::Mark(_) | Kind::Box(_) => DragView::default(),
             Kind::Range(_) | Kind::Lamp(_) | Kind::Trace(_) | Kind::Edge(_) => DragView::default(),
+            Kind::Room(drag) => DragView { box_: drag.area(), ..DragView::default() },
             Kind::Cutout(drag) => DragView { hint: Some(drag.line().clone()), ..DragView::default() },
             Kind::Text(drag) => drag.view(),
             Kind::Form(drag) => drag.view(),

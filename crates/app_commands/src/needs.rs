@@ -59,7 +59,8 @@ impl Need {
                     app.can_cut_out()?;
                 }
                 if tool == ViewTool::Spot {
-                    app.some_trace()?;
+                    // A track and a camera track both have points of his own.
+                    app.some_trace().map(drop).or_else(|why| when(!app.surveys_picked().is_empty(), why.0))?;
                 }
                 when(app.session.view_tool != tool, "already_there")
             }

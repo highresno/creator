@@ -25,6 +25,12 @@ impl Lens {
         [self.bend[0] * far, self.bend[1] * far * far]
     }
 
+    /// The same lens from what `bend_at_corner` gives.
+    pub fn with_corner(size: [f64; 2], reach: f64, [bend, edge]: [f64; 2]) -> Self {
+        let far = (size[0].hypot(size[1]) / 2.0 / reach).powi(2);
+        Self { size, reach, bend: [bend / far, edge / (far * far)] }
+    }
+
     /// Where something is seen. `None` = it is behind.
     pub fn seen(&self, [x, y, z]: [f64; 3]) -> Option<[f64; 2]> {
         if z <= 1e-9 {
@@ -97,6 +103,8 @@ mod tests {
         let straight = [960.0 / 1400.0, 540.0 / 1400.0, 1.0];
         let seen = LENS.seen(straight).unwrap_or_default();
         let [bend, edge] = LENS.bend_at_corner();
+        let again = Lens::with_corner(LENS.size, LENS.reach, [bend, edge]);
+        assert!(again.bend.iter().zip(LENS.bend).all(|(a, b)| (a - b).abs() < 1e-12), "{again:?}");
         assert!(((seen[0] - 960.0) / 960.0 - (1.0 + bend + edge)).abs() < 1e-9);
     }
 }

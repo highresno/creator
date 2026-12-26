@@ -2647,3 +2647,7 @@ effect.lens_straighten.mask_invert
 effect.lens_straighten.mask_opacity
 effect.lens_straighten.straight_bend
 effect.lens_straighten.straight_edge
+layer.survey
+layer.survey.survey
+layer.survey.survey_length
+layer.survey.trace_leave_out

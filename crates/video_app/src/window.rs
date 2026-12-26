@@ -21,6 +21,7 @@ use app_denoise::CleanSetup;
 use app_expr::Scripts;
 use app_panels::Shell;
 use app_scenes::{SceneLink, SceneSetup};
+use app_survey::SurveyLink;
 use app_text::Fonts;
 use app_trace::TraceLink;
 use app_ui_kit::{Context, Desk, Ui};
@@ -95,6 +96,7 @@ impl Window {
         let scenes = folder.as_ref().map(|folder| scenes_in(folder.join(SCENES_FOLDER)));
         let cutouts = folder.as_ref().map(|folder| cutouts_in(folder.join(CUTOUTS_FOLDER)));
         let clean = folder.as_ref().map(|folder| folder.join(CLEAN_FOLDER));
+        let surveys = folder.as_ref().map(|folder| folder.join(SURVEYS_FOLDER));
         let app_folder = folder.clone();
         let view = folder.map(|folder| {
             let (view, kept) = ViewFile::open(&folder);
@@ -147,6 +149,9 @@ impl Window {
         if let Some(setup) = scenes {
             window.link_scenes(&cc.egui_ctx, setup);
         }
+        if let Some(folder) = surveys {
+            window.link_surveys(folder);
+        }
         window.cutouts_wait = cutouts;
         window.look_after_cutouts();
         window.link_traces();
@@ -184,6 +189,9 @@ const CUTOUT_BYTES: u64 = 100 << 30;
 /// The same for films with their noise taken out. In HD this is about an hour.
 pub const CLEAN_FOLDER: &str = "clean_copies";
 const CLEAN_BYTES: u64 = 100 << 30;
+
+/// The same for the points that were followed through films to find out how they were filmed.
+pub const SURVEYS_FOLDER: &str = "camera_tracks";
 
 fn cutouts_in(folder: PathBuf) -> CutoutSetup {
     let program = std::env::current_exe().inspect_err(|e| log::error!("no roto brush: {e}")).ok();
@@ -236,6 +244,12 @@ impl Window {
         {
             self.link_cutouts(setup);
         }
+    }
+
+    /// The way to what finds out how a film was filmed. `folder` keeps the points it has followed.
+    pub fn link_surveys(&mut self, folder: PathBuf) {
+        let ctx = self.ctx.clone();
+        self.desk.app.surveys.start(Arc::new(SurveyLink::new(folder, move || ctx.request_repaint())));
     }
 
     /// The way to clean copies of films. Without it noise is taken out when it is seen.

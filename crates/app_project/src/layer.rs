@@ -1,4 +1,4 @@
-use crate::content::Trace;
+use crate::content::{RoomLay, Survey, Trace};
 use crate::schema::{self, ParamSpec};
 use crate::{ClipTime, CompId, Fades, Items, LayerId, Marker, MediaId, Name, ParamSet, TrackId};
 use app_time::{Fps, Frame};
@@ -66,6 +66,8 @@ pub enum LayerKind {
     Camera,
     /// Something flat that is followed through the film it hangs on. It shows nothing itself; what hangs on it goes along.
     Trace,
+    /// How the camera of the film it hangs on moved. It shows nothing itself; a camera that hangs on it goes along.
+    Survey,
 }
 
 impl LayerKind {
@@ -74,9 +76,14 @@ impl LayerKind {
         [Self::Solid, Self::Empty, Self::Adjustment, Self::Text, Self::Vector, Self::Paint, Self::Camera]
     }
 
+    /// It is found out from the film it hangs on, frame by frame, and has no time or place of its own.
+    pub fn is_from_film(&self) -> bool {
+        matches!(self, Self::Trace | Self::Survey)
+    }
+
     /// There is something of it to see, for an effect or a mask to work on.
     pub fn has_picture(&self) -> bool {
-        !matches!(self, Self::Audio { .. } | Self::Empty | Self::Camera | Self::Trace)
+        !matches!(self, Self::Audio { .. } | Self::Empty | Self::Camera | Self::Trace | Self::Survey)
     }
 
     /// It shows something that goes on by itself, so its speed can be another.
@@ -99,6 +106,7 @@ impl LayerKind {
             Self::Paint => "paint",
             Self::Camera => "camera",
             Self::Trace => "trace",
+            Self::Survey => "survey",
         }
     }
 
@@ -122,7 +130,8 @@ impl LayerKind {
             | Self::Vector
             | Self::Paint
             | Self::Camera
-            | Self::Trace => None,
+            | Self::Trace
+            | Self::Survey => None,
         }
     }
 }
@@ -182,6 +191,20 @@ impl Layer {
             Some(crate::Value::Trace(trace)) if self.kind == LayerKind::Trace => Some(trace),
             _ => None,
         }
+    }
+
+    /// How the camera of its film moved, when it is a survey.
+    pub fn survey(&self) -> Option<&Arc<Survey>> {
+        match self.params.get(schema::SURVEYED).map(|p| &p.base) {
+            Some(crate::Value::Survey(survey)) if self.kind == LayerKind::Survey => Some(survey),
+            _ => None,
+        }
+    }
+
+    /// How the room of a survey lies in the comp.
+    pub fn room_lay(&self) -> Option<RoomLay> {
+        let length = self.params.get(schema::SURVEY_LENGTH).and_then(|p| p.base.number());
+        self.survey()?.lay_with(length.unwrap_or(0.0))
     }
 
     /// The markers that are on the clip now. Trimming leaves the others where they are, outside it.

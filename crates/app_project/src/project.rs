@@ -575,9 +575,12 @@ impl Project {
             },
             LayerKind::Empty => [100.0, 100.0],
             // A camera is as large as the picture it films.
-            LayerKind::Adjustment | LayerKind::Vector | LayerKind::Paint | LayerKind::Camera | LayerKind::Trace => {
-                whole(comp.size)
-            }
+            LayerKind::Adjustment
+            | LayerKind::Vector
+            | LayerKind::Paint
+            | LayerKind::Camera
+            | LayerKind::Trace
+            | LayerKind::Survey => whole(comp.size),
             // Letters can only be measured with the font: ask `app_text`. Point text starts at 0, 0.
             LayerKind::Text => [0.0; 2],
             LayerKind::Image { media } | LayerKind::Video { media } | LayerKind::Audio { media } => {
@@ -729,10 +732,10 @@ impl Comp {
         above.take(self.layers().count()).any(|id| these.contains(&id))
     }
 
-    /// Whose time it is in, when it hangs on this layer: a trace has none of its own, but that of its film.
+    /// Whose time it is in, when it hangs on this layer: what is found out from a film has none of its own, but that of the film.
     pub fn moves_with(&self, on: Option<LayerId>) -> Option<LayerId> {
-        let trace = self.layer(on?).filter(|l| l.kind == LayerKind::Trace);
-        trace.map_or(on, |trace| trace.parent.or(on))
+        let found = self.layer(on?).filter(|l| l.kind.is_from_film());
+        found.map_or(on, |layer| layer.parent.or(on))
     }
 
     pub fn masks(&self) -> impl Iterator<Item = &Arc<Mask>> {

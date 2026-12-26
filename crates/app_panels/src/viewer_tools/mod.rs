@@ -3,6 +3,7 @@
 
 mod brush;
 mod overlay;
+mod room;
 pub mod trace;
 mod typing;
 
@@ -175,6 +176,10 @@ impl Tools {
             desk.app.session.view_tool = ViewTool::Select;
             return true;
         }
+        if desk.app.points_at_room(&on_comp(ui, stage, at)) {
+            room::open_menu(ui, at);
+            return true;
+        }
         // With the arrow in hand a layer is what he points at.
         if desk.app.session.view_tool == ViewTool::Select {
             return false;
@@ -202,6 +207,7 @@ impl Tools {
         if let Some(at) = response.hover_pos().filter(|_| self.drag.is_none()) {
             overlay.next_side(&desk.app, &on_comp(ui, stage, at));
         }
+        overlay.room(&desk.app);
         overlay.ranges(&desk.app);
         let rests = response.hover_pos().filter(|_| self.drag.is_none() && !ui.input(|i| i.pointer.any_down()));
         overlay.flare(&desk.app, rests.map(|at| on_comp(ui, stage, at)).as_ref());
@@ -210,6 +216,7 @@ impl Tools {
         overlay.hints(&desk.app);
         self.brush.draw(ui, desk, stage, response);
         overlay.drag(&self.drag.as_ref().map_or_else(DragView::default, |d| d.view()));
+        room::show_menu(ui, desk);
         menu::show(ui.ctx(), shape_menu(), |menu| {
             let on_point = !desk.app.session.points.is_empty();
             for row in if on_point { POINT_MENU } else { SHAPE_MENU } {

@@ -136,6 +136,7 @@ impl Stage<'_> {
             | LayerKind::Adjustment
             | LayerKind::Camera
             | LayerKind::Trace
+            | LayerKind::Survey
             | LayerKind::Audio { .. } => None,
         }
     }

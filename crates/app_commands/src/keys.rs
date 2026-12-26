@@ -367,6 +367,12 @@ const INSTEAD: &[Instead] = &[
     },
     Instead { panel: Panel::Timeline, command: "layer.delete", instead: "layer.group_delete", when: over_groups },
     Instead {
+        panel: Panel::Viewer,
+        command: "layer.delete",
+        instead: "survey.delete_points",
+        when: |app| !app.surveys_picked().is_empty() && !app.room_points_with_own().is_empty(),
+    },
+    Instead {
         panel: Panel::Timeline,
         command: "layer.delete",
         instead: "marker.delete",

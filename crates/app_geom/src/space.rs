@@ -78,6 +78,14 @@ impl Space {
         Self { at: minus(parts.position, new.direction(anchor)), ..new }
     }
 
+    /// The same way, with axes that are 1 long and at right angles again.
+    #[must_use]
+    pub fn squared(&self) -> Self {
+        let Some(z) = unit(self.z) else { return Self::IDENTITY };
+        let Some(x) = unit(cross(self.y, z)) else { return Self::IDENTITY };
+        Self { x, y: cross(z, x), z, at: self.at }
+    }
+
     pub fn direction(&self, [x, y, z]: Spot) -> Spot {
         plus(plus(times(self.x, x), times(self.y, y)), times(self.z, z))
     }

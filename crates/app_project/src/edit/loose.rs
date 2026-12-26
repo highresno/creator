@@ -229,6 +229,11 @@ impl Edit<'_> {
         Ok(mask)
     }
 
+    /// The camera hangs on nothing any more and films the same, by keyframes of its own.
+    pub fn free_camera(&mut self, id: LayerId, frame: Frame) -> Result<(), EditError> {
+        self.loosen_camera(id, &|_| false, frame)
+    }
+
     /// A camera that no longer has what it hangs on, looks at or keeps sharp, when `goes_along` says so: it goes on
     /// filming the same.
     pub(super) fn loosen_camera(

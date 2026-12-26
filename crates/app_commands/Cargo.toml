@@ -18,6 +18,7 @@ app_geom.workspace = true
 app_lens.workspace = true
 app_project.workspace = true
 app_scenes.workspace = true
+app_survey.workspace = true
 app_time.workspace = true
 app_browse.workspace = true
 app_media.workspace = true

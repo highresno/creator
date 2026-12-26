@@ -16,7 +16,7 @@ mod stand;
 mod turning;
 
 pub use follow::{Follower, LeaveOut, Seen};
-pub use gray::Gray;
+pub use gray::{Gray, Steps};
 pub use lay::{Lay, Room};
 pub use lens::Lens;
 

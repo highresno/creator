@@ -23,6 +23,7 @@ mod searches;
 mod side;
 mod sight;
 mod solo;
+mod survey_clip;
 mod time_row;
 mod values;
 mod view;

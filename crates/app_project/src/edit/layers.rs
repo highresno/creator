@@ -85,14 +85,14 @@ impl Edit<'_> {
             parent.map_or(Mat3::IDENTITY, |p| edit.runner.eval(edit.project).flat_under(p, tied_at, now))
         };
         let layer = self.project.layer(id).ok_or(EditError::Missing("the layer"))?;
-        // Where a trace lies is found in the film, and is not for anybody to move.
-        let is_trace = layer.kind == LayerKind::Trace;
+        // Where it lies is found in the film, and is not for anybody to move.
+        let is_found = layer.kind.is_from_film();
         let old = above(self, (layer.parent, layer.tied_at));
         // Under a parent squeezed flat there is no place to keep; it is then tied as it is.
         let change = above(self, (parent, tied_at)).inverse().map_or(Mat3::IDENTITY, |new| new.after(&old));
         let layer = self.layer(id)?;
         (layer.parent, layer.tied_at) = (parent, tied_at);
-        if !is_trace && change != Mat3::IDENTITY {
+        if !is_found && change != Mat3::IDENTITY {
             super::loose::put_in_front(&mut self.layer(id)?.params, &change);
         }
         Ok(())

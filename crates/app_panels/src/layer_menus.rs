@@ -127,6 +127,8 @@ const CLIPS: &[&str] =
     &["layer.duplicate", "layer.precompose", "layer.group_new", "layer.split", "layer.trim_start", "layer.trim_end"];
 const FADES: &[&str] = &["fade.in", "fade.out", "fade.cross", "fade.remove"];
 const FILE: &[&str] = &["layer.expose_file", "layer.unexpose_file", "layer.push_exposed"];
+const CAMERA_TRACK: &[&str] =
+    &["survey.new", "survey.camera", "survey.solve", "survey.stop", "survey.to_keys", "survey.restore_points"];
 const LIBRARY: &[&str] = &["asset.save", "asset.make_own", "asset.update", "asset.edit"];
 const LOOKS: &[&str] = &["key.clear", "layer.rename", "name.number", "layer.label_colour"];
 
@@ -139,7 +141,13 @@ fn belongs(desk: &Desk, id: &str) -> bool {
         | "layer.push_exposed"
         | "asset.make_own"
         | "asset.update"
-        | "asset.edit" => desk.why_not(id).is_none(),
+        | "asset.edit"
+        | "survey.new"
+        | "survey.camera"
+        | "survey.solve"
+        | "survey.stop"
+        | "survey.to_keys"
+        | "survey.restore_points" => desk.why_not(id).is_none(),
         "speed.show" | "speed.type" | "speed.reverse" | "speed.freeze" | "speed.normal" => {
             !desk.app.timed().is_empty() && desk.why_not("speed.show").is_none()
         }
@@ -161,7 +169,7 @@ pub fn rows(m: &mut Menu<'_>, desk: &mut Desk, keys: bool, here: &[&str], more: 
     let looks: Vec<_> =
         LOOKS.iter().filter(|id| keys || **id != "key.clear").copied().chain(here.iter().copied()).collect();
     let mut any = false;
-    for group in [FIRST, CLIPS, FADES, FILE, LIBRARY, more[0], more[1], &looks, &["layer.delete"]] {
+    for group in [FIRST, CLIPS, FADES, CAMERA_TRACK, FILE, LIBRARY, more[0], more[1], &looks, &["layer.delete"]] {
         let built: Vec<_> = group.iter().filter(|id| belongs(desk, id)).collect();
         if any && !built.is_empty() {
             m.line();

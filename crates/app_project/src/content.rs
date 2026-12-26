@@ -1,9 +1,10 @@
-//! The big values: outlines, gradients, curves, text with styles, fonts, drawings, hints and traces. Each is ONE value, so a keyframe holds all of it.
+//! The big values: outlines, gradients, curves, text with styles, fonts, drawings, hints, traces and surveys. Each is ONE value, so a keyframe holds all of it.
 
 mod drawing;
 mod font;
 mod hints;
 mod shaping;
+mod survey;
 mod tones;
 mod trace;
 
@@ -11,6 +12,7 @@ pub use drawing::{BrushStroke, Drawing};
 pub(crate) use font::tags_are_fine;
 pub use font::{Font, FontAxis, Tags};
 pub use hints::{HintRun, HintStroke, HintWay, Hints};
+pub use survey::{FilmLens, RoomLay, RoomPoint, Stand, Survey};
 pub use tones::{Between, CurveLine};
 pub use trace::{FoundPose, Pose, Trace};
 

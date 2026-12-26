@@ -110,7 +110,7 @@ fn no_amount_is_no_effect_and_half_is_between() {
 #[test]
 fn neutral_values_change_nothing() {
     let zero = |param| (param, Value::Number(0.0));
-    let neutral: [(&str, Vec<_>); 22] = [
+    let neutral: [(&str, Vec<_>); _] = [
         ("curves", vec![]),
         ("map_range", vec![]),
         ("hue_saturation", vec![]),

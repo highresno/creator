@@ -1,4 +1,4 @@
-use crate::content::{Curves, Drawing, Font, Gradient, Hints, Path, StyledText, Tags, Trace, tags_are_fine};
+use crate::content::{Curves, Drawing, Font, Gradient, Hints, Path, StyledText, Survey, Tags, Trace, tags_are_fine};
 use crate::{Thing, ThingKind};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -30,6 +30,7 @@ pub enum Value {
     Drawing(Arc<Drawing>),
     Hints(Arc<Hints>),
     Trace(Arc<Trace>),
+    Survey(Arc<Survey>),
 }
 
 /// What sort of value it is, and for a reference what it may point at.
@@ -51,6 +52,7 @@ pub enum ValueKind {
     Drawing,
     Hints,
     Trace,
+    Survey,
 }
 
 impl Value {
@@ -76,6 +78,7 @@ impl Value {
             Self::Drawing(_) => ValueKind::Drawing,
             Self::Hints(_) => ValueKind::Hints,
             Self::Trace(_) => ValueKind::Trace,
+            Self::Survey(_) => ValueKind::Survey,
         }
     }
 
@@ -95,6 +98,7 @@ impl Value {
             Self::Drawing(d) => d.is_finite(),
             Self::Hints(h) => h.is_fine(),
             Self::Trace(t) => t.is_fine(),
+            Self::Survey(s) => s.is_fine(),
             _ => self.numbers().iter().all(|n| n.is_finite()),
         }
     }

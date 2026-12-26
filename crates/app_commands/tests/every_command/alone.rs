@@ -1,8 +1,9 @@
 //! What single commands do, on the scenes of all of them.
 
-use super::{lock_first, scene};
-use app_commands::{App, Registry};
+use super::{SCENES, lock_first, scene, surveys};
+use app_commands::{ActsOn, App, Registry};
 use app_project::{Address, Family, Thing};
+use std::sync::Arc;
 
 #[test]
 fn a_changed_effect_value_goes_to_the_same_effect_on_the_other_picked_layers() {
@@ -51,4 +52,29 @@ fn what_is_built_is_marked_in_the_ledger() {
         })
         .collect();
     assert!(open.is_empty(), "these commands exist, so give them a status in reference/ledger.tsv: {open:?}");
+}
+
+/// A command that says it is not about picked layers must not change some of them and forget the rest.
+#[test]
+fn a_command_that_is_not_for_all_picked_changes_none_or_says_it_is_for_one() {
+    let registry = Registry::default();
+    let other = |a: ActsOn| !matches!(a, ActsOn::AllSelected | ActsOn::Picked(_));
+    for command in registry.iter().filter(|c| other(c.acts_on)) {
+        for (name, setup, then) in SCENES.iter().chain(surveys::SCENES) {
+            let mut app = scene(&registry, setup, then);
+            let before = Arc::clone(app.store.project());
+            let not_here = matches!(command.acts_on, ActsOn::AllUsers | ActsOn::WholeComp);
+            if registry.run(&command.id, &mut app).is_err()
+                || not_here
+                || command.id == "edit.undo"
+                || command.id == "edit.redo"
+            {
+                continue;
+            }
+            let layers = before.comps().flat_map(|c| c.layers().cloned().collect::<Vec<_>>());
+            let changed = layers.filter(|l| app.store.project().layer(l.id) != Some(l)).count();
+            let allowed = usize::from(matches!(command.acts_on, ActsOn::One(_)));
+            assert!(changed <= allowed, "{} changed {changed} layers in '{name}'", command.id);
+        }
+    }
 }

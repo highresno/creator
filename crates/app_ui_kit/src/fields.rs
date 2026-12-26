@@ -142,7 +142,7 @@ fn free(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Co
                 begins = words::folder(ui, desk, field, rect, now);
             }
         }
-        Control::Path | Control::Drawing | Control::Hints | Control::Trace => {
+        Control::Path | Control::Drawing | Control::Hints | Control::Trace | Control::Survey => {
             begins = stopwatch::alone(ui, desk, field, rect)
         }
     }

@@ -36,6 +36,7 @@ pub fn to_json(value: &Value) -> Json {
         Value::Tags(tags) => json!(&**tags),
         Value::Drawing(drawing) => json!(format!("a drawing with {} strokes", drawing.strokes.len())),
         Value::Hints(hints) => json!(format!("painted on with {} strokes", hints.strokes.len())),
+        Value::Survey(survey) => json!(format!("a camera found in {} frames", survey.stands.len())),
         Value::Trace(trace) => json!(format!("a track with {} frames found", trace.found.len())),
     }
 }
@@ -84,6 +85,7 @@ impl Reader<'_> {
             ValueKind::Curves => Value::Curves(content(given, spec)?),
             ValueKind::Drawing => Value::Drawing(Arc::new(read_as::<Drawing>(given).map_err(|e| wrong(&e))?)),
             ValueKind::Hints => Value::Hints(Arc::new(read_as::<Hints>(given).map_err(|e| wrong(&e))?)),
+            ValueKind::Survey => return Err(format!("{} is found by tracking, and can not be written", spec.key)),
             ValueKind::Trace => return Err(format!("{} is found by tracking, and can not be written", spec.key)),
         };
         let fits =

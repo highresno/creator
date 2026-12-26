@@ -5,7 +5,7 @@ use super::ruler::ticks;
 use super::sight::{Clip, Hit, Sight};
 use super::time_row;
 use super::waves::{self, Look};
-use super::{fades, markers};
+use super::{fades, markers, survey_clip};
 use crate::thumb::thumb;
 use app_commands::OnFade;
 use app_commands::cuts::End;
@@ -53,6 +53,9 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit)
     without_source(&seen, desk, sight, clip);
     if matches!(layer.kind, LayerKind::Audio { .. } | LayerKind::Video { .. }) {
         waves::draw(ui, desk, sight, layer, rect.shrink(tokens::HAIRLINE), Look::OnClip);
+    }
+    if layer.kind == LayerKind::Survey {
+        survey_clip::draw(&seen, desk, sight, clip, shade);
     }
     fades::on_clip(&seen, sight, clip);
     if lit.ruled.contains(&layer.id) {
@@ -243,6 +246,7 @@ fn contents(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, shade: imp
         let color = if is_missing { tokens::DANGER } else { tokens::TEXT };
         let pile = sight.piles.iter().map(|p| p.rect).find(|p| rect.contains(p.center()));
         let right = pile.map_or(rect.right(), |p| p.left());
+        let right = survey_clip::sum(ui.painter(), desk, layer, rect.with_max_x(right)).unwrap_or(right);
         let words = rect.with_min_x(left).with_max_x(right - tokens::SPACE_1);
         let thing = Thing::Layer(layer.id);
         if clip.is_first {

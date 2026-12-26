@@ -19,6 +19,7 @@ pub const LAYERS: &[&[&str]] = &[
     &["app_media", "app_text", "app_path", "app_paint", "app_expr", "app_update"],
     &["app_render", "app_audio"],
     &["app_export", "app_scenes", "app_cutout", "app_denoise", "app_trace"],
+    &["app_survey"],
     &["app_commands"],
     &["app_ai"],
     &["app_ui_kit"],

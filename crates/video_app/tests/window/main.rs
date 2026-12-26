@@ -49,6 +49,7 @@ mod settings;
 mod small_things;
 mod space;
 mod speeds;
+mod surveys;
 mod timeline;
 mod timeline_ends;
 mod timeline_open;
@@ -61,6 +62,9 @@ mod viewer;
 mod volume;
 mod whips;
 mod window_frame;
+
+#[path = "../../../app_commands/tests/room_film/mod.rs"]
+mod room_film;
 
 use app_time::Frame;
 use bench::Bench;

@@ -43,6 +43,13 @@ impl Lay {
         }
     }
 
+    /// Where the axes of the old space point in the new one, how much larger it is, and which place of the old one ends
+    /// up where.
+    pub fn parts(&self) -> ([[f64; 3]; 3], f64, [[f64; 3]; 2]) {
+        let axes = [0, 1, 2].map(|i| self.turn.column(i).into_owned().into());
+        (axes, self.scale, [self.from.into(), self.to.into()])
+    }
+
     pub fn place(&self, at: [f64; 3]) -> [f64; 3] {
         (self.to + self.turn * (Vector3::from(at) - self.from) * self.scale).into()
     }

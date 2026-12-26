@@ -1,6 +1,6 @@
 use super::Shown;
 use super::text::AXIS;
-use crate::content::{Curves, Drawing, Font, FontAxis, Gradient, Hints, Path, StyledText, Trace};
+use crate::content::{Curves, Drawing, Font, FontAxis, Gradient, Hints, Path, StyledText, Survey, Trace};
 use crate::{Name, ParamKey, ThingKind, Value, ValueKind};
 use app_geom::space::{USUAL_FOCAL, View};
 use serde::{Deserialize, Serialize};
@@ -50,6 +50,7 @@ pub enum DefaultValue {
     NoTrace,
     /// A place on a colour wheel: the middle, no colour. 100 from it is as much as there is.
     NoTint,
+    NoSurvey,
     /// The middle of the comp.
     CompCenter,
     /// The size of the comp.
@@ -121,6 +122,7 @@ pub enum Control {
     Drawing,
     Hints,
     Trace,
+    Survey,
 }
 
 /// The list of a dropdown, by code name.
@@ -260,6 +262,7 @@ impl ParamSpec {
             | ValueKind::Drawing
             | ValueKind::Hints
             | ValueKind::Trace
+            | ValueKind::Survey
             | ValueKind::Gradient
             | ValueKind::Curves
             | ValueKind::Font => false,
@@ -386,6 +389,7 @@ impl ParamSpec {
             DefaultValue::NoHints => Value::Hints(Hints::default().into()),
             DefaultValue::NoTrace => Value::Trace(Trace::default().into()),
             DefaultValue::NoTint => Value::Pair([0.0; 2]),
+            DefaultValue::NoSurvey => Value::Survey(Survey::default().into()),
             DefaultValue::CompCenter => half(sizes.comp),
             DefaultValue::CompSize => Value::Pair(sizes.comp),
             DefaultValue::ViewDistance(times) => {
@@ -431,6 +435,7 @@ impl ParamSpec {
             ValueKind::Drawing => Control::Drawing,
             ValueKind::Hints => Control::Hints,
             ValueKind::Trace => Control::Trace,
+            ValueKind::Survey => Control::Survey,
             // What a font can be is known, also when it is wide.
             ValueKind::Number if self.key.starts_with(AXIS) => Control::Slider,
             ValueKind::Number => match (self.min, self.max) {

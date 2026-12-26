@@ -1,3 +1,4 @@
+use super::survey::SURVEYED;
 use super::text::AXIS;
 use crate::{ParamSet, Value};
 
@@ -21,6 +22,8 @@ pub enum Shown {
     Film(&'static str),
     /// The layer has something to hear. `Project::rows` looks for it.
     Heard,
+    /// He has said which two points of a room there is a length between.
+    Measured,
     /// It has a value for an axis of the font.
     HasAxes,
     All(&'static [Self]),
@@ -41,6 +44,9 @@ impl Shown {
             Self::Points(key) => matches!(values.get(key).map(|p| &p.base), Some(Value::Ref(Some(_)))),
             Self::PointsNowhere(key) => !Self::Points(key).holds(values),
             Self::Film(key) => matches!(values.get(key).map(|p| &p.base), Some(Value::Ref(Some(_)))),
+            Self::Measured => {
+                matches!(values.get(SURVEYED).map(|p| &p.base), Some(Value::Survey(s)) if s.length.is_some())
+            }
             Self::HasAxes => values.iter().any(|(k, _)| k.as_str().starts_with(AXIS)),
             Self::All(all) => all.iter().all(|s| s.holds(values)),
             Self::Any(any) => any.iter().any(|s| s.holds(values)),
@@ -51,7 +57,7 @@ impl Shown {
     #[cfg(test)]
     pub fn asks(&self) -> Vec<(&'static str, &'static [&'static str])> {
         match self {
-            Self::Always | Self::HasAxes | Self::Heard => Vec::new(),
+            Self::Always | Self::HasAxes | Self::Heard | Self::Measured => Vec::new(),
             Self::Is(key, wanted) => vec![(key, wanted)],
             Self::Used(key) | Self::Points(key) | Self::PointsNowhere(key) | Self::Spreads(key) | Self::Film(key) => {
                 vec![(key, &[])]

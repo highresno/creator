@@ -21,6 +21,7 @@ use crate::render::{Films, FolderFor, Plans, Taken};
 use crate::routes::Routes;
 use crate::scenes::Scenes;
 use crate::shelf::Shelf;
+use crate::surveys::Surveys;
 use crate::timeline::{CopiedClips, Timeline};
 use crate::traces::Traces;
 use crate::typing::Typing;
@@ -60,6 +61,8 @@ pub struct Session {
     /// Effects that are looked at alone: the others on their layers do nothing for as long as he looks. The film is
     /// not changed by it. Ask [`App::solo_parts`].
     pub solo_parts: BTreeSet<ItemId>,
+    /// Picked points in the room of a camera track. May hold points that are gone; ask [`App::room_points`].
+    pub room_points: BTreeSet<(LayerId, u32)>,
     /// Picked keyframes. May hold keys that are gone.
     pub keys: BTreeSet<KeyId>,
     pub eased: Eased,
@@ -415,6 +418,8 @@ pub struct App {
     pub cutouts: Cutouts,
     /// What is followed through films.
     pub traces: Traces,
+    /// The way to what finds out how a film was filmed.
+    pub surveys: Surveys,
     /// Films he has found again, while the others that are missing are looked for beside them.
     pub(crate) relinking: std::collections::VecDeque<crate::arrivals::Relinking>,
     /// The project whose files are watched.

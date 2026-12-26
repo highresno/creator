@@ -71,7 +71,13 @@ impl Project {
         let is_fine = |value: &Value| {
             !matches!(
                 value,
-                Value::Ref(_) | Value::Path(_) | Value::Drawing(_) | Value::Hints(_) | Value::Trace(_) | Value::Tags(_)
+                Value::Ref(_)
+                    | Value::Path(_)
+                    | Value::Drawing(_)
+                    | Value::Hints(_)
+                    | Value::Trace(_)
+                    | Value::Survey(_)
+                    | Value::Tags(_)
             )
         };
         is_plain && at.param.as_str() != crate::schema::IN_SPACE && self.start_of(at).as_ref().is_some_and(is_fine)

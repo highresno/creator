@@ -223,6 +223,8 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | The round glass over a picture with the colour under it, for another tool | `picker::glass_over`, `picker::place_on` | `picker/loupe.rs` |
 | A setting that is a number and no value in the project, anywhere: dragged, typed, back to the usual | `number_box::setting` | `number_box.rs` |
 | A part of what a layer shows, sharp, on any frame | `Thumbs::close` | `thumbs.rs` |
+| The camera track of a film: its points as they are seen, how sure it is, what is done with the picked ones | `App::{room_dots, survey_state, survey_frames, pick_room_points}` | `crates/app_commands/src/surveys/` |
+| Where a place of a film lies when the bend of its lens is taken out, and back | `app_survey::{straightened, bent}` | `crates/app_survey/src/seen.rs` |
 | The track he works on or what he draws on follows, and the place he holds seen from close by | `App::{trace_at_hand, trace_view, close_look, held_still}` | `crates/app_commands/src/traces/` |
 | The comp seen askew while a surface in it is held still | `Stage::holding` | `crates/app_panels/src/viewer/stage.rs` |
 | A number or a colour to set in a menu | `menu_rows::number`, `menu_rows::color`, `menu_rows::color_change` | `menu_rows.rs` |

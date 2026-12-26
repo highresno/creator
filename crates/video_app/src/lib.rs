@@ -34,4 +34,4 @@ pub use one_window::{Leaving, OneWindow};
 pub use picture::graphics_setup;
 pub use quick_work::bring_quick_work;
 pub use this_build::{name_of_this_build, own_build, quick_build};
-pub use window::{CLEAN_FOLDER, CUTOUTS_FOLDER, SCENES_FOLDER, Window};
+pub use window::{CLEAN_FOLDER, CUTOUTS_FOLDER, SCENES_FOLDER, SURVEYS_FOLDER, Window};

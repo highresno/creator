@@ -309,7 +309,7 @@ impl App {
             .filter(|(at, prop)| {
                 let now = prop.keyed_value(frame.0 as f64);
                 // A drawing has its own rule for when a new one begins (`app_paint::paint`).
-                !matches!(now.kind(), ValueKind::Drawing | ValueKind::Hints | ValueKind::Trace)
+                !matches!(now.kind(), ValueKind::Drawing | ValueKind::Hints | ValueKind::Trace | ValueKind::Survey)
                     && self.has_key_here(at) == Some(false)
                     && self.store.value_before(at, frame).is_some_and(|before| before != now)
             })

@@ -64,10 +64,11 @@ impl Eval<'_> {
         self.flat_matrix(layer, moment).after(&self.rest(layer, tied_at))
     }
 
-    /// The frame of its film that a trace is at, for what is tied to it now. `None` = it is no trace, or has no film.
+    /// The frame of its film that a trace or a survey is at, for what is tied to it now. `None` = it is neither, or has
+    /// no film.
     pub fn trace_frame(&self, trace: LayerId, moment: Moment) -> Option<i64> {
         let (_, layer, now) = self.at_home(trace, moment)?;
-        layer.trace()?;
+        layer.kind.is_from_film().then_some(())?;
         self.film_frame(layer, now.frame)
     }
 
@@ -192,6 +193,9 @@ impl Eval<'_> {
     }
 
     fn own_space(&self, layer: LayerId, tied_at: Option<i64>, moment: Moment) -> Space {
+        if let Some(own) = self.project().layer(layer).filter(|l| l.kind == LayerKind::Survey) {
+            return self.camera_of_film(own, moment).unwrap_or(Space::IDENTITY);
+        }
         if self.project().layer(layer).is_some_and(|l| l.is_in_space()) {
             return Space::placed(&self.space_parts(layer, moment), self.anchor(layer, moment));
         }
@@ -214,6 +218,14 @@ impl Eval<'_> {
             .after(&Mat3::rotated(self.number(owner, "rotation", moment)))
             .after(&Mat3::scaled(scale))
             .after(&Mat3::moved([-ax, -ay]))
+    }
+
+    /// Where the camera that filmed was. Between two frames it is on its way.
+    fn camera_of_film(&self, layer: &Layer, moment: Moment) -> Option<Space> {
+        let (whole, part) = ((moment.frame + 1e-6).floor(), (moment.frame + 1e-6).fract());
+        let from = self.film_frame(layer, whole)? as f64;
+        let to = if part < 1e-5 { from } else { self.film_frame(layer, whole + 1.0)? as f64 };
+        layer.survey()?.camera(&layer.room_lay()?, from + (to - from) * part)
     }
 
     /// From the frame a trace was drawn in to the one that is seen now. Between two frames it is on its way.
@@ -256,7 +268,9 @@ impl Eval<'_> {
     fn with_parents(&self, layer: LayerId) -> impl Iterator<Item = (LayerId, Option<i64>)> {
         let above = |(id, _): &(LayerId, Option<i64>)| {
             let own = self.project().layer(*id)?;
-            Some((own.parent?, own.tied_at))
+            // The room that was filmed is as large as it is, however the film is laid in the comp.
+            let is_room = own.kind == LayerKind::Survey;
+            Some((own.parent.filter(|_| !is_room)?, own.tied_at))
         };
         std::iter::successors(Some((layer, None)), above).take(MAX_CHAIN + 1)
     }

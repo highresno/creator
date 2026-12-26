@@ -389,6 +389,19 @@ speed.play	no	it works on the stretch he points at. Use time in change
 speed.reverse	yes
 speed.show	no	it only changes what he sees
 speed.type	no	it waits for typing. Use time in change
+survey.camera	yes
+survey.delete_points	no	it is about points he has picked in the viewer
+survey.distance	no	it is about points he has picked in the viewer
+survey.floor	no	it is about points he has picked in the viewer
+survey.move_to_point	no	it is about points he has picked in the viewer
+survey.new	yes
+survey.put_empty	no	it is about points he has picked in the viewer
+survey.put_solid	no	it is about points he has picked in the viewer
+survey.put_text	no	it is about points he has picked in the viewer
+survey.restore_points	yes
+survey.solve	yes
+survey.stop	yes
+survey.to_keys	yes
 text.animate_ax_slnt	yes
 text.animate_ax_wdth	yes
 text.animate_ax_wght	yes

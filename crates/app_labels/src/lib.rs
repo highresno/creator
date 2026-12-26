@@ -216,7 +216,7 @@ mod tests {
 
     #[test]
     fn everything_described_in_the_schema_has_a_name() {
-        let kinds = || LayerKind::plain().into_iter().chain([LayerKind::Trace]);
+        let kinds = || LayerKind::plain().into_iter().chain([LayerKind::Trace, LayerKind::Survey]);
         let layer = kinds().flat_map(|k| schema::layer_params(&k)).chain(schema::VOLUME);
         let (mut wanted, mut hidden) = (BTreeSet::new(), BTreeSet::new());
         wanted.extend(schema::KNOWN_AXES.iter().map(|a| format!("axis.{a}")));

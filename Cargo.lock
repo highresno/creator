@@ -268,6 +268,7 @@ dependencies = [
  "app_project",
  "app_render",
  "app_scenes",
+ "app_survey",
  "app_text",
  "app_time",
  "app_trace",
@@ -526,6 +527,20 @@ dependencies = [
  "openmvg-core",
  "openmvg-sfm",
  "rayon",
+]
+
+[[package]]
+name = "app_survey"
+version = "0.1.0"
+dependencies = [
+ "app_frames",
+ "app_geom",
+ "app_media",
+ "app_project",
+ "app_solve",
+ "app_time",
+ "app_trace",
+ "log",
 ]
 
 [[package]]
@@ -5524,6 +5539,7 @@ dependencies = [
  "app_project",
  "app_render",
  "app_scenes",
+ "app_survey",
  "app_text",
  "app_time",
  "app_trace",

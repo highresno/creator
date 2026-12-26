@@ -77,7 +77,7 @@ pub fn add_timed(app: &mut App, count: i64) {
     app.go_to(Frame((per_second * 1.5).round() as i64));
 }
 
-fn add_over(app: &mut App, count: i64, fps: Option<app_time::Fps>, time: Option<&ClipTime>) {
+pub fn add_over(app: &mut App, count: i64, fps: Option<app_time::Fps>, time: Option<&ClipTime>) {
     let comp = app.comp().unwrap().id;
     let facts = MediaFacts { kind: MediaKind::Video, size: [64, 36], fps, seconds: 9.0, has_sound: false };
     let made = app.store.edit("add", app.place(), |e| {

@@ -70,7 +70,7 @@ impl Gray {
 
 /// The picture, half of it, half of that. The first is the largest.
 #[derive(Debug, Clone)]
-pub(crate) struct Steps(Vec<Gray>);
+pub struct Steps(Vec<Gray>);
 
 impl Steps {
     pub fn of(picture: Gray) -> Self {
@@ -84,11 +84,11 @@ impl Steps {
         Self(all)
     }
 
-    pub fn all(&self) -> &[Gray] {
+    pub(crate) fn all(&self) -> &[Gray] {
         &self.0
     }
 
-    pub fn full(&self) -> Option<&Gray> {
+    pub(crate) fn full(&self) -> Option<&Gray> {
         self.0.first()
     }
 }
