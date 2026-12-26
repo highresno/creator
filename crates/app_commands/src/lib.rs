@@ -121,7 +121,7 @@ pub use shelf::Shelf;
 pub use speeds::{OnTime, TimePick};
 pub use text_cmds::{NewText, place_text};
 pub use time_cmds::RangePart;
-pub use timeline::{Picked, PickedKey, Snap, TimelineTool, best_snap};
+pub use timeline::{Picked, PickedKey, SideTab, Snap, TimelineTool, best_snap};
 pub use traces::{CloseLook, CloseShot, Grip, Reference, TraceLook, TracePart, TraceSettings, TraceView, Traces};
 pub use track_cmds::Switch;
 pub use typing::{CaretStep, Typed, Typing};

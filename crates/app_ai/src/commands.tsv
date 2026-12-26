@@ -430,6 +430,9 @@ timeline.search_values	no	it only changes what he sees
 timeline.show_opacity	no	it only changes what he sees
 timeline.show_position	no	it only changes what he sees
 timeline.show_rotation	no	it only changes what he sees
+timeline.side_groups	no	it only changes what he sees
+timeline.side_map	no	it only changes what he sees
+timeline.side_markers	no	it only changes what he sees
 timeline.show_scale	no	it only changes what he sees
 tool.cutout	no	it is a tool for the pointer
 tool.direct	no	it is a tool for the pointer

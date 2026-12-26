@@ -6,10 +6,12 @@ mod covered;
 mod curves;
 mod fades;
 mod found;
+mod going;
 mod groups;
 mod hand;
 mod head;
 mod heights;
+mod map;
 mod markers;
 mod names;
 mod overlay;
@@ -18,6 +20,7 @@ mod rows;
 mod ruler;
 mod run_rows;
 mod searches;
+mod side;
 mod sight;
 mod solo;
 mod time_row;
@@ -30,7 +33,7 @@ mod ways;
 use crate::{layer_menus, media_drop};
 use app_commands::cuts::Cut;
 use app_commands::timeline::{Aim, Over};
-use app_commands::{Mode, TimelineTool, ViewRequest};
+use app_commands::{Mode, SideTab, TimelineTool, ViewRequest};
 use app_project::{Comp, CompId, Span, Thing, TrackId};
 use app_time::Frame;
 use app_ui_kit::menu::{self, Row};
@@ -40,10 +43,10 @@ use app_ui_kit::pointer::{self, Moved, moved};
 use app_ui_kit::{
     Context, Desk, Id, Rect, Sense, Ui, buttons, cursors, fields, icons, keys, pie, pos2, rename, tokens, vec2,
 };
-use groups::Groups;
 use hand::{Click, Hand, Wish};
 use rows::{Holds, Rows, Under};
 use searches::Searches;
+use side::Side;
 use sight::Hit;
 pub(crate) use sight::Sight;
 use std::sync::Arc;
@@ -62,7 +65,7 @@ pub struct Timeline {
     before_solo: solo::Before,
     hand: Hand,
     searches: Searches,
-    pub(crate) groups: Groups,
+    pub(crate) side: Side,
     pub(crate) names_width: f32,
     /// Rows are on their way to another place.
     carries: bool,
@@ -89,7 +92,7 @@ impl Default for Timeline {
             before_solo: solo::Before::default(),
             hand: Hand::default(),
             searches: Searches::default(),
-            groups: Groups::default(),
+            side: Side::default(),
             names_width: tokens::NAMES_WIDTH,
             carries: false,
             wishes: Vec::new(),
@@ -117,7 +120,7 @@ struct Parts {
     ruler: Rect,
     names: Rect,
     clips: Rect,
-    groups: Option<Rect>,
+    side: Option<Rect>,
 }
 
 /// With nothing open it is a place to drop what a new comp is made from.
@@ -151,7 +154,7 @@ impl Timeline {
 
     fn parts(&self, desk: &Desk, body: Rect) -> Parts {
         let open = desk.app.session.timeline.show_groups;
-        let edge = if open { body.right() - self.groups.room(body).round() } else { body.right() };
+        let edge = if open { body.right() - self.side.room(body).round() } else { body.right() };
         let (main, side) = body.split_left_right_at_x(edge);
         let (top, rows) = main.split_top_bottom_at_y(main.top() + tokens::CONTROL);
         let most = (main.width() * tokens::NAMES_MOST).max(tokens::NAMES_LEAST);
@@ -159,7 +162,7 @@ impl Timeline {
         let (clock, ruler) = top.split_left_right_at_x(edge);
         let (names, clips) = rows.split_left_right_at_x(edge);
         let has_room = side.width() >= tokens::CONTROL;
-        Parts { clock, ruler, names, clips, groups: (open && has_room).then_some(side) }
+        Parts { clock, ruler, names, clips, side: (open && has_room).then_some(side) }
     }
 
     pub fn body(&mut self, ui: &mut Ui, desk: &mut Desk, body: Rect) {
@@ -208,8 +211,14 @@ impl Timeline {
         self.names_edge(ui, &parts);
         inside(ui, parts.names.union(parts.clips), "heights", |ui| self.heights(ui, desk, &sight));
         inside(ui, body, "solo", |ui| solo::show(ui, desk, body, parts.clips));
-        if let Some(rect) = parts.groups {
-            inside(ui, rect, "groups", |ui| self.groups.show(ui, desk, &comp, rect));
+        if let Some(rect) = parts.side {
+            let room = [parts.clips.width(), parts.clips.height()];
+            let view = map::Seen { view: self.view, room, moved: self.moved };
+            let asked = inside(ui, rect, "side", |ui| self.side.show(ui, desk, &comp, view, rect));
+            if let Some(ask) = asked {
+                self.go(desk, &comp, &parts, ask);
+                ui.ctx().request_repaint();
+            }
         }
         if self.hand.is_modal() {
             desk.app.session.hangs = true;
@@ -337,46 +346,6 @@ impl Timeline {
             self.fit();
         } else {
             self.show_layers(desk, comp, room, |l| picked.contains(&l));
-        }
-    }
-
-    /// A name he is to type is brought into view.
-    fn reveal(&mut self, desk: &Desk, comp: &Comp, parts: &Parts, thing: Thing) {
-        let project = desk.app.store.project();
-        let marker = match thing {
-            Thing::Marker(id) => project.marker(id),
-            _ => None,
-        };
-        let layer = match thing {
-            Thing::Layer(id) => comp.layer(id),
-            _ => marker.and_then(|(_, layer)| layer),
-        };
-        let track = match thing {
-            Thing::Track(id) => Some(id),
-            _ => layer.map(|l| l.track),
-        };
-        let number = track.and_then(|id| comp.tracks.iter().position(|t| t.id == id));
-        let laid = Rows::lay(rows::list(&desk.app, comp), &self.view);
-        let (margin, high) = (tokens::TIME_MARGIN, parts.clips.height());
-        let row = number.and_then(|n| layer.and_then(|l| laid.of_layer(n, l.id)).or_else(|| laid.of_track(n)));
-        if let Some(row) = row {
-            if row.top < 0.0 {
-                self.view.base += margin - row.top;
-                self.moved = true;
-            } else if row.top + row.height > high {
-                self.view.base -= row.top + row.height - high + margin;
-                self.moved = true;
-            }
-        }
-        // The name of a marker stands at its first frame, that of a clip as long as something of it is seen.
-        let span = marker.map(|(m, _)| Span { start: m.frame, end: m.frame }).or(layer.map(|l| l.span));
-        if let Some(span) = span {
-            let (start, end) = (self.view.x(span.start.0 as f64), self.view.x(span.end.0 as f64));
-            let least = if marker.is_some() { 0.0 } else { tokens::RENAME_LEAST };
-            if end < least || start > parts.clips.width() - tokens::RENAME_LEAST {
-                self.view.first = span.start.0 as f64 - f64::from(margin) / self.view.scale;
-                self.moved = true;
-            }
         }
     }
 
@@ -580,7 +549,8 @@ fn aim(ui: &Ui, desk: &mut Desk, sight: &Sight, parts: &Parts, over: bool) {
         Some(Aim { over: Over::Ruler, track: None, frame: nearest(sight.frame(at.x)) })
     } else {
         // Over the lower list, keys are about the layers.
-        let upper = parts.groups.map(|r| r.with_max_y(r.center().y));
+        let upper = parts.side.filter(|_| app.session.timeline.side == SideTab::Groups);
+        let upper = upper.map(|r| r.with_max_y(r.center().y));
         upper.and_then(in_part).map(|_| Aim { over: Over::Groups, track: None, frame: app.session.frame })
     };
     if let Some(at) = at.filter(|_| over) {

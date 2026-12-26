@@ -4,10 +4,13 @@ use super::sight::Sight;
 use crate::layer_menus::{Colored, colors};
 use app_commands::keys::key_of;
 use app_project::{Marker, MarkerId, Thing};
+use app_time::Fps;
+use app_ui_kit::icons::icon;
 use app_ui_kit::menu::{self, Pointed, Row};
-use app_ui_kit::paint::{standing_line, text_in, width};
+use app_ui_kit::paint::{standing_line, text, text_in, width};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Color32, Desk, Id, Pos2, Rect, Shape, Stroke, Ui, pos2, rename, vec2};
+use app_ui_kit::{Align2, Color32, Desk, Id, Pos2, Rect, Sense, Shape, Stroke, Ui, keys, pos2, rename, vec2};
+use std::collections::BTreeSet;
 
 /// What the menu of a marker is about.
 pub fn menu_id() -> Id {
@@ -126,20 +129,82 @@ pub fn menus(ui: &Ui, desk: &mut Desk) {
     menu::show(ui.ctx(), list_id(), |m| {
         let Some(fps) = desk.app.comp().map(|c| c.fps) else { return };
         for marker in desk.app.shown_markers() {
-            let project = desk.app.store.project();
-            let own = app_labels::thing(project, Thing::Marker(marker.id));
-            let own = if own.is_empty() { app_labels::text("name.marker").to_owned() } else { own };
-            let layer = project.marker(marker.id).and_then(|(_, layer)| layer.map(|l| l.id));
-            let on = layer.map(|l| format!(" \u{b7} {}", app_labels::thing(project, Thing::Layer(l))));
+            let [own, on] = words(desk, marker.id);
             let time = app_time::format_timecode(marker.frame, fps);
             let swatch = marker.color.as_deref().and_then(tokens::label);
-            let words = own + &on.unwrap_or_default();
+            let words = own + &on;
             if m.row(&Row { words: &words, swatch, key: Some(&time), ..Row::default() }) == Pointed::Chosen {
                 desk.app.pick_marker(marker.id, false);
                 go(desk, marker.id);
             }
         }
     });
+}
+
+/// What a marker is called in a list, and what it stands on when that is a layer.
+fn words(desk: &Desk, marker: MarkerId) -> [String; 2] {
+    let project = desk.app.store.project();
+    let own = app_labels::thing(project, Thing::Marker(marker));
+    let own = if own.is_empty() { app_labels::text("name.marker").to_owned() } else { own };
+    let layer = project.marker(marker).and_then(|(_, layer)| layer.map(|l| l.id));
+    let on = layer.map(|l| format!(" \u{b7} {}", app_labels::thing(project, Thing::Layer(l))));
+    [own, on.unwrap_or_default()]
+}
+
+/// All markers under each other, in the order of time. Gives the one he clicked.
+pub fn list(ui: &mut Ui, desk: &mut Desk, fps: Fps) -> Option<MarkerId> {
+    let (row, all) = (tokens::CONTROL_SMALL, desk.app.all_markers());
+    let shown: BTreeSet<_> = desk.app.shown_markers().iter().map(|m| m.id).collect();
+    let size = vec2(ui.available_width(), row * all.len() as f32);
+    let (space, _) = ui.allocate_exact_size(size, Sense::hover());
+    let mut went = None;
+    for (n, marker) in all.iter().enumerate() {
+        let rect = Rect::from_min_size(space.left_top() + vec2(0.0, row * n as f32), vec2(size.x, row));
+        if !rect.intersects(ui.clip_rect()) {
+            continue;
+        }
+        let response = ui.interact(rect, ui.scope_id().with(("marker", marker.id)), Sense::click());
+        let picked = desk.app.session.timeline.markers.contains(&marker.id);
+        if picked {
+            ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::accent(), tokens::TINT));
+        } else if response.hovered() {
+            ui.painter().rect_filled(rect, tokens::SQUARE, tokens::surface_raised());
+        }
+        let shade = |c| if shown.contains(&marker.id) { c } else { tokens::faded(c, tokens::DISABLED) };
+        let ink = shade(if picked { tokens::accent() } else { tokens::TEXT });
+        let room = rect.shrink2(vec2(tokens::SPACE_2, 0.0));
+        icon(
+            ui.painter(),
+            "command.km.marker",
+            room.left_center() + vec2(tokens::ICON / 2.0, 0.0),
+            tokens::ICON,
+            shade(color(marker)),
+        );
+        let time = app_time::format_timecode(marker.frame, fps);
+        text(ui.painter(), room.right_center(), Align2::RIGHT_CENTER, &time, Type::Number, tokens::TEXT_MUTED);
+        let end = room.right() - width(ui.painter(), &time, Type::Number) - tokens::SPACE_2;
+        let name = room.with_min_x(room.left() + tokens::ICON + tokens::SPACE_2).with_max_x(end);
+        if !rename::over(ui, desk, Thing::Marker(marker.id), name, Type::Label) {
+            let [own, on] = words(desk, marker.id);
+            let after = text_in(ui.painter(), name, Align2::LEFT_CENTER, &own, Type::Label, ink).right();
+            if after < name.right() {
+                let rest = name.with_min_x(after);
+                text_in(ui.painter(), rest, Align2::LEFT_CENTER, &on, Type::Label, tokens::TEXT_MUTED);
+            }
+        }
+        if response.clicked() {
+            desk.app.pick_marker(marker.id, keys::in_steps(ui.ctx()));
+            // With Ctrl he may have let go of it.
+            if desk.app.session.timeline.markers.contains(&marker.id) {
+                go(desk, marker.id);
+                went = Some(marker.id);
+            }
+        }
+        if let Some(at) = keys::menu_wanted(&response) {
+            open_menu(ui, desk, marker.id, at);
+        }
+    }
+    went
 }
 
 fn pick_color(ui: &Ui, desk: &mut Desk, m: &mut menu::Menu<'_>) {

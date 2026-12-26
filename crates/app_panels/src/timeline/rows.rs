@@ -140,15 +140,21 @@ pub fn on_track(app: &App, comp: &Comp, track: TrackId) -> Vec<Arc<Layer>> {
 
 /// The same place in the rows, so far up from the lowest, when the tracks get another height. Rows of values keep theirs.
 pub fn scaled(list: &[Holds], up: f32, [before, now]: [f32; 2]) -> f32 {
+    same_place(list, up, [&|h| h.height(before), &|h| h.height(now)], now / before)
+}
+
+/// The same place in the rows, so far up from the lowest, when each has another height. `beyond` = how much larger
+/// everything is where there are no rows.
+pub fn same_place(list: &[Holds], up: f32, [before, now]: [&dyn Fn(&Holds) -> f32; 2], beyond: f32) -> f32 {
     let (mut left, mut out) = (up, 0.0);
     for holds in list.iter().filter(|_| up > 0.0) {
-        let (old, new) = (holds.height(before), holds.height(now));
+        let (old, new) = (before(holds), now(holds));
         if left <= old {
             return out + new * left / old;
         }
         (left, out) = (left - old, out + new);
     }
-    out + left * now / before
+    out + left * beyond
 }
 
 /// From where to where the rows of some tracks reach, counted up from the lowest row.

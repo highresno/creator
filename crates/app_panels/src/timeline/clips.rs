@@ -85,7 +85,7 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit)
 }
 
 /// The colour a clip has: the one he gave it, or its own.
-fn color_of(ctx: &Context, desk: &Desk, layer: &Layer) -> Option<Color32> {
+pub fn color_of(ctx: &Context, desk: &Desk, layer: &Layer) -> Option<Color32> {
     layer.color.as_deref().and_then(tokens::label).or_else(|| own_color(ctx, desk, layer))
 }
 

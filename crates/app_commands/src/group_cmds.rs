@@ -2,6 +2,7 @@
 
 use crate::keys::Panel;
 use crate::needs::{Reason, when};
+use crate::timeline::SideTab;
 use crate::{ActsOn, App, Command, Need, Notice, ViewRequest};
 use app_project::{EditError, GroupId, LayerGroup, LayerId, Thing};
 use std::collections::BTreeSet;
@@ -35,6 +36,14 @@ pub fn commands() -> Vec<Command> {
             Ok(())
         })
         .in_panel(Panel::Timeline),
+        new("timeline.side_map", Need::Check(|a| not_on(a, SideTab::Map)), |app| show_side(app, SideTab::Map))
+            .in_panel(Panel::Timeline),
+        new("timeline.side_groups", Need::Check(|a| not_on(a, SideTab::Groups)), |app| show_side(app, SideTab::Groups))
+            .in_panel(Panel::Timeline),
+        new("timeline.side_markers", Need::Check(|a| not_on(a, SideTab::Markers)), |app| {
+            show_side(app, SideTab::Markers)
+        })
+        .in_panel(Panel::Timeline),
         new("layer.group_new", Need::Targets, |app| app.group_layers(&app.targets())),
         new("layer.group_add", Need::Check(can_add), |app| {
             let targets = app.targets();
@@ -65,6 +74,19 @@ pub fn commands() -> Vec<Command> {
             Ok(())
         }),
     ]
+}
+
+/// Opens the panel beside the clips on one of its pages.
+fn show_side(app: &mut App, tab: SideTab) -> Result<(), EditError> {
+    app.session.timeline.show_groups = true;
+    app.session.timeline.side = tab;
+    Ok(())
+}
+
+fn not_on(app: &App, tab: SideTab) -> Result<(), Reason> {
+    Need::Comp.check(app)?;
+    let timeline = &app.session.timeline;
+    when(!timeline.show_groups || timeline.side != tab, "already_shown")
 }
 
 fn can_solo(app: &App) -> Result<(), Reason> {
@@ -200,8 +222,7 @@ impl App {
         let Some(comp) = self.session.comp else { return Ok(()) };
         let group = self.store.edit("layer.group_new", self.place(), |e| e.add_group(comp, layers.to_vec()))?;
         self.session.timeline.group = Some(group);
-        self.session.timeline.show_groups = true;
-        Ok(())
+        show_side(self, SideTab::Groups)
     }
 
     /// Adds layers to the group in use; with several groups alone, to the one last clicked.
