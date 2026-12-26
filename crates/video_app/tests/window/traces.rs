@@ -2,6 +2,7 @@
 
 use crate::bench::Bench;
 use app_commands::{App, Grip};
+use app_labels::text;
 use app_media::{FilmColor, FilmKind, FilmSpec, FilmWriter, RgbaImage, Squeeze};
 use app_time::{Fps, Frame};
 use egui::{Key, Modifiers};
@@ -117,7 +118,7 @@ fn he_draws_on_the_film_follows_it_and_sees_his_work_from_close_by() {
     });
     bench.settle();
     assert_eq!(app(&mut bench).picked_grip(), Some(Grip::Corner(1)));
-    bench.until("the close pictures are there", |bench| bench.find("Last").is_some());
+    bench.until("the close pictures are there", |bench| bench.find(text("reference.last")).is_some());
     bench.settle();
     bench.picture("trace_close");
     let steps = app(&mut bench).store.steps();
@@ -126,21 +127,23 @@ fn he_draws_on_the_film_follows_it_and_sees_his_work_from_close_by() {
 
     // The close pictures lie where he puts them, are as large as he pulls them, and have their own zoom.
     let set = |bench: &mut Bench| app(bench).session.view.trace.reference;
-    let name = bench.find("Last").unwrap();
+    let name = bench.find(text("reference.last")).unwrap();
     bench.drag([name.x, name.y - 60.0], [name.x + 480.0, name.y + 240.0]);
-    let moved = bench.find("Last").unwrap();
+    let moved = bench.find(text("reference.last")).unwrap();
     assert!((moved.x - name.x - 480.0).abs() < 2.0 && (moved.y - name.y - 300.0).abs() < 2.0, "{name:?} {moved:?}");
     let was = set(&mut bench);
-    let [left, top] = [moved.x - 24.0, moved.y - 212.0];
+    // The words begin a little inside the edge, however long they are.
+    let left = bench.room_of(text("reference.last")).unwrap().left() - 12.0;
+    let [left, top] = [left, moved.y - 212.0];
     bench.drag([left + 2.0, top + 2.0], [left + 122.0, top + 42.0]);
     let now = set(&mut bench);
     assert!((was.wide - now.wide - 40.0).abs() < 3.0, "{was:?} {now:?}");
-    let name = bench.find("Now").unwrap();
+    let name = bench.find(text("reference.now")).unwrap();
     bench.point(name.x, name.y - 60.0);
     bench.wheel(2.0, Modifiers::NONE);
     assert!(set(&mut bench).zoom > now.zoom && app(&mut bench).session.frame == Frame(11));
     run(&mut bench, "trace.vertical");
-    let [last, next] = ["Last", "Next"].map(|name| bench.find(name).unwrap());
+    let [last, next] = ["last", "next"].map(|name| bench.find(text(&format!("reference.{name}"))).unwrap());
     assert!((last.x - next.x).abs() < 3.0 && next.y > last.y + 300.0, "one under the other: {last:?} {next:?}");
     bench.picture("trace_vertical");
     run(&mut bench, "trace.vertical");
@@ -169,12 +172,15 @@ fn points_he_draws_are_seen_from_close_by_and_a_mask_on_the_track_has_its_bar_to
     click(&mut bench, area[1]);
     bench.settle();
     // Between the presses it would lie in the way.
-    assert_eq!(bench.find("Now"), None);
+    assert_eq!(bench.find(text("reference.now")), None);
     click(&mut bench, area[2]);
     let from = on_screen(&mut bench, area[1]);
     bench.carry(from, [from[0] + 8.0, from[1]]);
     bench.picture_now("trace_point_held");
-    assert!(bench.find("Now").is_some() && bench.find("Last").is_none(), "nothing is vouched for but this frame");
+    assert!(
+        bench.find(text("reference.now")).is_some() && bench.find(text("reference.last")).is_none(),
+        "nothing is vouched for but this frame"
+    );
     bench.let_go([from[0] + 8.0, from[1]]);
     click(&mut bench, area[0]);
     follow(&mut bench, "trace.render_forward");
@@ -185,7 +191,7 @@ fn points_he_draws_are_seen_from_close_by_and_a_mask_on_the_track_has_its_bar_to
     let [x, y] = on_screen(&mut bench, area[2]);
     bench.press(x, y);
     bench.settle();
-    assert!(bench.find("Now").is_some());
+    assert!(bench.find(text("reference.now")).is_some());
     let steps = app(&mut bench).store.steps();
     bench.key(Modifiers::NONE, Key::ArrowDown);
     assert_eq!(app(&mut bench).store.steps(), steps + 1);
@@ -200,11 +206,11 @@ fn points_he_draws_are_seen_from_close_by_and_a_mask_on_the_track_has_its_bar_to
     let film = app(&mut bench).store.project().layer(trace).unwrap().parent.unwrap();
     app(&mut bench).pick([film]);
     run(&mut bench, "mask.new");
-    assert_eq!(bench.find("Hold still"), None);
+    assert_eq!(bench.find(text("trace_bar.hold")), None);
     let mask = app(&mut bench).active_mask().unwrap();
     app(&mut bench).set_mask_parent(mask, Some(trace)).unwrap();
     bench.settle();
-    assert!(bench.find("Hold still").is_some() && bench.find("Surface").is_none());
+    assert!(bench.find(text("trace_bar.hold")).is_some() && bench.find(text("trace_bar.surface")).is_none());
     run(&mut bench, "trace.hold");
     app(&mut bench).go_to(Frame(9));
     bench.settle();
