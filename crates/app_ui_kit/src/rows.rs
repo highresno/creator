@@ -25,7 +25,7 @@ pub fn some(
     place: Rect,
     wanted: impl Fn(&ParamSpec) -> bool,
 ) -> f32 {
-    let mut specs = desk.app.store.project().rows(owner);
+    let mut specs = desk.app.rows_in_properties(owner);
     specs.retain(|s| wanted(s));
     let pairs = specs.iter().any(|s| {
         s.control() == Control::NumberPair || (s.unit == Unit::Degrees && s.control() == Control::NumberField)

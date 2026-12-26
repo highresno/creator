@@ -14,6 +14,7 @@ mod effects;
 mod engine;
 mod error;
 mod films;
+mod flare;
 mod glance;
 mod gpu;
 mod graph;

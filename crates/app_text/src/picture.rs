@@ -34,11 +34,11 @@ impl Expressions for Measuring {
     }
 
     /// Around the letters as he wrote them, before animators move them.
-    fn text_size(&self, eval: &Eval<'_>, layer: LayerId, frame: f64) -> Option<[f64; 2]> {
+    fn text_box(&self, eval: &Eval<'_>, layer: LayerId, frame: f64) -> Option<[f64; 4]> {
         let comp = eval.project().comp_of(Thing::Layer(layer))?.id;
         let picture = text_picture(eval, &self.fonts, layer, Moment { comp, frame }, true)?;
         let bounds = picture.bounds();
-        Some([bounds.width(), bounds.height()])
+        Some([bounds.x0, bounds.y0, bounds.x1, bounds.y1])
     }
 }
 

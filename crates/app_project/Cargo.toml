@@ -14,5 +14,6 @@ workspace = true
 [dependencies]
 app_color.workspace = true
 app_geom.workspace = true
+app_lens.workspace = true
 app_time.workspace = true
 serde.workspace = true

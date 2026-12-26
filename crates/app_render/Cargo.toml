@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 app_color.workspace = true
 app_geom.workspace = true
+app_lens.workspace = true
 app_media.workspace = true
 app_paint.workspace = true
 app_path.workspace = true

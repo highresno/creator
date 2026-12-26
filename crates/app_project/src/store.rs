@@ -203,7 +203,7 @@ impl Store {
     /// What a value showed when the playhead came to this frame. Of a thing made since then: when it was just made.
     pub fn value_before(&self, at: &Address, frame: Frame) -> Option<Value> {
         let since = self.since(self.here_since)?;
-        since.iter().find_map(|step| Some(step.other.prop(at)?.keyed_value(frame.0 as f64)))
+        since.iter().find_map(|step| Some(step.other.prop_or_new(at)?.keyed_value(frame.0 as f64)))
     }
 
     /// What would come of a change, without making it: to know if a button is grey.

@@ -315,6 +315,10 @@ pub struct Seen {
 }
 
 impl Seen {
+    pub fn size(&self) -> [u32; 2] {
+        [self.width, self.bytes.len() as u32 / 4 / self.width]
+    }
+
     pub fn at(&self, x: u32, y: u32) -> [u8; 3] {
         let start = ((y * self.width + x) * 4) as usize;
         [0, 1, 2].map(|i| self.bytes[start + i])

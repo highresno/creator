@@ -61,7 +61,7 @@ const FLOWS: [Flow; 12] = [
     Flow::Other,
 ];
 
-const UNITS: [Unit; 10] = [
+const UNITS: [Unit; 11] = [
     Unit::None,
     Unit::Pixels,
     Unit::Percent,
@@ -70,6 +70,7 @@ const UNITS: [Unit; 10] = [
     Unit::Frames,
     Unit::PerSecond,
     Unit::Millimeters,
+    Unit::Nanometers,
     Unit::Megabits,
     Unit::Folder,
 ];

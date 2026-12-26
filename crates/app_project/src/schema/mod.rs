@@ -2,6 +2,7 @@
 //! search, the file and the engine. Give a value its true range here and it gets the right control everywhere.
 
 mod effects;
+mod flare;
 mod nodes;
 mod param;
 mod shapes;
@@ -12,6 +13,7 @@ mod transform;
 
 use crate::{Family, LayerKind};
 
+pub use flare::{FLARE_LIGHT, Glass, LENS_FLARE, REFLECTION, ReflectionKey, ReflectionValue};
 pub(crate) use nodes::KEEP_SHAPE;
 pub use nodes::{
     COMPARE, CROP_SHAPES, FILM_KINDS, FILM_RATES, GRAPH, GRAPH_EFFECT, LOGIC, MATH, categories, effect_nodes,

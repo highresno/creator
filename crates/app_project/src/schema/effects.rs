@@ -121,6 +121,7 @@ const MAIN: &[(&str, &str)] = &[
     ("lens_blur", "radius"),
     ("sharpen", "sharpen_strength"),
     ("glow", "radius"),
+    ("lens_flare", "flare_strength"),
     ("hue_saturation", "hue"),
     ("exposure", "exposure"),
     ("brightness_contrast", "brightness"),
@@ -460,6 +461,7 @@ pub static EFFECTS: &[ItemSpec] = &[
             ROTATION,
         ],
     },
+    super::flare::SPEC,
     ItemSpec {
         key: "shape",
         category: "generate",

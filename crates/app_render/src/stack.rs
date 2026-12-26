@@ -8,7 +8,7 @@ use crate::passes::{Onto, shader};
 use crate::picture::Picture;
 use crate::recorded::Texture;
 use app_geom::Mat3;
-use app_project::schema::{CLEAN_MATTE, DENOISE, GRAPH_EFFECT};
+use app_project::schema::{CLEAN_MATTE, DENOISE, GRAPH_EFFECT, LENS_FLARE};
 use app_project::{Item, ItemId, Layer, LayerKind, Moment};
 use std::sync::Arc;
 
@@ -70,6 +70,10 @@ impl Stage<'_> {
             if matches!(part, Part::Whole(_)) && CUTS.contains(&item.kind.as_str()) {
                 continue;
             }
+            // Light in the lens is in front of everything, and hides nothing.
+            if self.is_for_lamp && item.kind.as_str() == LENS_FLARE {
+                continue;
+            }
             if is_mask(item) {
                 // An adjustment layer has no picture of its own to cut: there it limits where all of it shows.
                 if !on_adjustment && let Some(mask) = self.mask(item, moment, &picture, &around.to_comp) {
@@ -86,6 +90,8 @@ impl Stage<'_> {
                 self.denoise(layer, item, moment, &picture)
             } else if item.kind.as_str() == CLEAN_MATTE {
                 self.clean_matte(layer, item, (&start, &picture), Around { seen, ..around }, setting)
+            } else if item.kind.as_str() == LENS_FLARE {
+                self.lens_flare(layer, item, moment, &picture)
             } else {
                 effects::draw(self.passes, self.eval, item, &picture, setting)
             };

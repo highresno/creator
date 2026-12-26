@@ -325,12 +325,12 @@ mod tests {
     #[test]
     fn every_effect_he_can_add_is_drawn() {
         // `crate::stack` cuts with a mask by itself. A graph is drawn by `crate::graph`, and `crate::denoise` needs more of
-        // the film than one picture. What is painted is laid on by `crate::paintings`. Clean Matte gets two pictures.
+        // the film than one picture. What is painted is laid on by `crate::paintings`. Clean Matte gets two pictures, and
+        // `crate::flare` needs to know what else is in the comp.
         let all = schema::items(Family::Effect).iter().map(|i| i.key);
         let mut described: Vec<_> = all
-            .filter(|kind| {
-                !["mask", "paint", schema::GRAPH_EFFECT, schema::DENOISE, schema::CLEAN_MATTE].contains(kind)
-            })
+            .filter(|kind| !["mask", "paint", schema::GRAPH_EFFECT, schema::DENOISE].contains(kind))
+            .filter(|kind| ![schema::CLEAN_MATTE, schema::LENS_FLARE].contains(kind))
             .collect();
         let mut drawn: Vec<_> = DRAWERS.iter().map(|(kind, _)| *kind).collect();
         described.sort_unstable();

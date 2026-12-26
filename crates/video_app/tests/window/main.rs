@@ -26,6 +26,7 @@ mod fields;
 mod files;
 mod fonts;
 mod journey;
+mod lens_flare;
 mod masks;
 mod media;
 mod media_drop;

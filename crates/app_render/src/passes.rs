@@ -1,5 +1,6 @@
 //! Drawing one picture from others. Every shader is run the same way, so an effect is only its own formula.
 
+use crate::flare::RayPasses;
 use crate::make::Still;
 use crate::marks::MarkPasses;
 use crate::pool::{LIGHT, Pool, Room};
@@ -57,6 +58,7 @@ pub(crate) struct Passes {
     sampler: wgpu::Sampler,
     pub(crate) empty: Room,
     pub(crate) marks: MarkPasses,
+    pub(crate) rays: RayPasses,
     front: String,
     encoder: Option<wgpu::CommandEncoder>,
 }
@@ -83,9 +85,23 @@ impl Passes {
         let front =
             [&front[..], &[include_str!("shaders/plane_parts.wgsl"), include_str!("shaders/node_parts.wgsl")]].concat();
         let (pool, pipelines, marks) = (Pool::default(), HashMap::new(), MarkPasses::new(&gpu));
-        let front = front.join("\n");
+        let (front, rays) = (front.join("\n"), RayPasses::new(&gpu));
         let (still, handed_in, encoder) = Default::default();
-        Self { gpu, pool, still, handed_in, layout, pipeline_layout, pipelines, sampler, empty, marks, front, encoder }
+        Self {
+            gpu,
+            pool,
+            still,
+            handed_in,
+            layout,
+            pipeline_layout,
+            pipelines,
+            sampler,
+            empty,
+            marks,
+            rays,
+            front,
+            encoder,
+        }
     }
 
     /// How many texels something of this size gets, and the detail that is then left: the card may not hold it whole.
@@ -280,29 +296,42 @@ impl Passes {
         });
         let blend = over.then_some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
         let target = wgpu::ColorTargetState { format, blend, write_mask: wgpu::ColorWrites::ALL };
-        let pipeline = self.gpu.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some(shader.name),
-            layout: Some(&self.pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("whole"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("main"),
-                compilation_options: Default::default(),
-                targets: &[Some(target)],
-            }),
-            primitive: Default::default(),
-            depth_stencil: None,
-            multisample: Default::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+        let entries = ["whole", "main"];
+        let made = (shader.name, wgpu::PrimitiveTopology::TriangleList);
+        let pipeline = pipeline(&self.gpu, made, &self.pipeline_layout, (&module, entries), target);
         self.pipelines.insert((shader.name, format, over), pipeline);
     }
+}
+
+/// A way to draw: its name and what its corners make, and the two functions in `module` that place them and colour them.
+pub(crate) fn pipeline(
+    gpu: &Gpu,
+    (label, topology): (&str, wgpu::PrimitiveTopology),
+    layout: &wgpu::PipelineLayout,
+    (module, [corners, colour]): (&wgpu::ShaderModule, [&str; 2]),
+    target: wgpu::ColorTargetState,
+) -> wgpu::RenderPipeline {
+    gpu.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some(label),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some(corners),
+            compilation_options: Default::default(),
+            buffers: &[],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some(colour),
+            compilation_options: Default::default(),
+            targets: &[Some(target)],
+        }),
+        primitive: wgpu::PrimitiveState { topology, ..Default::default() },
+        depth_stencil: None,
+        multisample: Default::default(),
+        multiview_mask: None,
+        cache: None,
+    })
 }
 
 /// Numbers as the card reads them.

@@ -33,6 +33,11 @@ impl Tools {
             && app.under_direct(&on_comp(ui, stage, at)).is_some_and(|under| !matches!(under, Under::Shape(_)))
     }
 
+    /// The light of the Lens Flare he has picked is here.
+    pub fn is_on_light(ui: &Ui, app: &App, stage: &Stage, at: Pos2) -> bool {
+        app.is_on_light(&on_comp(ui, stage, at))
+    }
+
     /// Something goes on until the button is let go; nothing else may use the pointer.
     pub fn is_busy(&self) -> bool {
         self.drag.is_some() || self.brush.is_busy()
@@ -195,6 +200,8 @@ impl Tools {
             overlay.next_side(&desk.app, &on_comp(ui, stage, at));
         }
         overlay.ranges(&desk.app);
+        let rests = response.hover_pos().filter(|_| self.drag.is_none() && !ui.input(|i| i.pointer.any_down()));
+        overlay.flare(&desk.app, rests.map(|at| on_comp(ui, stage, at)).as_ref());
         self.typing.draw(ui, &desk.app, &overlay);
         overlay.hints(&desk.app);
         self.brush.draw(ui, desk, stage, response);

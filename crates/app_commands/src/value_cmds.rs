@@ -48,7 +48,7 @@ pub fn commands() -> Vec<Command> {
 
 fn pointed(app: &App) -> Result<Address, Reason> {
     let at = app.session.pointed.value.clone().ok_or(Reason("no_value_here"))?;
-    when(app.store.project().prop(&at).is_some(), "no_value_here")?;
+    when(app.store.project().prop_or_new(&at).is_some(), "no_value_here")?;
     Ok(at)
 }
 
@@ -158,7 +158,9 @@ fn paste(app: &mut App) -> Result<(), EditError> {
 /// How `at` would follow what was copied: the whole of it, or number by number.
 fn drivers(app: &App, copied: &Copied, at: &Address) -> Vec<Driver> {
     let project = app.store.project();
-    let (Some(to), Some(from)) = (project.prop(at), project.prop(&copied.from)) else { return Vec::new() };
+    let (Some(to), Some(from)) = (project.prop_or_new(at), project.prop_or_new(&copied.from)) else {
+        return Vec::new();
+    };
     let component = part(&to.base, app.session.pointed.component);
     let driver = |component, source_component| Driver { component, source: copied.from.clone(), source_component };
     if component.is_none() && copied.component.is_none() && to.base.same_kind(&from.base) {

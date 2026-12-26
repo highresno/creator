@@ -19,6 +19,7 @@ use std::sync::Arc;
 
 /// Drawn for an effect, a layer that is scaled up gets no more texels than this many times those of its comp.
 const MOST_FOR_EFFECTS: f64 = 4.0;
+const FULL_HD: f64 = 1920.0 * 1080.0;
 /// A corner that nearly touches the camera is endlessly large. Nothing is drawn finer than this many texels to a pixel.
 const MOST_SCALE: f64 = 16.0;
 /// A picture is seen for a whole frame, so a fade is taken in the middle of it.
@@ -39,9 +40,11 @@ pub(crate) struct Stage<'a> {
     pub is_still: bool,
     onion: Option<Thing>,
     pub painting: Option<(MaskId, [f64; 3])>,
-    solo: Option<&'a BTreeSet<LayerId>>,
+    pub solo: Option<&'a BTreeSet<LayerId>>,
     free: Option<&'a FreeLook>,
     pub depth: usize,
+    /// Drawn to see what hides a lamp, and not to be looked at.
+    pub is_for_lamp: bool,
     /// Layers whose effects are being drawn, each needed by the one before. One that needs itself is shown without them.
     pub busy: Vec<LayerId>,
 }
@@ -98,6 +101,7 @@ impl<'a> Stage<'a> {
             solo,
             free,
             depth,
+            is_for_lamp: false,
             busy,
         }
     }
@@ -229,7 +233,7 @@ impl<'a> Stage<'a> {
         Some(self.as_picture(content, [0.0, 0.0, w, h], detail, f64::INFINITY))
     }
 
-    fn lay(&mut self, which: (&Comp, &Layer, Moment), laying: Laying, target: &Texture) {
+    pub(crate) fn lay(&mut self, which: (&Comp, &Layer, Moment), laying: Laying, target: &Texture) {
         if let Some(ready) = self.ready(which, laying, 0.0, target) {
             self.lay_ready(&ready, &[], target);
         }
@@ -262,7 +266,9 @@ impl<'a> Stage<'a> {
         if !has_effects && blur <= 0.0 {
             return Some(Ready { laying, content, area: own });
         }
-        let most = target.size().iter().map(|n| f64::from(*n)).product::<f64>() * MOST_FOR_EFFECTS;
+        // A small piece of a large layer is still to be sharp.
+        let shown = target.size().iter().map(|n| f64::from(*n)).product::<f64>();
+        let most = if self.is_for_lamp { shown.max(FULL_HD) } else { shown } * MOST_FOR_EFFECTS;
         let (start, own) = self.as_picture(content, own, scale, most);
         let seen = seen_of(&laying, own, target);
         let mut made = start;
@@ -483,11 +489,11 @@ fn seen_of(laying: &Laying, own: [f64; 4], target: &Texture) -> Option<[f64; 4]>
 }
 
 /// Sound, a camera and an Empty are never in the picture, and so they are never between two others.
-fn has_picture(layer: &Layer) -> bool {
+pub(crate) fn has_picture(layer: &Layer) -> bool {
     layer.kind.has_picture()
 }
 
-fn is_seen(comp: &Comp, layer: &Layer, frame: f64) -> bool {
+pub(crate) fn is_seen(comp: &Comp, layer: &Layer, frame: f64) -> bool {
     !comp.is_muted(layer) && layer.span.holds(frame)
 }
 

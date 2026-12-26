@@ -125,12 +125,19 @@ impl Edit<'_> {
 
     /// For what the functions above do not cover. Checked like everything else when the edit ends.
     pub fn prop(&mut self, at: &Address) -> Result<&mut Prop, EditError> {
+        let new = match self.project.prop_or_new(at) {
+            Some(Cow::Owned(new)) => Some(new),
+            _ => None,
+        };
         let params = match at.owner {
             Thing::Layer(id) => &mut self.layer(id)?.params,
             Thing::Mask(id) => &mut self.mask(id)?.params,
             Thing::Item(id) => &mut self.item(id)?.params,
             _ => return Err(EditError::Missing("the value")),
         };
+        if let Some(new) = new {
+            params.insert(at.param.as_str(), new);
+        }
         params.get_mut(at.param.as_str()).ok_or(EditError::Missing("the value"))
     }
 

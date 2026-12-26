@@ -2,6 +2,7 @@
 //! can not disagree.
 
 use crate::exposed::{Through, Way};
+use crate::schema::REFLECTION;
 use crate::{
     Address, CompId, Expression, Layer, LayerId, LayerKind, MediaId, Project, Prop, SOURCE_FILE, Thing, Value,
 };
@@ -68,8 +69,8 @@ pub trait Expressions {
     /// `Fault::TooMuch` from either of them the code must stop with the same fault. On a fault the value stays as it was.
     fn run(&self, eval: &Eval<'_>, at: &Address, code: &Expression, value: &Value, frame: f64) -> Result<Value, Fault>;
 
-    /// How large a text is, on a frame of its own comp. It takes a font to know.
-    fn text_size(&self, _eval: &Eval<'_>, _layer: LayerId, _frame: f64) -> Option<[f64; 2]> {
+    /// Left, top, right and bottom of a text, on a frame of its own comp. It takes a font to know.
+    fn text_box(&self, _eval: &Eval<'_>, _layer: LayerId, _frame: f64) -> Option<[f64; 4]> {
         None
     }
 }
@@ -307,12 +308,18 @@ impl<'a> Eval<'a> {
 
     /// How large a layer is by itself, on a frame of its own comp.
     pub fn layer_size(&self, layer: LayerId, frame: f64) -> Option<[f64; 2]> {
+        self.layer_box(layer, frame).map(|[left, top, right, bottom]| [right - left, bottom - top])
+    }
+
+    /// Left, top, right and bottom of its own picture. Only letters may begin somewhere else than at 0, 0.
+    pub(crate) fn layer_box(&self, layer: LayerId, frame: f64) -> Option<[f64; 4]> {
         let comp = self.project.comp_of(Thing::Layer(layer))?;
         let own = comp.layer(layer)?;
         if own.kind == LayerKind::Text {
-            return self.expressions?.text_size(self, layer, frame);
+            return self.expressions?.text_box(self, layer, frame);
         }
-        Some(self.project.layer_size(comp, own))
+        let [w, h] = self.project.layer_size(comp, own);
+        Some([0.0, 0.0, w, h])
     }
 
     /// How many steps are left.
@@ -345,6 +352,10 @@ impl<'a> Eval<'a> {
     }
 
     fn shown(&self, at: &Address, frame: f64) -> Option<Value> {
+        // Most reflections have no values of their own yet.
+        if at.param.as_str().starts_with(REFLECTION) && self.project.prop(at).is_none() {
+            return self.project.default_of(at);
+        }
         self.answer(at, frame)?.value.or_else(|| self.project.prop(at).map(|p| p.keyed_value(frame)))
     }
 
