@@ -351,6 +351,10 @@ fn in_place(
     all.iter().zip(stays).try_for_each(|(at, stays)| match stays {
         Stays::InPlace(start) => start.in_its_place(e, keys, |e| change(e, at)),
         Stays::Text(place) => place.keep(e, at, |e| change(e, at)),
+        Stays::Around(middle) => {
+            change(e, at)?;
+            middle.keep(e)
+        }
         Stays::Free => change(e, at),
     })
 }

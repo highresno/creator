@@ -245,7 +245,7 @@ impl Action {
         let sum = sum + (now - last + 180.0).rem_euclid(360.0) - 180.0;
         self.round = [now, sum];
         // In a mirrored parent, and seen from behind, the layer turns the other way.
-        let by = if tilt.is_none() && self.held.axes.is_mirrored() { -sum } else { sum };
+        let by = if tilt.is_none() && self.held.is_mirrored { -sum } else { sum };
         let was = tilt.map_or(self.held.turn, |(way, deep)| way.of(deep.parts.turn));
         turned(if keys.steps { in_steps(was + by, TURN_STEP) - was } else { by })
     }
@@ -403,6 +403,7 @@ pub(super) mod tests {
             scale,
             turn,
             has_anchor: true,
+            is_mirrored: false,
             has_box: true,
             deep: None,
             put: Rc::new(|_, _| Ok(())),

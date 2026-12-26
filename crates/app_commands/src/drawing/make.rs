@@ -1,6 +1,7 @@
 //! Where a new drawing lands. The picked layer decides (Magnus 2026-12-22): in a vector layer or an open mask it is one
 //! more shape, on any other layer that has a picture it is a new mask, and with nothing picked a new vector layer.
 
+use super::Middle;
 use super::kinds::{DrawnKind, add_drawn_on};
 use crate::App;
 use crate::add_cmds::{NewLayer, add_new_layer};
@@ -99,13 +100,16 @@ pub(crate) struct Drawing {
     pub target: Target,
     pub place: NewLayer,
     pub empty_effect: Option<ItemId>,
+    /// Of the layer it lands in.
+    middle: Option<Middle>,
 }
 
 impl App {
     pub(crate) fn drawing_on(&self, target: Target) -> Drawing {
         let empty_effect =
             if let Target::NewMask(layer) = target { self.empty_effect(DrawnKind::Mask, layer) } else { None };
-        Drawing { target, place: self.drawn_layer_place(), empty_effect }
+        let middle = if let Target::In(holder) = target { Middle::of(self, holder) } else { None };
+        Drawing { target, place: self.drawn_layer_place(), empty_effect, middle }
     }
 }
 
@@ -118,7 +122,11 @@ impl Drawing {
         add: impl FnOnce(&mut Edit<'_>, Thing) -> Result<ItemId, EditError>,
     ) -> Result<Landed, EditError> {
         match self.target {
-            Target::In(holder) => Ok(Landed { shape: Some(add(e, holder)?), ..Landed::default() }),
+            Target::In(holder) => {
+                let shape = Some(add(e, holder)?);
+                self.middle.iter().try_for_each(|m| m.keep(e))?;
+                Ok(Landed { shape, ..Landed::default() })
+            }
             Target::NewMask(layer) => {
                 let (mask, effect) = add_drawn_on(e, DrawnKind::Mask, layer, self.empty_effect)?;
                 let shape = Some(add(e, Thing::Mask(mask))?);

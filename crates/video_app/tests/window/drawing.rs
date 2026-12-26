@@ -188,3 +188,36 @@ fn the_line_around_a_picked_shape_is_one_pixel_and_gone_while_he_pulls_at_the_st
     bench.window().desk.app.store.end_drag().unwrap();
     assert_eq!(blue(&bench.picture("thin_line_after")), 1);
 }
+
+#[test]
+fn a_shape_alone_is_dragged_with_its_layer_and_scaled_around_the_anchor() {
+    let mut bench = Bench::with(&["comp.new"]);
+    app(&mut bench).session.view_tool = ViewTool::Rectangle;
+    bench.drag([400.0, 200.0], [600.0, 350.0]);
+    app(&mut bench).session.view_tool = ViewTool::Select;
+    bench.settle();
+    let layer = app(&mut bench).selected()[0].id;
+    let of_layer = |b: &mut Bench, param| app(b).value_now(&Address::layer(layer, param)).unwrap().pair().unwrap();
+    let was = of_layer(&mut bench, "position");
+    bench.carry([500.0, 300.0], [600.0, 350.0]);
+    bench.picture("shape_layer_moving");
+    bench.let_go([600.0, 350.0]);
+    let (anchor, now) = (of_layer(&mut bench, "anchor"), of_layer(&mut bench, "position"));
+    assert!((now[0] - was[0] - 444.0).abs() < 4.0 && (now[1] - was[1] - 222.0).abs() < 4.0, "{was:?} {now:?}");
+    assert_eq!(anchor, was);
+    // The anchor lies in the middle, at 600, 325. With Alt it goes to the left side.
+    bench.held(Modifiers::ALT);
+    bench.carry([600.0, 325.0], [500.0, 325.0]);
+    bench.picture("shape_layer_anchor");
+    bench.let_go([500.0, 325.0]);
+    bench.held(Modifiers::NONE);
+    let pivot = of_layer(&mut bench, "position");
+    assert!((pivot[0] - now[0] + 444.0).abs() < 4.0, "{pivot:?}");
+    bench.drag([700.0, 350.0], [800.0, 350.0]);
+    bench.picture("shape_layer_scaled");
+    assert_eq!((of_layer(&mut bench, "scale"), of_layer(&mut bench, "position")), ([100.0; 2], pivot));
+    let held = app(&mut bench).held().unwrap();
+    assert!((held.scale[0] - 150.0).abs() < 2.0 && held.scale[1] == 100.0, "{:?}", held.scale);
+    let corner = held.corners()[0][0];
+    assert!((corner - pivot[0]).abs() < 4.0, "the side with the anchor stands still: {corner} {pivot:?}");
+}
