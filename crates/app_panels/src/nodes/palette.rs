@@ -1,9 +1,10 @@
 //! The list of what can be added to a graph: everything, or only what fits on a wire he let go of. It is sorted into
 //! categories he can look through, and what he types is looked for in all of them. The same list opens to swap nodes for
-//! something else.
+//! something else. For a wire each node is there once, on the socket it is most likely meant for; the others are found by
+//! their names.
 
 use super::canvas::Dropped;
-use app_commands::nodes::{Offer, OfferOf};
+use app_commands::nodes::{Offer, OfferOf, Pulled};
 use app_labels::find::{mended, names_of, with_number};
 use app_project::graph::kind;
 use app_project::schema::{self, label_key};
@@ -25,7 +26,11 @@ struct Entry {
     /// Where its other names are.
     label: Option<String>,
     category: &'static str,
-    /// The socket of it that the wire goes on, when there are several, or that it comes from the library.
+    /// The socket of it that the wire goes on, when there are several.
+    socket: Option<String>,
+    /// That it is for the socket the wire is most likely meant for. Only those are there to look through.
+    is_natural: bool,
+    /// What stands to the right: the socket, or that it comes from the library.
     note: String,
     icon: String,
     /// It fits as it is. Those come first.
@@ -60,7 +65,8 @@ impl Palette {
     }
 
     pub fn for_wire(ctx: &Context, desk: &Desk, on_screen: Pos2, dropped: &Dropped) -> Self {
-        let rows = desk.app.offers(Some(&dropped.from)).into_iter().map(|o| offered(desk, o)).collect();
+        let rows = one_of_a_name(desk.app.offers(Some(&dropped.from)));
+        let rows = rows.into_iter().map(|o| offered(desk, o)).collect();
         Self::open(ctx, desk, (on_screen, "nodes.add_fitting"), Some(dropped.at), rows)
     }
 
@@ -102,7 +108,7 @@ fn browse<'a>(m: &mut Menu<'_>, rows: &'a [Entry]) -> Option<&'a Entry> {
     let mut chosen = None;
     let mut has_nodes = false;
     for category in schema::categories() {
-        let mut inside: Vec<_> = rows.iter().filter(|row| row.category == category).collect();
+        let mut inside: Vec<_> = rows.iter().filter(|row| row.is_natural && row.category == category).collect();
         if inside.is_empty() {
             continue;
         }
@@ -141,11 +147,27 @@ fn found<'a>(m: &mut Menu<'_>, rows: &'a [Entry], typed: &str) -> Option<&'a Ent
     chosen
 }
 
+/// A Switch has a picture and a number that are both called Off. He could not tell them apart in a list, so only the
+/// one that fits the wire best is there.
+fn one_of_a_name(offers: Vec<Offer>) -> Vec<Offer> {
+    let mut kept: Vec<Offer> = Vec::new();
+    let name = |o: &Offer| o.socket.as_ref().map(|s| app_labels::name(s, None));
+    // The nearest come first.
+    for offer in offers {
+        let is_same = |k: &Offer| k.of == offer.of && k.distance < offer.distance && name(k) == name(&offer);
+        if offer.is_natural || !kept.iter().any(is_same) {
+            kept.push(offer);
+        }
+    }
+    kept
+}
+
 fn offered(desk: &Desk, offer: Offer) -> Entry {
-    let (of, near, socket) = (offer.of.clone(), offer.near, offer.socket.clone());
+    let (of, near, is_natural) = (offer.of.clone(), offer.distance < 2, offer.is_natural);
+    let socket = offer.socket.as_ref().map(|s| app_labels::name(s, None));
     let plain = entry(desk, &of, Chosen::Add(Box::new(offer)));
-    let note = socket.map_or(plain.note.clone(), |s| app_labels::name(&s, None));
-    Entry { note, near, ..plain }
+    let note = socket.clone().unwrap_or(plain.note);
+    Entry { socket, is_natural, note, near, ..plain }
 }
 
 fn entry(desk: &Desk, of: &OfferOf, what: Chosen) -> Entry {
@@ -179,7 +201,7 @@ fn entry(desk: &Desk, of: &OfferOf, what: Chosen) -> Entry {
     };
     let is_new = matches!(of, OfferOf::NewGroup | OfferOf::NewInput);
     let place = if is_new { 0 } else { 1 + schema::place_in_category(kind) };
-    Entry { what, name, label, category, note, icon, near: true, place, kind }
+    Entry { what, name, label, category, socket: None, is_natural: true, note, icon, near: true, place, kind }
 }
 
 /// When nothing is called what he typed he may have got a letter wrong.
@@ -188,14 +210,25 @@ fn hits<'a>(rows: &'a [Entry], typed: &str) -> Vec<(&'a Entry, String)> {
     if !found.is_empty() {
         return found;
     }
-    let names = |row: &Entry| {
-        let others = row.label.iter().flat_map(|key| names_of(key));
-        std::iter::once(row.name.clone()).chain(others).collect::<Vec<_>>()
-    };
-    mended(typed, rows.iter().flat_map(names)).map(|typed| fitting(rows, &typed)).unwrap_or_default()
+    let all = rows.iter().flat_map(|row| names(row).into_iter().chain(row.socket.clone()));
+    mended(typed, all).map(|typed| fitting(rows, &typed)).unwrap_or_default()
+}
+
+/// The wire decides the value a number he types would go into.
+fn sets_main(row: &Entry) -> bool {
+    let Chosen::Add(offer) = &row.what else { return false };
+    let main = schema::main_value(row.kind).map(|spec| &*spec.key);
+    matches!(&offer.pulled, Some(Pulled::From(_, Some((key, _)))) if main == Some(key.as_str()))
+}
+
+/// All that it can be found by, but for its socket.
+fn names(row: &Entry) -> Vec<String> {
+    let others = row.label.iter().flat_map(|key| names_of(key));
+    std::iter::once(row.name.clone()).chain(others).collect()
 }
 
 /// The best fit first, else in the order they are offered. With where it belongs, or what the number he typed does.
+/// Sockets come after what is called that itself: `radius`, or `blur radius`.
 fn fitting<'a>(rows: &'a [Entry], typed: &str) -> Vec<(&'a Entry, String)> {
     // What he swaps to keeps its own values.
     let is_new = |row: &Entry| matches!(row.what, Chosen::Add(_));
@@ -205,15 +238,25 @@ fn fitting<'a>(rows: &'a [Entry], typed: &str) -> Vec<(&'a Entry, String)> {
         own.max(row.label.as_ref().and_then(|key| app_labels::find::score(key, typed)))
     };
     let fit = |row: &Entry| one(row, typed).max(amount(row).and_then(|(words, _)| one(row, words)));
-    let mut found: Vec<_> = rows.iter().filter_map(|row| Some((fit(row)?, row))).collect();
-    found.sort_by_key(|(fit, _)| std::cmp::Reverse(*fit));
+    // One of the words must be the socket's own, or the name of a node would list them all.
+    let on_socket = |row: &Entry| {
+        let socket = row.socket.as_ref()?;
+        typed.split_whitespace().find_map(|word| app_labels::find::fits(socket, word))?;
+        app_labels::find::score_words(socket, &names(row), typed)
+    };
+    let rank = |row: &Entry| {
+        let own = fit(row).filter(|_| row.is_natural).map(|fit| (true, fit));
+        own.or_else(|| on_socket(row).map(|fit| (false, fit)))
+    };
+    let mut found: Vec<_> = rows.iter().filter_map(|row| Some((rank(row)?, row))).collect();
+    found.sort_by_key(|(rank, _)| std::cmp::Reverse(*rank));
     let about = |row: &Entry| {
         let label = format!("category.{}", row.category);
         let category = app_labels::text(&label);
         match amount(row) {
-            Some((_, says)) => says,
-            None if row.note.is_empty() => category.to_owned(),
-            None => format!("{category} \u{b7} {}", row.note),
+            Some((_, says)) if !sets_main(row) => says,
+            _ if row.note.is_empty() => category.to_owned(),
+            _ => format!("{category} \u{b7} {}", row.note),
         }
     };
     found.into_iter().map(|(_, row)| (row, about(row))).collect()
