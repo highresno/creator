@@ -423,6 +423,7 @@ const SCENES: &[Scene] = &[
     ("group with the picked one", &["layer.new_solid", "layer.group_new"], |_| {}),
     ("solo", &["layer.new_solid", "layer.solo"], |a| a.go_to(Frame(15))),
     ("rows open", &["layer.new_solid", "key.position", "km.show_keyed"], |_| {}),
+    ("has played", &["layer.new_solid", "time.play", "time.play", "time.next_frame"], |_| {}),
     ("range", &["layer.new_solid", "time.set_end"], |a| a.go_to(Frame(15))),
     ("paint, playhead outside", &["comp.new"], |a| add_paint(a, 1, 400)),
     ("a mask is open", &["layer.new_solid", "mask.new"], |_| {}),

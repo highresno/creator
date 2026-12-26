@@ -56,7 +56,8 @@ pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
             }
             (KEY_HERE, _) if key_what_changed(desk) => {}
             _ => {
-                let twice = pressed_twice(ctx, &key).then(|| command_for(&format!("{key} {key}"), panel, &desk.app));
+                let twice = (pressed_twice(ctx, &key) && is_new)
+                    .then(|| command_for(&format!("{key} {key}"), panel, &desk.app));
                 if let Some(command) = twice.flatten().or_else(|| command_for(&key, panel, &desk.app)) {
                     if is_new && key != "Esc" {
                         say_why_not(desk, command);

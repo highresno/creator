@@ -1,6 +1,7 @@
 //! Which key runs which command, per panel. Only keys in `approved-keys.tsv`, a list only Magnus adds to.
 //! One key per action. A plain key means the same verb in every panel; the panel under the pointer decides.
 
+use crate::time_cmds::can_replay;
 use crate::timeline::Over;
 use crate::{App, Mode};
 use serde::{Deserialize, Serialize};
@@ -86,7 +87,7 @@ const fn media(key: &'static str, command: &'static str) -> KeyBinding {
     KeyBinding { key, panels: &[Panel::Media], command }
 }
 
-/// Pressed twice within this many seconds: `F F`.
+/// Pressed twice within this many seconds: `F F`. The first press has done its own work by then.
 pub const TWICE: f64 = 0.35;
 
 /// All but Media, where a letter is typed into its search.
@@ -113,6 +114,7 @@ pub const BINDINGS: &[KeyBinding] = &[
     all("Ctrl+Shift+S", "file.save_project_as"),
     all("Ctrl+I", "file.import"),
     all("Space", "time.play"),
+    all("Space Space", "time.replay"),
     all("Alt+1", "comp.tab_1"),
     all("Alt+2", "comp.tab_2"),
     all("Alt+3", "comp.tab_3"),
@@ -417,6 +419,10 @@ pub fn listed_for(key: &str, panel: Panel) -> Option<&'static str> {
 /// The command for a key in a panel now.
 pub fn command_for(key: &str, panel: Panel, app: &App) -> Option<&'static str> {
     let command = listed_for(key, panel)?;
+    // When it stood still the first press began it, so the second one is a press of its own and stops it.
+    if command == "time.replay" && (app.session.playing || can_replay(app).is_err()) {
+        return None;
+    }
     let other = INSTEAD.iter().find(|i| panel == i.panel && i.command == command && (i.when)(app));
     Some(other.map_or(command, |i| i.instead))
 }

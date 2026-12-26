@@ -234,3 +234,34 @@ fn space_plays_and_stops() {
     bench.key(Modifiers::NONE, Key::Space);
     assert!(!bench.window().desk.app.session.playing);
 }
+
+#[test]
+fn space_twice_plays_again_from_where_he_began_in_every_panel() {
+    let mut bench = Bench::with(&["layer.new_solid"]);
+    let twice = |bench: &mut Bench| {
+        // Quicker than `key`, which waits until it has settled.
+        let mut quick = || {
+            bench.harness.key_press(Key::Space);
+            bench.harness.step();
+            let session = &bench.window().desk.app.session;
+            (session.playing, session.frame)
+        };
+        let ((first, _), (second, frame)) = (quick(), quick());
+        bench.settle();
+        (first, second, frame)
+    };
+    // The timeline and the viewer.
+    for (x, y) in [(800.0, 780.0), (800.0, 300.0)] {
+        bench.point(x, y);
+        bench.window().desk.app.go_to(Frame(40));
+        assert!(matches!(twice(&mut bench), (true, false, _)), "it stood still: play and stop");
+        bench.window().desk.app.go_to(Frame(40));
+        bench.key(Modifiers::NONE, Key::Space);
+        bench.window().desk.app.go_to(Frame(180));
+        bench.settle();
+        let (first, second, frame) = twice(&mut bench);
+        assert!(!first && second && (40..80).contains(&frame.0), "it played: stop and again, {frame:?}");
+        bench.key(Modifiers::NONE, Key::Space);
+        assert!(!bench.window().desk.app.session.playing);
+    }
+}

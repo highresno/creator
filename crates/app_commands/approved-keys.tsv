@@ -7,6 +7,7 @@ media	Ctrl+Space Space	Search media
 *	Ctrl+Z	Take back the last thing done, in any panel
 *	Ctrl+Shift+Z	Do it again, in the same order
 *	Space	Play / stop
+*	Space Space	While it plays: again from where he started it
 nodes	Shift+A	Search nodes and groups
 timeline	Shift+A	Search the values and effects of the selected layers
 timeline	Shift+Enter	In the value search: pick and keep the list open

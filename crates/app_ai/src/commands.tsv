@@ -414,6 +414,7 @@ time.next_frame	yes
 time.play	no	only he watches it play. Look at frames with the tool look
 time.prev_edge	yes
 time.prev_frame	yes
+time.replay	no	only he watches it play. Look at frames with the tool look
 time.set_end	yes
 time.set_start	yes
 time.start	yes
