@@ -66,5 +66,5 @@ fn a_scene_inside_a_comp_in_another_rate_is_found() {
     });
     let all = runs(store.project(), comp, span(0, 100));
     // One second of 25 is one second of 23.976: the frame that begins just after it is not seen.
-    assert_eq!((all[0].camera(), all[0].ranges()), (Some("Low"), vec![1..=24]));
+    assert_eq!((all[0].camera(), all[0].ranges()), (Some("Low"), std::iter::once(1..=24).collect()));
 }
