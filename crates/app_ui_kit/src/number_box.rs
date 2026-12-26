@@ -67,7 +67,9 @@ impl NumberBox<'_> {
         if response.clicked() || Tabbed::comes_to(ui, id, rect, &words()) {
             ui.ctx().data_mut(|d| d.insert_temp(id, words()));
         }
-        let change = self.scrub(ui, &response);
+        // The mark of a slider goes as far as the pointer does. It is two points wide itself.
+        let wide = self.slider.then(|| f64::from(slider_line(rect).width()) - f64::from(MARK));
+        let change = self.scrub(ui, &response, wide);
         let slider = self.slider;
         let plain = if slider { Color32::TRANSPARENT } else { tokens::surface_raised() };
         ui.painter().rect_filled(rect, tokens::RADIUS, fill(response.hovered(), plain));
@@ -128,8 +130,9 @@ impl NumberBox<'_> {
         )
     }
 
-    /// The drag, also by something else than the box: its name.
-    pub(crate) fn scrub(&self, ui: &Ui, response: &Response) -> Change {
+    /// The drag, also by something else than the box: its name. `wide` = how far it is from one end of a slider to the
+    /// other.
+    pub(crate) fn scrub(&self, ui: &Ui, response: &Response, wide: Option<f64>) -> Change {
         // From where it was when the drag began, where it is now before it is rounded, and whether it has moved.
         let id = response.id.with("drag");
         if response.drag_started_by(egui::PointerButton::Primary) {
@@ -148,9 +151,13 @@ impl NumberBox<'_> {
                 (true, false) => Change::LetGo,
             };
         }
-        let raw =
-            numbers::dragged(raw, f64::from(pointer::pulled_sideways(ui, response)), self.spec, keys::fine(ui.ctx()));
-        let to = numbers::rounded(raw, self.spec, keys::in_steps(ui.ctx()));
+        let (by, fine) = (f64::from(pointer::pulled_sideways(ui, response)), keys::fine(ui.ctx()));
+        let raw = match (wide.filter(|w| *w > 0.0), self.spec.min.zip(self.spec.max)) {
+            // Past the end too: when he comes back, the mark waits until the pointer is over it again.
+            (Some(wide), Some((min, max))) => raw + by * (max - min) / wide * if fine { 0.1 } else { 1.0 },
+            _ => numbers::dragged(raw, by, self.spec, fine),
+        };
+        let to = numbers::rounded(self.spec.held(raw), self.spec, keys::in_steps(ui.ctx()));
         let moved = moved || to != start;
         ui.ctx().data_mut(|d| d.insert_temp(id, (start, raw, moved)));
         if moved { Change::Dragged(to - start) } else { Change::Nothing }
@@ -231,11 +238,17 @@ pub fn new_panel(ctx: &Context) {
     Tabbed::change(ctx, |t| (t.last, t.goes_on) = (None, false));
 }
 
+/// How wide the violet mark is.
+const MARK: f32 = 2.0;
+
+fn slider_line(rect: Rect) -> Rect {
+    Rect::from_min_max(pos2(rect.left() + 5.0, rect.bottom() - 4.0), pos2(rect.right() - 5.0, rect.bottom() - 3.0))
+}
+
 /// A line with a tick for every tenth, a taller one in the middle, and the violet mark.
 fn ruler(ui: &Ui, rect: Rect, along: f64) {
     let painter = ui.painter();
-    let line =
-        Rect::from_min_max(pos2(rect.left() + 5.0, rect.bottom() - 4.0), pos2(rect.right() - 5.0, rect.bottom() - 3.0));
+    let line = slider_line(rect);
     painter.rect_filled(line, tokens::SQUARE, tokens::BORDER_CONTROL);
     for tenth in 0..=10u8 {
         let x = line.left() + (line.width() - 1.0) * f32::from(tenth) / 10.0;
@@ -243,7 +256,7 @@ fn ruler(ui: &Ui, rect: Rect, along: f64) {
         let tick = Rect::from_min_max(pos2(x, line.bottom() - tall), pos2(x + 1.0, line.bottom()));
         painter.rect_filled(tick, tokens::SQUARE, tokens::BORDER_CONTROL);
     }
-    let x = line.left() + (line.width() - 2.0) * along.clamp(0.0, 1.0) as f32;
-    let mark = Rect::from_min_size(pos2(x, line.bottom() - 9.0), vec2(2.0, 9.0));
+    let x = line.left() + (line.width() - MARK) * along.clamp(0.0, 1.0) as f32;
+    let mark = Rect::from_min_size(pos2(x, line.bottom() - 9.0), vec2(MARK, 9.0));
     painter.rect_filled(mark, tokens::SQUARE, tokens::accent());
 }

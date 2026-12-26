@@ -259,6 +259,30 @@ impl Rows {
     }
 }
 
+/// How high the rows of values under a track are together, and how many layers it has when it is open.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Under {
+    pub values: f32,
+    pub layers: usize,
+}
+
+impl Under {
+    pub fn of(list: &[Holds], number: usize) -> Self {
+        let own = || list.iter().filter(|h| h.number() == number);
+        Self {
+            values: own().filter(|h| matches!(h, Holds::Values { .. })).map(|h| h.height(0.0)).sum(),
+            layers: own().filter(|h| matches!(h, Holds::Layer { .. })).count(),
+        }
+    }
+
+    /// How much higher that makes the track.
+    pub fn height(self, row: f32) -> f32 {
+        let (head, layer) = (tokens::HEAD_ROW.min(row), Holds::layer_height(row));
+        let opened = if self.layers > 0 { head + self.layers as f32 * layer - row } else { 0.0 };
+        self.values + opened
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

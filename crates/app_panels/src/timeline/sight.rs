@@ -4,11 +4,11 @@
 use super::covered::{Piece, pieces, runs};
 use super::rows::{Holds, Row, Rows, is_unfolded};
 use super::view::View;
-use super::{cutout_rows, time_row, volume, ways};
+use super::{cutout_rows, fades, time_row, volume, ways};
 use app_commands::cuts::{Becomes, Cut, End};
 use app_commands::eases::has_a_way;
 use app_commands::value_rows::{ValueRow, has_speaker};
-use app_commands::{App, Gap, Mode, OnTime, drawings_on};
+use app_commands::{App, Gap, Mode, OnFade, OnTime, drawings_on};
 use app_project::{Address, Comp, Key, KeyId, Layer, LayerId, Marker, MarkerId, Project, Prop, Span, Thing, TrackId};
 use app_time::Frame;
 use app_ui_kit::paint::{dashes, hairline};
@@ -26,6 +26,8 @@ pub struct Clip {
     pub is_first: bool,
     /// How much of its lower edge shows what lies under it.
     pub low: f32,
+    /// How much of its start is the end of another clip that goes over into it.
+    pub into: f32,
     pub picked: bool,
     pub active: bool,
     pub locked: bool,
@@ -99,6 +101,8 @@ pub enum Hit {
         frame: Frame,
     },
     End(LayerId, End),
+    /// A handle of a fade.
+    Fade(OnFade),
     Clip(LayerId),
     /// The number of clips under another one.
     Pile(TrackId),
@@ -154,6 +158,7 @@ impl Sight {
                     ends: [true; 2],
                     is_first: true,
                     low: 0.0,
+                    into: 0.0,
                     picked: app.session.picked.contains(&layer.id),
                     active: app.session.active == Some(layer.id),
                     locked: track.locked,
@@ -179,6 +184,15 @@ impl Sight {
         for (span, parts) in runs(&pieces) {
             let Some(clip) = parts.first().and_then(|p| on.get(p.top)) else { continue };
             let rect = self.across(span, clip.rect);
+            // What goes over into it is seen as that, and not as something that is hidden.
+            let cross = self.comp.cross_into(&clip.layer).filter(|c| c.span.start == span.start);
+            let into = cross.map_or(0.0, |c| self.at(c.span.end) - rect.left());
+            let from = cross.and_then(|c| on.iter().position(|o| o.layer.id == c.from));
+            let hides = |p: &Piece| Piece {
+                under: p.under.iter().copied().filter(|i| Some(*i) != from).collect(),
+                ..p.clone()
+            };
+            let parts = &parts.iter().map(hides).collect::<Vec<_>>()[..];
             let low = if parts.iter().any(|p| !p.under.is_empty()) {
                 (rect.height() * tokens::UNDER_MOST).min(tokens::UNDER).round()
             } else {
@@ -188,7 +202,7 @@ impl Sight {
                 let (at, own) = (seen_end(&on, clip, end), if end == End::Start { span.start } else { span.end });
                 at == own
             });
-            self.clips.push(Clip { rect, ends, is_first: seen.insert(clip.layer.id), low, ..clip.clone() });
+            self.clips.push(Clip { rect, ends, is_first: seen.insert(clip.layer.id), low, into, ..clip.clone() });
             for piece in parts {
                 let Some(under) = piece.under.first().and_then(|i| on.get(*i)) else { continue };
                 let rect = self.across(piece.span, rect);
@@ -325,6 +339,9 @@ impl Sight {
         }
         if let Some(pile) = self.piles.iter().find(|p| p.rect.contains(at)) {
             return Hit::Pile(pile.track);
+        }
+        if let Some(on) = fades::hit(app, self, at) {
+            return Hit::Fade(on);
         }
         if let Some(clip) = self.clip_at(at) {
             if clip.locked {

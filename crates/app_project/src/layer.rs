@@ -1,6 +1,6 @@
 use crate::content::Trace;
 use crate::schema::{self, ParamSpec};
-use crate::{ClipTime, CompId, Items, LayerId, Marker, MediaId, Name, ParamSet, TrackId};
+use crate::{ClipTime, CompId, Fades, Items, LayerId, Marker, MediaId, Name, ParamSet, TrackId};
 use app_time::{Fps, Frame};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -157,6 +157,9 @@ pub struct Layer {
     /// Only the sound is off.
     #[serde(default)]
     pub sound_off: bool,
+    /// How it comes and goes. Read them with `Layer::fades_now` and `Comp::faded`.
+    #[serde(default, skip_serializing_if = "Fades::is_none")]
+    pub fades: Fades,
     pub params: ParamSet,
     /// Effects, shapes, animators.
     #[serde(default, skip_serializing_if = "Items::is_empty")]

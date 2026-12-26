@@ -14,6 +14,11 @@ pub fn commands() -> Vec<Command> {
     vec![
         part("part.reset", can_reset, reset),
         part("part.duplicate", some_part, duplicate),
+        Command::new("part.copy", Need::Check(some_effect), ActsOn::NotLayers, |app| {
+            app.copy_effects();
+            Ok(())
+        }),
+        Command::new("part.paste", Need::Check(App::can_paste_effects), ActsOn::AllSelected, App::paste_effects),
         part("part.mute", some_part, |app| {
             // Any one on = turn all off, so they always end up the same.
             let all = picked(app);

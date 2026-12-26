@@ -88,7 +88,7 @@ pub(super) fn at_rest(ui: &Ui, desk: &mut Desk, at: &Address, (field, id): (Rect
             ui.painter().rect_filled(line, tokens::SQUARE, color);
         }
         let spec = spec(number);
-        let change = box_of(number, &spec).scrub(ui, &response);
+        let change = box_of(number, &spec).scrub(ui, &response, None);
         took(ui.ctx(), desk, at, code, (i, id), change);
         clicked |= response.clicked();
     }
@@ -120,7 +120,7 @@ pub(super) fn rows(ui: &mut Ui, desk: &mut Desk, at: &Address, (place, id): (Rec
         // By its name too, as every number.
         let by_name = ui.interact(label, id.with("name"), Sense::drag());
         let by_name = by_name.on_hover_and_drag_cursor(CursorIcon::ResizeHorizontal);
-        let pulled = box_of(number, &spec).scrub(ui, &by_name);
+        let pulled = box_of(number, &spec).scrub(ui, &by_name, None);
         let change = if change == Change::Nothing && response.is_some() { pulled } else { change };
         if !locked {
             took(ui.ctx(), desk, at, code, (i, id), change);

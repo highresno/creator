@@ -221,10 +221,15 @@ fn mix(desk: &Desk, item: &Item) -> Option<f64> {
 
 /// Groups of commands with a line between them. What takes the part away comes last.
 fn menu_on(family: Family) -> &'static [&'static [&'static str]] {
-    if family == Family::Shape { SHAPE_MENU } else { MENU }
+    match family {
+        Family::Shape => SHAPE_MENU,
+        Family::Effect => EFFECT_MENU,
+        _ => MENU,
+    }
 }
 
 const MENU: &[&[&str]] = &[&["part.reset"], NAME_AND_PLACE, &["part.delete"]];
+const EFFECT_MENU: &[&[&str]] = &[&["part.reset"], &["part.copy", "part.paste"], NAME_AND_PLACE, &["part.delete"]];
 const SHAPE_MENU: &[&[&str]] = &[&["part.reset"], NAME_AND_PLACE, mask::ON_SHAPES, &["part.delete"]];
 const NAME_AND_PLACE: &[&str] = &["effect_name.rename", "part.duplicate", "part.move_up", "part.move_down"];
 

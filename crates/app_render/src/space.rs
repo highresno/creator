@@ -56,7 +56,7 @@ impl Stage<'_> {
         (comp, moment, view, focus): (&Comp, Moment, &View, Option<&Focus>),
         board: &Board<'_>,
     ) -> Option<Standing> {
-        let opacity = self.opacity(layer, moment);
+        let opacity = self.opacity(comp, layer, moment);
         if opacity <= 0.0 {
             return None;
         }

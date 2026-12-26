@@ -175,6 +175,8 @@ const SCENES: &[Scene] = &[
     ("the first of two effects picked", &["layer.new_solid", "effect.gaussian_blur", "effect.gaussian_blur"], |a| {
         a.session.parts = [a.selected()[0].items.of(Family::Effect)[0].id].into();
     }),
+    ("an effect copied", &["layer.new_solid", "effect.gaussian_blur", "part.copy", "part.delete"], |_| {}),
+    ("two clips in a row", &["layer.new_solid", "fade.in"], |a| a.razor(&a.targets(), Frame(50)).unwrap()),
     ("value under the pointer", THREE, |a| point_at(a, "rotation")),
     ("value copied", THREE, |a| {
         point_at(a, "opacity");
@@ -604,7 +606,7 @@ fn look(app: &App) -> Seen {
             app.requests.len() + app.file_requests.len() + app.notices.len(),
             app.scenes.asked() + app.cutouts.asked()
         ),
-        format!("{:?}", app.copied_clips),
+        format!("{:?} {:?}", app.copied_clips, app.copied_effects),
         format!("{:?} {:?} {:?}", app.copied_keys, app.copied_eases, app.shelf.eases),
         format!("{:?}", app.searches),
         format!("{:?}", app.films.all().iter().map(|f| (&f.path, &f.progress)).collect::<Vec<_>>()),
@@ -700,7 +702,7 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
             keep(a);
             pick_in_library(a);
         }),
-        (&four("layer.new_solid"), nothing, &["time.next_frame"], nothing),
+        (&four("layer.new_solid"), nothing, &["time.next_frame", "fade.in"], nothing),
         (&four("layer.new_solid"), nothing, &["key.position"], |a| {
             pick_keys_of_position(a);
             run(a, "key.copy");
@@ -712,7 +714,7 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
         (&["comp.new"], |a| add_cutouts(a, 4), &[], nothing),
         (&["comp.new"], |a| add_cutouts(a, 4), &["cutout.lock"], nothing),
         (&["comp.new"], |a| add_timed(a, 4), &["speed.jump"], point_at_the_jump),
-        (&four("layer.new_solid"), nothing, &[], nothing),
+        (&four("layer.new_solid"), nothing, &["effect.gaussian_blur", "part.copy"], nothing),
         (
             &four("layer.new_solid"),
             nothing,

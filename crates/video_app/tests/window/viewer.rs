@@ -221,7 +221,7 @@ fn guides_have_an_opacity_and_a_colour_and_backspace_puts_them_back() {
     };
     bench.drag([1150.0, 445.0], [1100.0, 445.0]);
     let (seen, _) = look(&mut bench);
-    assert!(seen > 0.5 && seen < 0.95, "{seen}");
+    assert!(seen > 0.4 && seen < 0.6, "{seen}");
     bench.press(1178.0, 480.0);
     bench.picture("viewer_guide_color");
     bench.key(Modifiers::NONE, Key::Escape);

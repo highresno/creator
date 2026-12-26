@@ -4,6 +4,9 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-26 | Fades belong to the ends of a clip: a round handle in each upper corner, a small one that bends the line, a diamond at a cut where two clips go over into each other. The sound goes along. Fade in, Fade out, Crossfade and Remove fades are in the menu on a clip and in the search | He tried it outside the app and said yes (report 209). Opacity keys stayed behind when he trimmed | yes |
+| 2026-12-26 | The mark of a slider follows the pointer: 30 points of drag moves it 30. Shift is still fine | He said yes to it on a card. It moved less than half as far (report 185) | yes |
+| 2026-12-26 | Copy effect and Paste effect are in the menu of an effect and in the search, for all picked layers. Keyframes stay as far from the start of the clip | He said yes to it on a card. The effect had to be made again on each layer (report 186) | yes |
 | 2026-12-26 | With Selection a drag on a vector layer that has one shape moves the layer, so its anchor comes along. The handles then scale the shape around that anchor, and turn the layer. The same when all its shapes are picked. The prototype moved the shape inside the layer, and the anchor stayed behind | He asked for it, chose both on cards and pressed Bygg | yes |
 | 2026-12-26 | With several shapes and none picked the drag moves the layer. A click picks a shape, and then only that one is moved | What has the box around it is what moves. He read it in the summary and pressed Bygg | yes |
 | 2026-12-26 | The anchor of a vector layer stays in the middle of its shapes when one is moved, drawn, deleted or gets other numbers. Not when he has moved the anchor, or when the layer or a shape has keys, drivers or code on its place | As a text does. He pressed Bygg | yes |

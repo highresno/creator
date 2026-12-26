@@ -4,7 +4,7 @@ use super::{Done, Given, When, Work, said};
 use crate::refs::written;
 use app_commands::{NewLayer, NewText, add_media_layer, add_new_layer, place_text};
 use app_project::{
-    AnyId, ClipTime, ColorView, CompId, CopyTo, LABEL_COLORS, LayerId, LayerKind, Name, Span, Thing, TrackId,
+    AnyId, ClipTime, ColorView, CompId, CopyTo, End, LABEL_COLORS, LayerId, LayerKind, Name, Span, Thing, TrackId,
 };
 use app_time::{Fps, Frame};
 use serde::Deserialize;
@@ -75,6 +75,9 @@ pub struct SetLayer {
     layer: String,
     muted: Option<bool>,
     sound_off: Option<bool>,
+    /// In seconds.
+    fade_in: Option<f64>,
+    fade_out: Option<f64>,
     color: Option<String>,
     /// The seconds from the start of the clip, the second of its film that is seen then, and for how many seconds the
     /// speed goes over softly.
@@ -456,6 +459,12 @@ impl SetLayer {
         layer.sound_off = self.sound_off.unwrap_or(layer.sound_off);
         if let Some(color) = color {
             layer.color = color;
+        }
+        let fps = work.edit.project().fps_of(Thing::Layer(id)).ok_or("the layer is gone")?;
+        for (end, seconds) in [(End::Start, self.fade_in), (End::Finish, self.fade_out)] {
+            if let Some(seconds) = seconds {
+                work.edit.set_fade(id, end, fps.frame_at(seconds.clamp(0.0, 1e6))).map_err(said)?;
+            }
         }
         self.time.as_deref().map_or(Ok(()), |time| give_time(work, id, time))
     }

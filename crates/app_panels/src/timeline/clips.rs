@@ -1,12 +1,13 @@
 //! The clips and what is on them.
 
-use super::markers;
 use super::rows::Holds;
 use super::ruler::ticks;
 use super::sight::{Clip, Hit, Sight};
 use super::time_row;
 use super::waves::{self, Look};
+use super::{fades, markers};
 use crate::thumb::thumb;
+use app_commands::OnFade;
 use app_commands::cuts::End;
 use app_project::{Address, Key, KeyId, Layer, LayerKind, Project, Span, Thing};
 use app_time::{Fps, Frame};
@@ -33,6 +34,8 @@ pub struct Lit {
     pub line: Option<(Address, Frame)>,
     /// What is under the pointer in the row with the time of a clip.
     pub time: Option<Hit>,
+    /// The handle of a fade under the pointer.
+    pub fade: Option<OnFade>,
     /// These show the time of their own source and not their name.
     pub ruled: BTreeSet<app_project::LayerId>,
 }
@@ -51,6 +54,7 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit)
     if matches!(layer.kind, LayerKind::Audio { .. } | LayerKind::Video { .. }) {
         waves::draw(ui, desk, sight, layer, rect.shrink(tokens::HAIRLINE), Look::OnClip);
     }
+    fades::on_clip(&seen, sight, clip);
     if lit.ruled.contains(&layer.id) {
         source_ruler(&seen, sight, layer, rect);
     } else {
@@ -187,7 +191,7 @@ const SIGNS: f32 = tokens::SPACE_1 + tokens::HAIRLINE;
 /// sound: its waveform is on the clip.
 pub fn thumb_place(clip: &Clip, row: f32) -> Option<Rect> {
     let signs = if clip.layer.parent.is_some() { 2.0 } else { 1.0 };
-    let left = clip.rect.left() + SIGNS + signs * (tokens::ICON_SMALL + tokens::SPACE_2);
+    let left = clip.rect.left() + clip.into + SIGNS + signs * (tokens::ICON_SMALL + tokens::SPACE_2);
     let side = (tokens::CONTROL * row / tokens::TRACK).min(clip.rect.height() - clip.low - 2.0 * tokens::HAIRLINE);
     let middle = clip.rect.center().y - clip.low / 2.0;
     let place = Rect::from_min_size(pos2(left, middle - side / 2.0), vec2(side, side));
@@ -206,7 +210,7 @@ fn contents(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, shade: imp
     let (rect, layer) = (clip.rect.with_max_y(clip.rect.bottom() - clip.low), &clip.layer);
     let middle = rect.center().y;
     let kind = format!("command.media.{}", layer.kind.code());
-    let mut left = rect.left() + SIGNS;
+    let mut left = rect.left() + clip.into + SIGNS;
     app_ui_kit::panel::inside(ui, rect, "contents", |ui| {
         for sign in [Some(kind.as_str()), layer.parent.map(|_| "command.layer.parent")].into_iter().flatten() {
             let at = pos2(left + tokens::ICON_SMALL / 2.0, middle);

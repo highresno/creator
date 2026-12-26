@@ -52,8 +52,8 @@ pub(super) fn number(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, part: Part
 pub(super) fn by_name(ui: &Ui, desk: &mut Desk, field: &Field<'_>, response: Response) -> Response {
     let response = response.on_hover_and_drag_cursor(CursorIcon::ResizeHorizontal);
     if let Some(shown) = now(desk, field.at).and_then(|v| Part::Whole.read(&v)) {
-        let change =
-            NumberBox { shown, spec: field.spec, unit: "", slider: false, read: None, ink: None }.scrub(ui, &response);
+        let change = NumberBox { shown, spec: field.spec, unit: "", slider: false, read: None, ink: None }
+            .scrub(ui, &response, None);
         took(ui, desk, field, Part::Whole, change, &|_| None);
     }
     response

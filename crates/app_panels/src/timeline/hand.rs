@@ -1,13 +1,14 @@
 //! What he is doing with the pointer among the clips: from the press, or from a command, until it is kept or dropped.
 //! Everything is counted from where it began, so nothing is lost on the way.
 
+use super::found::{in_box, nearer_end, razor};
 use super::rows::Rows;
 use super::sight::{Hit, Sight};
 use super::view::nearest;
-use super::{cutout_rows, time_row, volume};
+use super::{cutout_rows, fades, time_row, volume};
 use app_commands::cuts::{Becomes, Cut, End, at_source_end, plan};
 use app_commands::{App, Clip, OnTime, Picked, PickedKey, Shift, Snap, TimelineTool, best_snap};
-use app_project::{Address, Axis, Key, KeyId, LayerId, MarkerId, Span, Thing};
+use app_project::{Address, Axis, KeyId, LayerId, MarkerId, Span, Thing};
 use app_time::Frame;
 use app_ui_kit::modal::{Modal, Step};
 use app_ui_kit::{Context, Desk, PointerButton, Pos2, Rect, carry, keys, tokens};
@@ -40,6 +41,8 @@ pub enum Doing {
     },
     /// Something in the row with the time of a clip.
     Time(time_row::Grip),
+    /// A handle of a fade.
+    Fade(fades::Grip),
     /// `far` = pixels from the playhead to where he began.
     Scale {
         keys: Vec<PickedKey>,
@@ -384,6 +387,7 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
     let before = app.all_picked();
     let was_picked = match &hit {
         Hit::Clip(l) | Hit::End(l, _) => app.session.picked.contains(l),
+        Hit::Fade(on) => fades::layers(*on).any(|l| app.session.picked.contains(&l)),
         Hit::Key { key, .. } => app.session.keys.contains(key),
         Hit::Marker(m) | Hit::MarkerEnd(m) => app.session.timeline.markers.contains(m),
         Hit::Way { keys, .. } => keys.iter().all(|k| app.session.keys.contains(k)),
@@ -408,7 +412,7 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
     // With Ctrl a drag draws a box, so a press has not picked anything yet. From an end or a marker it snaps.
     let (ctrl, beside) =
         (keys::in_steps(ctx), matches!(hit, Hit::Way { .. } | Hit::Row(_) | Hit::Gap(_) | Hit::Nothing));
-    let boxes = beside || ctrl && !matches!(hit, Hit::End(..) | Hit::Marker(_) | Hit::MarkerEnd(_));
+    let boxes = beside || ctrl && !matches!(hit, Hit::End(..) | Hit::Fade(_) | Hit::Marker(_) | Hit::MarkerEnd(_));
     if !was_picked && !boxes && !ctrl {
         pick(app, &hit, more);
         cutout_rows::pick_effect(app, sight, at);
@@ -420,6 +424,7 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
             let layers = if app.session.picked.contains(layer) { app.targets() } else { vec![*layer] };
             Doing::Cut { layers, cut: Cut::Trim(*end), plan: Vec::new(), held: *layer, stopped: Vec::new() }
         }
+        Hit::Fade(on) => Doing::Fade(fades::take(app, sight, *on, at)?),
         Hit::Key { key, .. } => match volume::point(app, sight, at, *key) {
             Some(grip) => Doing::Points { keys: app.picked_keys(), grip },
             None => Doing::Keys(app.picked_keys()),
@@ -449,6 +454,7 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
 fn pick(app: &mut App, hit: &Hit, more: bool) {
     match hit {
         Hit::Clip(l) | Hit::End(l, _) => app.pick_one(Some(*l), more),
+        Hit::Fade(on) => app.pick_one(fades::layers(*on).next(), more),
         Hit::Key { layer, key, .. } => app.pick_key(*layer, *key, more),
         Hit::Fix { layer, keys, .. } => {
             for (n, key) in keys.iter().enumerate() {
@@ -543,32 +549,6 @@ fn tool_press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2, tool: Tim
     made(Some(Doing::Cut { layers: app.targets(), cut, plan: Vec::new(), held: clip.layer.id, stopped: Vec::new() }))
 }
 
-/// The end an edit tool takes.
-pub fn nearer_end(sight: &Sight, span: Span, x: f32) -> End {
-    let at = sight.frame(x);
-    if at - (span.start.0 as f64) < span.end.0 as f64 - at { End::Start } else { End::Finish }
-}
-
-/// Where the razor cuts, and which clips: all of the picked ones when it is one of them, with Shift every clip there.
-pub fn razor(ctx: &Context, app: &App, sight: &Sight, at: Pos2) -> Option<(Frame, Vec<LayerId>)> {
-    let mut frame = nearest(sight.frame(at.x));
-    if keys::in_steps(ctx)
-        && let Some((_, to)) = best_snap(&[frame], &app.snap_targets(|_| true), sight.frames(tokens::SNAP))
-    {
-        frame = to;
-    }
-    let clip = sight.clip_at(at).map(|c| c.layer.id);
-    let wanted = |id: LayerId| match clip {
-        _ if keys::fine(ctx) => true,
-        Some(clip) if app.session.picked.contains(&clip) => app.session.picked.contains(&id),
-        clip => clip == Some(id),
-    };
-    let inside = |c: &&super::sight::Clip| c.layer.span.has_inside(frame);
-    let cut: Vec<_> = sight.layers.iter().filter(|c| !c.locked && wanted(c.layer.id)).filter(inside).collect();
-    let hit = keys::fine(ctx) || cut.iter().any(|c| Some(c.layer.id) == clip);
-    (hit && !cut.is_empty()).then(|| (frame, cut.iter().map(|c| c.layer.id).collect()))
-}
-
 impl Going {
     fn new(doing: Doing, sight: &Sight, at: Pos2, held: Option<Span>, modal: Option<Modal>) -> Self {
         let (frame, number) = (sight.frame(at.x), sight.number_at(at.y).unwrap_or(0));
@@ -641,6 +621,12 @@ impl Going {
                 self.looked.get_or_insert(app.session.frame);
                 grip.pull(ctx, app, sight, at, [at.x - sight.x(self.frame), at.y - began])
             }
+            Doing::Fade(grip) => {
+                let by = if keys::fine(ctx) { nearest(far * 0.1) } else { by };
+                let done = grip.pull(app, sight, at, by);
+                self.info = grip.words(app);
+                done
+            }
             Doing::Scale { keys: picked, far } => {
                 let now = (at.x - sight.at(app.session.frame)) / *far;
                 let steps = if keys::in_steps(ctx) { 10.0 } else { 100.0 };
@@ -676,7 +662,10 @@ impl Going {
             }
         };
         self.stops = self.what_stops(app, Shift { by, up });
-        if !matches!(self.doing, Doing::Scale { .. } | Doing::Line { .. } | Doing::Time(_) | Doing::Box { .. }) {
+        if !matches!(
+            self.doing,
+            Doing::Scale { .. } | Doing::Line { .. } | Doing::Time(_) | Doing::Fade(_) | Doing::Box { .. }
+        ) {
             self.info = self.words(by);
         }
         desk.check(done);
@@ -730,6 +719,7 @@ impl Going {
             Doing::Keys(keys) | Doing::Points { keys, .. } => keys.iter().map(|k| k.frame).collect(),
             Doing::Markers(_) => vec![held.start, held.end],
             Doing::Stretch(_) => vec![held.end],
+            Doing::Fade(grip) => grip.held.into_iter().collect(),
             Doing::Cut { cut, .. } => match cut {
                 Cut::Trim(End::Start) | Cut::Ripple(End::Start) | Cut::Roll(End::Start) => vec![held.start],
                 Cut::Trim(End::Finish) | Cut::Ripple(End::Finish) | Cut::Roll(End::Finish) => vec![held.end],
@@ -771,22 +761,4 @@ impl Going {
         };
         desk.check(done);
     }
-}
-
-/// The clips a box touches, and the keys in it: on the rows of values, and the drawings on paint clips.
-fn in_box(sight: &Sight, drawn: Rect) -> (Vec<LayerId>, Vec<(LayerId, KeyId)>) {
-    let clips = sight.layers.iter().filter(|c| !c.locked && c.rect.intersects(drawn)).map(|c| c.layer.id);
-    let flat = sight.values().filter(|(_, at, strip)| {
-        drawn.y_range().contains(strip.center().y) && !sight.lines().any(|(_, line, _)| line == *at)
-    });
-    let rows = flat.map(|(clip, at, _)| (clip, sight.keys(clip, at)));
-    let on_lines = sight.lines().filter(|(clip, ..)| !clip.locked).flat_map(|(clip, at, strip)| {
-        let inside = move |k: &&Key| drawn.contains(volume::place(sight, k, strip));
-        sight.keys(clip, at).iter().filter(inside).map(|k| (clip.layer.id, k.id))
-    });
-    let own = sight.layers.iter().filter(|c| c.rect.intersects(drawn)).map(|c| (c, sight.drawings(&c.layer)));
-    let inside = |k: &&Key| drawn.x_range().contains(sight.at(k.frame));
-    let keys = rows.chain(own).filter(|(clip, _)| !clip.locked);
-    let keys = keys.flat_map(|(clip, all)| all.iter().filter(inside).map(|k| (clip.layer.id, k.id)));
-    (clips.collect(), keys.chain(on_lines).collect())
 }

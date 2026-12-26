@@ -308,6 +308,18 @@ pub const EASE_WIDE: f32 = 420.0;
 /// How far from the end of a clip he takes hold of it: on the clip, and beside it.
 pub const TRIM_HIT: f32 = 14.0;
 pub const TRIM_BESIDE: f32 = 8.0;
+/// The round handle that makes a fade longer and the small one that bends its line, how far they are from the edges, and
+/// how near the pointer takes them. In a lower or narrower clip there are none.
+pub const FADE_HANDLE: f32 = 9.0;
+pub const FADE_BEND: f32 = 6.0;
+pub const FADE_INSET: f32 = 8.0;
+pub const FADE_HIT: f32 = 7.0;
+pub const FADE_LEAST: [f32; 2] = [40.0, 26.0];
+/// A shorter one has no handle on its line.
+pub const FADE_BENDS: f32 = 30.0;
+/// How dark it is over the line of a fade, and where two clips go over into each other.
+pub const FADE_SHADE: f32 = 0.68;
+pub const CROSS_SHADE: f32 = 0.45;
 pub const TIME_MARGIN: f32 = 24.0;
 pub const KEY_SIZE: f32 = 9.0;
 pub const KEY_SIZE_SUM: f32 = 8.0;

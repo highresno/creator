@@ -56,6 +56,9 @@ impl App {
         if let Some((layer, on)) = pointed.time {
             return self.reset_pointed_time(layer, on);
         }
+        if let Some(on) = pointed.fade {
+            return self.clear_fade(on);
+        }
         let Some(at) = pointed.value else { return Ok(()) };
         match pointed.line {
             Some(OnLine::Point(key)) => self.reset_points(&at, key),

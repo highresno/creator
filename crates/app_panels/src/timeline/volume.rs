@@ -229,14 +229,20 @@ pub fn says(ui: &Ui, desk: &Desk, sight: &Sight, hand: &Hand, lit: &Lit) {
             _ => None,
         },
     };
-    let (Some(now), Some(pointer)) = (now, ui.ctx().pointer_latest_pos()) else { return };
-    let words = format!("{} {}", number(now), app_labels::text("unit.decibel"));
+    if let Some(now) = now {
+        beside_pointer(ui, &format!("{} {}", number(now), app_labels::text("unit.decibel")));
+    }
+}
+
+/// What he drags, in numbers beside the pointer.
+pub fn beside_pointer(ui: &Ui, words: &str) {
+    let Some(pointer) = ui.ctx().pointer_latest_pos() else { return };
     let [right, down] = tokens::BESIDE_POINTER;
     let inside = ui.clip_rect().shrink2(vec2(right, tokens::TAG / 2.0));
     if !inside.is_positive() {
         return;
     }
-    tag(ui.painter(), inside.clamp(pointer + vec2(right, down)), &words);
+    tag(ui.painter(), inside.clamp(pointer + vec2(right, down)), words);
 }
 
 #[cfg(test)]

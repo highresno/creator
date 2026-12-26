@@ -5,8 +5,8 @@ use super::sources::sources_of;
 use super::stack::Lands;
 use crate::refs::Refs;
 use crate::{
-    Address, CompId, EditError, Eval, Home, ItemId, Items, Layer, LayerId, LayerKind, Mask, ParamSet, Project, Prop,
-    Thing, TrackId,
+    Address, CompId, EditError, Eval, Family, Home, ItemId, Items, Layer, LayerId, LayerKind, Mask, ParamSet, Project,
+    Prop, Thing, TrackId,
 };
 use app_time::Frame;
 use std::collections::{BTreeMap, BTreeSet};
@@ -279,6 +279,49 @@ impl Edit<'_> {
         list.insert(at, copy);
         self.file(new, Home::Holder(holder));
         Ok(new)
+    }
+
+    /// Effects of a layer in `from`, an earlier state of this project, at the end of those on another layer. Their
+    /// keyframes are as far from the start of the clip as they were. What they point at that is gone, or is a layer or a
+    /// mask of another comp, is let go.
+    pub fn paste_effects(
+        &mut self,
+        from: &Project,
+        layer: LayerId,
+        effects: &[ItemId],
+        to: LayerId,
+    ) -> Result<Vec<ItemId>, EditError> {
+        let gone = EditError::Missing("the layer");
+        let was = from.layer(layer).ok_or(gone.clone())?;
+        let by = self.project.layer(to).ok_or(gone)?.span.start - was.span.start;
+        let mut new_ids: BTreeMap<Thing, Thing> = BTreeMap::from([(Thing::Layer(layer), Thing::Layer(to))]);
+        let mut copies: Vec<_> =
+            was.items.of(Family::Effect).iter().filter(|i| effects.contains(&i.id)).cloned().collect();
+        for copy in &mut copies {
+            let id = self.new_id();
+            new_ids.insert(Thing::Item(copy.id), Thing::Item(id));
+            copy.id = id;
+            self.renew_keys(&mut copy.params);
+            shift_keys(&mut copy.params, by);
+        }
+        let project = &*self.project;
+        let home = project.comp_of(Thing::Layer(to)).map(|c| c.id);
+        let far = |thing: Thing| {
+            let stays = || project.homes.contains_key(&thing.number()).then_some(thing);
+            new_ids.get(&thing).copied().or_else(stays)
+        };
+        let near = |thing: Thing| {
+            let is_here = project.comp_of(thing).is_some_and(|c| Some(c.id) == home);
+            (is_here || !matches!(thing, Thing::Layer(_) | Thing::Mask(_))).then_some(thing)
+        };
+        for copy in &mut copies {
+            copy.change_refs(&far);
+            change_values(&mut copy.params, &near);
+        }
+        let made: Vec<_> = copies.iter().map(|i| i.id).collect();
+        self.items(Thing::Layer(to))?.of_mut(Family::Effect).extend(copies);
+        made.iter().for_each(|id| self.file(*id, Home::Holder(Thing::Layer(to))));
+        Ok(made)
     }
 
     /// `after` is the rest of the same clip: what looks like chance in it goes on as it was.

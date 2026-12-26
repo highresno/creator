@@ -38,6 +38,9 @@ impl Rates {
 
     fn layer(self, layer: &mut Layer) {
         layer.span = self.span(layer.span);
+        for fade in [&mut layer.fades.start, &mut layer.fades.finish] {
+            fade.long = self.frame(fade.long);
+        }
         carry_markers(&mut layer.markers, &|f| self.frame(f));
         carry_params(&mut layer.params, &|f| self.frame(f));
         self.items(&mut layer.items);

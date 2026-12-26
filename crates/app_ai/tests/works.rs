@@ -426,3 +426,23 @@ fn a_clip_can_be_given_another_time_and_it_is_read_again_as_it_was_said() {
         assert!(said.unwrap_err().contains("time"));
     }
 }
+
+#[test]
+fn a_clip_can_be_faded_at_both_ends_in_seconds() {
+    let mut bench = Bench::new();
+    let request = bench.begin("Fade");
+    let made = bench.change(
+        request,
+        json!([
+            { "do": "add_comp", "name": "Inner", "size": [640, 360], "fps": 25, "length": 250, "as": "inner" },
+            { "do": "add_comp", "name": "Main", "size": [640, 360], "fps": 25, "length": 250, "as": "main" },
+            { "do": "add_layer", "from": "$inner", "comp": "$main", "start": 0, "end": 100, "as": "clip" }
+        ]),
+    );
+    let clip = Bench::made(&made.unwrap(), "clip");
+    bench.change(request, json!([{ "do": "set_layer", "layer": clip, "fade_in": 1.0, "fade_out": 2.0 }])).unwrap();
+    let now = bench.read(&clip);
+    assert_eq!([now["fade_in"].as_f64(), now["fade_out"].as_f64()], [Some(1.0), Some(2.0)]);
+    bench.change(request, json!([{ "do": "set_layer", "layer": clip, "fade_in": 0 }])).unwrap();
+    assert!(bench.read(&clip).get("fade_in").is_none());
+}

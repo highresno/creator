@@ -2,7 +2,7 @@
 
 use crate::common::{Files, SECONDS, Scene, content, missing, span};
 use app_audio::{BLOCK, MixInput, Mixer, Rate, Stereo};
-use app_project::{Address, ClipTime, Driver, Eval, Expression, Expressions, LayerKind, Name, Value};
+use app_project::{Address, ClipTime, Driver, End, Eval, Expression, Expressions, LayerKind, Name, Value};
 use app_time::{Fps, Frame};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -328,4 +328,32 @@ fn a_freeze_is_silent_and_neither_that_nor_a_jump_clicks() {
     // The tone itself goes up to 0.029 from one sample to the next.
     let most = sound.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
     assert!(most < 0.06, "{most}");
+}
+
+#[test]
+fn sound_fades_with_the_clip_and_goes_over_into_the_next() {
+    let mut s = Scene::new(FPS, 250);
+    let clip = s.sound("48000 one", span(0, 100));
+    s.edit(|e| {
+        e.set_fade(clip, End::Start, Frame(10))?;
+        e.set_fade(clip, End::Finish, Frame(20))
+    });
+    let input = s.input();
+    let plain = f64::from(mix(&input, 50 * F, 1)[0]);
+    assert!(plain.abs() > 0.1);
+    let at = |frame: i64| f64::from(mix(&input, frame * F, 1)[0]) / plain;
+    for (frame, loud) in [(0, 0.0), (5, 0.5), (10, 1.0), (80, 1.0), (90, 0.5), (99, 0.05)] {
+        assert!((at(frame) - loud).abs() < 1e-3, "{frame}: {}", at(frame));
+    }
+
+    let mut s = Scene::new(FPS, 250);
+    let [first, second] = [span(0, 50), span(50, 100)].map(|on| s.sound("48000 one", on));
+    s.edit(|e| {
+        let track = e.layer(first)?.track;
+        e.to_track(second, track)?;
+        e.layer(second)?.source_start = 1.0;
+        e.set_cross(first, second, Frame(20))
+    });
+    let middle = f64::from(mix(&s.input(), 50 * F, 1)[0]) / plain;
+    assert!((middle - 2.0 * 0.5_f64.sqrt()).abs() < 1e-3, "both are there with half the power: {middle}");
 }

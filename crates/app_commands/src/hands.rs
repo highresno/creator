@@ -1,6 +1,7 @@
 //! More than one can work in the app: he himself, and an AI he has asked. Each has their own comp, playhead, picked layers
 //! and clipboard, so nothing he looks at moves while an AI works.
 
+use crate::copied_effects::CopiedEffects;
 use crate::copied_keys::CopiedKeys;
 use crate::keys::Panel;
 use crate::timeline::{CopiedClips, Timeline};
@@ -23,6 +24,7 @@ pub struct Hands {
     tried: Option<Arc<Project>>,
     copied_clips: Option<CopiedClips>,
     copied_keys: Option<CopiedKeys>,
+    copied_effects: Option<CopiedEffects>,
 }
 
 impl App {
@@ -70,5 +72,6 @@ impl App {
     fn swap_copied(&mut self, hands: &mut Hands) {
         std::mem::swap(&mut self.copied_clips, &mut hands.copied_clips);
         std::mem::swap(&mut self.copied_keys, &mut hands.copied_keys);
+        std::mem::swap(&mut self.copied_effects, &mut hands.copied_effects);
     }
 }

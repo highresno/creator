@@ -7,12 +7,7 @@ use app_time::{Fps, Frame};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-/// An end of a clip.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum End {
-    Start,
-    Finish,
-}
+pub use app_project::End;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cut {
@@ -251,6 +246,20 @@ fn worked_out(
     (cut, by): (Cut, Frame),
     (open, reach): (IsOpen<'_>, Reach<'_>),
 ) -> Vec<Becomes> {
+    // Clips that go over into each other are taken as if there was a plain cut between them, and lie over each other for
+    // as long again afterwards.
+    let crosses = if matches!(cut, Cut::Trim(_) | Cut::Slip) { Vec::new() } else { comp.crosses() };
+    if !crosses.is_empty() {
+        let over = |id: LayerId| crosses.iter().find(|c| c.from == id).map_or(Frame(0), |c| c.span.end - c.span.start);
+        let plain = comp.with_plain_cuts(&crosses);
+        let whole = |l: &Layer| comp.layer(l.id).map_or(ANYWHERE, |l| reach(l));
+        let reach = |l: &Layer| Span { end: whole(l).end - over(l.id), ..whole(l) };
+        let mut done = worked_out(project, &plain, layers, (cut, by), (open, &reach));
+        for b in &mut done {
+            (b.was.end, b.span.end) = (b.was.end + over(b.layer), b.span.end + over(b.layer));
+        }
+        return done;
+    }
     match cut {
         Cut::Trim(end) => ends(comp, trimmed(comp, layers, end), by.0, (open, reach)),
         Cut::Roll(end) => ends(comp, rolled(comp, layers, end), by.0, (open, reach)),
@@ -316,13 +325,16 @@ fn ends(comp: &Comp, seams: Vec<Seam>, by: i64, (open, reach): (IsOpen<'_>, Reac
     let mut out: Vec<Becomes> = Vec::new();
     for (before, after) in seams {
         let Some(at) = before.as_ref().map(|l| l.span.end).or(after.as_ref().map(|l| l.span.start)) else { continue };
+        let crossing =
+            [before.as_ref().and_then(|l| comp.cross_out_of(l)), after.as_ref().and_then(|l| comp.cross_into(l))];
         let of_seam = |id| [&before, &after].into_iter().flatten().any(|l| l.id == id);
         let track = before.as_ref().or(after.as_ref()).map(|l| l.track);
         let is_open = track.is_some_and(open);
         let near = || comp.layers().filter(|l| !is_open && Some(l.track) == track && !of_seam(l.id));
         let seen = |layer: &Arc<Layer>, end| {
             let stack = comp.stack(layer.track);
-            let over = stack.iter().rev().take_while(|l| l.id != layer.id).filter(|l| !l.muted);
+            let comes = crossing.into_iter().flatten().map(|c| c.to).find(|to| *to != layer.id);
+            let over = stack.iter().rev().take_while(|l| l.id != layer.id).filter(|l| !l.muted && Some(l.id) != comes);
             seen_end(layer.span, &over.map(|l| l.span).collect::<Vec<_>>(), end)
         };
         let seen = match (&before, &after) {
@@ -345,6 +357,11 @@ fn ends(comp: &Comp, seams: Vec<Seam>, by: i64, (open, reach): (IsOpen<'_>, Reac
             None => near().filter(|l| l.span.start >= at).map(|l| l.span.start.0).min().unwrap_or(FAR),
         };
         let low = after.as_ref().map_or(low, |l| low.max(reach(l).start.0));
+        // Of two that go over into each other neither goes on past the other.
+        let [goes, comes] = crossing.map(|c| c.filter(|_| !is_open));
+        let far = |id: LayerId| comp.layer(id).map(|l| l.span);
+        let high = goes.filter(|_| after.is_none()).and_then(|c| far(c.to)).map_or(high, |s| high.min(s.end.0));
+        let low = comes.filter(|_| before.is_none()).and_then(|c| far(c.from)).map_or(low, |s| low.max(s.start.0 + 1));
         let high = before.as_ref().map_or(high, |l| high.min(reach(l).end.0));
         let to = Frame((seen.0 + by).clamp(low.min(high), high));
         for (layer, end) in [(before, End::Finish), (after, End::Start)] {
