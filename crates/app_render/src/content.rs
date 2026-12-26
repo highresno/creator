@@ -10,7 +10,7 @@ use app_geom::draw::Drawn;
 use app_paint::{PaintedStroke, around, drawing_at, painted};
 use app_path::vector_picture;
 use app_project::content::Drawing;
-use app_project::schema::{DENOISE, GRAPH_EFFECT};
+use app_project::schema::GRAPH_EFFECT;
 use app_project::{Address, Comp, Layer, LayerKind, Moment, Thing, Value};
 use app_text::text_picture;
 use app_time::Frame;
@@ -83,7 +83,7 @@ impl Stage<'_> {
                 // A graph works with the numbers themselves.
                 let to_look_at = !self.look.effects(layer).any(|e| e.kind.as_str() == GRAPH_EFFECT);
                 let detail = detail_for(scale);
-                let closely = self.is_still && self.look.effects(layer).any(|e| e.kind.as_str() == DENOISE);
+                let closely = self.is_still;
                 let ask = crate::films::Ask { layer: layer.id, item, seconds, step, detail, to_look_at, closely };
                 self.films.picture(self.passes, self.sources.media.as_ref(), &ask).map(Content::Picture)
             }

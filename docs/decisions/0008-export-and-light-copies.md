@@ -14,6 +14,8 @@ Accepted, 2026-12-24.
 - **Solo is not exported**, mute is. Solo is for looking while he works, and is not saved in the project.
 - **Sound is 48 000 Hz, stereo, 24 bits, without compression.** No sound track when nothing in the comp has sound.
 - **ProRes only** in the first version, all six kinds. Alpha is stored straight in the two 4444 kinds.
+- **When he stands still the viewer reads the original too** (`Purpose::Look`, since 2026-12-26), when there is room in the
+  memory for all originals in the picture. A light copy is for playing and dragging the playhead.
 - **What is heavy is measured** on his PC, not guessed from the format: more than half of real time to play, or more than
   0.15 s to jump. A copy is ProRes Proxy, at most 1920 pixels on the longest side.
 

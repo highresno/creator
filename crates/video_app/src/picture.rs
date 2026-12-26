@@ -17,7 +17,7 @@ use app_text::Fonts;
 use app_time::Frame;
 use app_ui_kit::picker::{Probe, SEEN};
 use app_ui_kit::tokens;
-use app_ui_kit::{Context, Desk, NodePicture};
+use app_ui_kit::{Context, Desk, NodePicture, TextureId};
 use egui_wgpu::{RenderState, WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -52,6 +52,8 @@ pub struct EnginePicture {
     shown: Option<ShownPicture>,
     /// The same picture, to read colours from.
     newest: Option<Arc<Texture>>,
+    /// He is so near that each pixel has its edges.
+    has_edges: bool,
     reading: Option<Reading>,
     thumbnails: Thumbnails,
     /// Makes clean copies of films. `None` = they are cleaned when they are seen.
@@ -117,6 +119,7 @@ impl EnginePicture {
             asked: None,
             shown: None,
             newest: None,
+            has_edges: false,
             reading: None,
             thumbnails,
             clean: None,
@@ -211,7 +214,13 @@ impl EnginePicture {
 
     /// Asks when something has changed, and gives the newest picture there is.
     pub fn picture(&mut self, desk: &mut Desk, wanted: WantedPicture) -> Option<ShownPicture> {
+        let turned = std::mem::replace(&mut self.has_edges, wanted.has_edges) != wanted.has_edges;
         self.take_finished(desk);
+        if let (true, Some(picture), Some(shown)) = (turned, self.newest.clone(), self.shown)
+            && let Some(texture) = self.on_screen(&picture)
+        {
+            self.shown = Some(ShownPicture { texture, ..shown });
+        }
         // The viewer shows layers, also while he works in Render.
         let at_hand = desk.app.session.nodes.turn_to(None);
         let watched = watched(desk);
@@ -317,25 +326,26 @@ impl EnginePicture {
         if finished.has_hole && self.shown.is_some_and(|s| s.comp == finished.shot.comp) {
             return;
         }
-        let Some(view) = &picture.view() else { return };
+        let Some(texture) = self.on_screen(&picture) else { return };
+        let area = finished.shot.free.map(|f| f.area);
+        self.shown = Some(ShownPicture { texture, comp: finished.shot.comp, area, is_late: false });
+        self.newest = Some(picture);
+    }
+
+    /// Gives the picture to the window, in the place of the one before.
+    fn on_screen(&self, picture: &Texture) -> Option<TextureId> {
+        let view = &picture.view()?;
         let (device, mut painter) = (&self.state.device, self.state.renderer.write());
-        // Sharp pixels when he looks closer, even when it is smaller than the screen.
-        let sampler = wgpu::SamplerDescriptor {
-            mag_filter: wgpu::FilterMode::Nearest,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        };
-        let texture = match self.shown {
+        let mag_filter = if self.has_edges { wgpu::FilterMode::Nearest } else { wgpu::FilterMode::Linear };
+        let sampler =
+            wgpu::SamplerDescriptor { mag_filter, min_filter: wgpu::FilterMode::Linear, ..Default::default() };
+        Some(match self.shown {
             Some(ShownPicture { texture, .. }) => {
                 painter.update_egui_texture_from_wgpu_texture_with_sampler_options(device, view, sampler, texture);
                 texture
             }
             None => painter.register_native_texture_with_sampler_options(device, view, sampler),
-        };
-        let area = finished.shot.free.map(|f| f.area);
-        self.shown = Some(ShownPicture { texture, comp: finished.shot.comp, area, is_late: false });
-        drop(painter);
-        self.newest = Some(picture);
+        })
     }
 }
 

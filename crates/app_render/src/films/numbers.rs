@@ -56,14 +56,19 @@ impl Frames<'_> {
 }
 
 impl Films {
-    /// There is room for the original of so many frames of this film, beside those of the other films in this picture.
-    /// Without it they would push each other out for ever.
-    pub fn have_room(&mut self, of: &Frames<'_>, frames: usize) -> bool {
+    /// There is room for the original of this frame and so many others of the film, beside those of the other films in this
+    /// picture. Without it they would push each other out for ever.
+    pub fn have_room(&mut self, of: &Frames<'_>, frame: Frame, others: usize) -> bool {
         let [width, height] = of.item.facts.size.map(|n| n as usize);
         // Two numbers of 16 bits for each pixel, as in 4:2:2.
         let one = width * height * 4;
-        self.originals += one * frames;
-        self.originals + one * ON_THE_WAY <= of.media.room_for_originals()
+        let is_counted = self.sharp.contains(&(of.item.id, frame));
+        let needed = self.originals + one * (others + usize::from(!is_counted));
+        let fits = needed + one * ON_THE_WAY <= of.media.room_for_originals();
+        if fits {
+            self.originals = needed;
+        }
+        fits
     }
 
     /// Red, green and blue as they were written, straight, with the pixels there are. `None` = not here yet. `after` =
@@ -104,6 +109,7 @@ impl Films {
             is_soft: false,
             is_distance: false,
             is_stored: true,
+            is_original: false,
         };
         if let Some(kept) = self.found(&key).filter(|k| k.source.as_ptr() == Arc::as_ptr(&source)) {
             return Some(kept.picture.texture.clone());

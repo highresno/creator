@@ -130,9 +130,9 @@ impl Stage<'_> {
         film: &Picture,
     ) -> Option<Picture> {
         let frames = Frames { media: self.sources.media.as_ref(), item, closely };
-        // The frames around it, itself, and two that the noise is measured in.
-        let needed = cleaning.frames.max(0) as usize * 2 + 3;
-        if closely && !self.films.have_room(&frames, needed) {
+        // The frames around it, and two that the noise is measured in.
+        let others = cleaning.frames.max(0) as usize * 2 + 2;
+        if closely && !self.films.have_room(&frames, frame, others) {
             return None;
         }
         let (own, clean) = cleaned(self.passes, self.films, &frames, frame, cleaning)?;
