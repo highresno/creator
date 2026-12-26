@@ -10,6 +10,7 @@ mod found;
 mod groups;
 mod hand;
 mod head;
+mod heights;
 mod markers;
 mod names;
 mod overlay;
@@ -29,17 +30,15 @@ mod ways;
 use crate::{layer_menus, media_drop};
 use app_commands::cuts::Cut;
 use app_commands::timeline::{Aim, Over};
-use app_commands::value_rows::{ValueRow, has_speaker};
 use app_commands::{Mode, TimelineTool, ViewRequest};
-use app_project::{Comp, CompId, LayerId, Span, Thing, TrackId};
+use app_project::{Comp, CompId, Span, Thing, TrackId};
 use app_time::Frame;
 use app_ui_kit::menu::{self, Row};
 use app_ui_kit::paint::{dashed, dashes, hairline, standing_line};
-use app_ui_kit::panel::{divider, inside, pulled, pulled_down};
+use app_ui_kit::panel::{divider, inside, pulled};
 use app_ui_kit::pointer::{self, Moved, moved};
 use app_ui_kit::{
-    Context, Desk, Id, PointerButton, Rect, Sense, Ui, buttons, cursors, fields, icons, keys, pie, pos2, rename,
-    tokens, vec2,
+    Context, Desk, Id, Rect, Sense, Ui, buttons, cursors, fields, icons, keys, pie, pos2, rename, tokens, vec2,
 };
 use groups::Groups;
 use hand::{Click, Hand, Wish};
@@ -47,7 +46,6 @@ use rows::{Holds, Rows, Under};
 use searches::Searches;
 use sight::Hit;
 pub(crate) use sight::Sight;
-use std::collections::BTreeMap;
 use std::sync::Arc;
 use view::{View, nearest};
 
@@ -70,10 +68,14 @@ pub struct Timeline {
     carries: bool,
     /// What a command wants, which needs to know where everything is.
     wishes: Vec<ViewRequest>,
-    /// How high the rows with sound and those with a time were before he took hold of the edge of one.
-    heights: Option<[BTreeMap<LayerId, f32>; 2]>,
+    /// How high the rows were before he took hold of the edge of one.
+    heights: Option<heights::Heights>,
     /// A speed or a place in the film he types in the row with the time of a clip.
     typed: Option<time_row::Typed>,
+}
+
+fn under_each(list: &[Holds], comp: &Comp) -> Vec<(TrackId, Under)> {
+    comp.tracks.iter().enumerate().map(|(n, t)| (t.id, Under::of(list, n))).collect()
 }
 
 impl Default for Timeline {
@@ -297,8 +299,7 @@ impl Timeline {
     /// up when they would not be seen under it.
     fn keep_in_place(&mut self, desk: &Desk, comp: &Comp, height: f32) {
         let list = rows::list(&desk.app, comp);
-        let now: Vec<_> = comp.tracks.iter().enumerate().map(|(n, t)| (t.id, Under::of(&list, n))).collect();
-        let before = std::mem::replace(&mut self.open, now);
+        let before = std::mem::replace(&mut self.open, under_each(&list, comp));
         if before.iter().map(|b| b.0).ne(self.open.iter().map(|b| b.0)) {
             return;
         }
@@ -512,56 +513,6 @@ impl Timeline {
         let id = ui.scope_id().with("names_edge");
         let response = divider(ui, id, line, ui.ctx().is_being_dragged(id));
         self.names_width = pulled(&response, self.names_width, 1.0).max(tokens::NAMES_LEAST);
-    }
-
-    /// The lower edge of each row with sound or with a time, which makes it higher.
-    fn heights(&mut self, ui: &Ui, desk: &mut Desk, sight: &Sight) {
-        // Asked last: it takes the right button, which would else open a menu.
-        if let Some(before) = self.heights.take_if(|_| keys::cancelled(ui.ctx())) {
-            // They need not have been alike.
-            let timeline = &mut desk.app.session.timeline;
-            [timeline.heights, timeline.time_heights] = before;
-        }
-        let mut held = false;
-        for row in &sight.rows.all {
-            let Holds::Values { layer, row: value, height, .. } = &row.holds else { continue };
-            let least = match value {
-                ValueRow::Time => tokens::TIME_ROW_LEAST,
-                ValueRow::Value { at, .. } => {
-                    let project = desk.app.store.project();
-                    if !sight.comp.layer(*layer).is_some_and(|l| has_speaker(project, l, at)) {
-                        continue;
-                    }
-                    tokens::SUB_ROW
-                }
-                ValueRow::Group { .. } => continue,
-            };
-            let most = if *value == ValueRow::Time { tokens::TIME_ROW_MOST } else { tokens::SOUND_ROW_MOST };
-            let (across, bottom) = (ui.clip_rect().x_range(), sight.strip(row).bottom());
-            let half = tokens::SPACE_1 / 2.0;
-            let id = ui.scope_id().with(("height", layer, *value == ValueRow::Time));
-            let line = Rect::from_x_y_ranges(across, bottom - half..=bottom + half);
-            let response = divider(ui, id, line, ui.ctx().is_being_dragged(id));
-            if response.drag_started_by(PointerButton::Primary) {
-                let timeline = &desk.app.session.timeline;
-                self.heights = Some([timeline.heights.clone(), timeline.time_heights.clone()]);
-                if desk.app.session.picked.contains(layer) {
-                    // Of several this is the one that stays in its place.
-                    desk.app.session.active = Some(*layer);
-                }
-            }
-            let new = pulled_down(&response, *height);
-            if response.dragged() {
-                held = true;
-                if self.heights.is_some() {
-                    let new = new.round().clamp(least, most);
-                    desk.app.set_row_height(*layer, value, new);
-                }
-            }
-        }
-        if !held {
-            self.heights = None;
-        }
     }
 
     /// The sign of the tool beside the pointer. Selection has none.

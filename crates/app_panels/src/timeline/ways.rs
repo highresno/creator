@@ -62,8 +62,13 @@ impl Ways {
     }
 
     /// How high key number `n` stands.
-    pub fn key(&self, strip: Rect, n: usize) -> Option<f32> {
+    fn key(&self, strip: Rect, n: usize) -> Option<f32> {
         self.heights.get(n).map(|height| self.y(strip, *height))
+    }
+
+    /// The same when there may be no ways: then the keys stand in the middle of their row.
+    pub fn stand(ways: Option<&Self>, strip: Rect, n: usize) -> f32 {
+        ways.and_then(|w| w.key(strip, n)).unwrap_or(strip.center().y)
     }
 
     /// `lit` = those the easing panel works on, and the one he is about to take from.

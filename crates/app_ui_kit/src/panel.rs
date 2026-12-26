@@ -157,7 +157,9 @@ pub fn divider(ui: &Ui, id: Id, rect: Rect, held: bool) -> Response {
     let cursor = if standing { CursorIcon::ResizeHorizontal } else { CursorIcon::ResizeVertical };
     let response = ui.interact(rect.expand2(wider), id, Sense::click_and_drag()).on_hover_and_drag_cursor(cursor);
     if held || response.hovered() {
-        let length = if standing { vec2(1.0, tokens::SPACE_2) } else { vec2(tokens::SPACE_2, 1.0) };
+        // A thin one is seen as thin as it is.
+        let slim = ((rect.width().min(rect.height()) - tokens::HAIRLINE) / 2.0).clamp(0.0, 1.0);
+        let length = if standing { vec2(slim, tokens::SPACE_2) } else { vec2(tokens::SPACE_2, slim) };
         let color = if held { tokens::TEXT_MUTED } else { tokens::faded(tokens::BORDER_CONTROL, tokens::HOVER_LINE) };
         ui.painter().rect_filled(rect.shrink2(length), tokens::RADIUS_SMALL, color);
     }

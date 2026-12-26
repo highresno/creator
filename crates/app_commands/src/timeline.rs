@@ -103,6 +103,8 @@ pub struct Timeline {
     pub heights: BTreeMap<LayerId, f32>,
     /// The same for the row with its time.
     pub time_heights: BTreeMap<LayerId, f32>,
+    /// How high he has made all other rows with a value, under every layer. `None` = as low as they can be.
+    pub values_height: Option<f32>,
     pub show_groups: bool,
     /// The group he last clicked: what the commands for groups work on.
     pub group: Option<GroupId>,

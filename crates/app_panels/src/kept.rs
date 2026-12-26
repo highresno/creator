@@ -50,6 +50,8 @@ pub struct KeptTimeline {
     pub names_width: f32,
     pub groups_width: f32,
     pub show_groups: bool,
+    /// How high the rows with values are.
+    pub values_height: Option<f32>,
     /// Solo leaves the viewer alone.
     pub solo_only_timeline: bool,
 }
@@ -61,6 +63,7 @@ impl Default for KeptTimeline {
             names_width: tokens::NAMES_WIDTH,
             groups_width: tokens::GROUPS_WIDTH,
             show_groups: false,
+            values_height: None,
             solo_only_timeline: false,
         }
     }
@@ -72,6 +75,10 @@ impl KeptTimeline {
         Self {
             names_width: wide(self.names_width, tokens::NAMES_LEAST, tokens::NAMES_WIDTH),
             groups_width: wide(self.groups_width, tokens::GROUPS_LEAST, tokens::GROUPS_WIDTH),
+            values_height: self
+                .values_height
+                .filter(|h| h.is_finite())
+                .map(|h| h.clamp(tokens::SUB_ROW, tokens::VALUES_ROW_MOST)),
             ..self
         }
     }
@@ -127,6 +134,7 @@ impl Shell {
                 names_width: self.timeline.names_width,
                 groups_width: self.timeline.groups.width,
                 show_groups: desk.app.session.timeline.show_groups,
+                values_height: desk.app.session.timeline.values_height,
                 solo_only_timeline: desk.app.session.timeline.solo.only_timeline,
             },
         }
@@ -152,6 +160,7 @@ impl Shell {
         self.timeline.names_width = kept.timeline.names_width;
         self.timeline.groups.width = kept.timeline.groups_width;
         desk.app.session.timeline.show_groups = kept.timeline.show_groups;
+        desk.app.session.timeline.values_height = kept.timeline.values_height;
         desk.app.session.timeline.solo.only_timeline = kept.timeline.solo_only_timeline;
         desk.app.set_open_comps(kept.open_comps);
         let project = desk.app.store.project();

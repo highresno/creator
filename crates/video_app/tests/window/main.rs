@@ -41,6 +41,7 @@ mod pictures;
 mod properties;
 mod render;
 mod rest;
+mod row_heights;
 mod scenes;
 mod settings;
 mod small_things;

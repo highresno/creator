@@ -460,7 +460,7 @@ pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, lit: &Lit) {
                 }
                 for (n, key) in sight.keys(clip, at).iter().enumerate() {
                     let inside = key.frame >= span.start && key.frame <= span.end;
-                    let y = ways.as_ref().and_then(|w| w.key(strip, n)).unwrap_or(strip.center().y);
+                    let y = Ways::stand(ways.as_ref(), strip, n);
                     let place = pos2(sight.at(key.frame), y);
                     draw_key(ui.painter(), desk, key, place, lit.key == Some(key.id), inside);
                 }

@@ -36,6 +36,7 @@ impl App {
         let old = std::mem::take(&mut self.session);
         self.session.mode = old.mode;
         self.session.auto_key = old.auto_key;
+        self.session.timeline.values_height = old.timeline.values_height;
         self.session.view_tool = old.view_tool;
         self.session.media.view = old.media.view;
         self.session.view = old.view;

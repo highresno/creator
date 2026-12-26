@@ -39,8 +39,10 @@ pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
         let panel = panel.unwrap_or(Panel::Viewer);
         let pointed = desk.app.session.pointed.clone();
         match (key.as_str(), pointed.value) {
-            (RESET, _) if pointed.name.is_some() => desk.run("name.reset"),
-            (RESET, value) if value.is_some() || pointed.time.is_some() || pointed.fade.is_some() => {
+            (RESET, _) if pointed.name.is_some() && pointed.edge.is_none() => desk.run("name.reset"),
+            (RESET, value)
+                if value.is_some() || pointed.time.is_some() || pointed.fade.is_some() || pointed.edge.is_some() =>
+            {
                 let done = desk.app.reset_pointed();
                 desk.check(done);
             }
