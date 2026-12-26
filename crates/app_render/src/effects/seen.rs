@@ -42,6 +42,12 @@ impl Effect<'_> {
                 let far = farthest(middle, seen) / (w.hypot(h) / 2.0).max(1e-6);
                 around(middle, seen, 1.0 + bend * far * far)
             }
+            "lens_straighten" => {
+                let ([w, h], middle) = (self.size(), self.middle());
+                let far = (farthest(middle, seen) / (w.hypot(h) / 2.0).max(1e-6)).powi(2);
+                let [bend, edge] = ["straight_bend", "straight_edge"].map(|param| self.share(param).max(0.0));
+                around(middle, seen, 1.0 + bend * far + edge * far * far)
+            }
             "transform" => back(&transform_matrix(self), seen)?,
             "corner_pin" => back(&pin_matrix(self), seen)?,
             "mirror_tile" => self.area,

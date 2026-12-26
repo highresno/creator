@@ -25,6 +25,8 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `denoise` | The effect that takes the noise out of a film | `crates/app_render/src/denoise/mod.rs` |
 | `clean copy` | A film with its noise taken out already, on the disk, to be played. A `light copy` is only smaller | `crates/app_denoise/src/link.rs` |
 | `matte maker` | Finds edges with a model for Clean Matte before anybody looks at them | `crates/app_cutout/src/matte/maker.rs` |
+| `lens_straighten` | The effect that takes the bend of a lens out of a film, by what a tracked camera has said | `crates/app_render/src/effects/distort.rs` |
+| `solve` | Working out from followed points how the camera moved. `pose` = where it was in a frame, `lay` = how the room lies in a comp | `crates/app_solve/src/lib.rs` |
 | `clean_matte` | The effect that cleans what cut a layer out, whatever it was: a mask, a roto, a key. Also takes the black away from what is filmed on black ("Unmult") | `crates/app_render/src/effects/clean_matte.rs` |
 | `grade` | The effect for all light and colour of a picture, in sections | `crates/app_render/src/effects/grade/mod.rs`, `crates/app_project/src/schema/grade.rs` |
 | `section` | Values of an effect that fold and are switched off together: those of the effect itself, or those he makes in a graph | `ParamSpec::in_section`, `graph::Section` |

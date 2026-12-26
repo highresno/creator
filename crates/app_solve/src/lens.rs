@@ -18,6 +18,13 @@ impl Lens {
         self.reach / self.size[0].max(1.0) * film_width
     }
 
+    /// How much farther out than on a straight picture the film has its corners, as a part: by the square of how far from
+    /// the middle, and by the fourth power. What the effect that straightens a film asks for.
+    pub fn bend_at_corner(&self) -> [f64; 2] {
+        let far = (self.size[0].hypot(self.size[1]) / 2.0 / self.reach).powi(2);
+        [self.bend[0] * far, self.bend[1] * far * far]
+    }
+
     /// Where something is seen. `None` = it is behind.
     pub fn seen(&self, [x, y, z]: [f64; 3]) -> Option<[f64; 2]> {
         if z <= 1e-9 {
@@ -69,4 +76,27 @@ pub fn slopes(lens: &Lens, p: &Vector3<f64>) -> Option<Slopes> {
     let place = flat * Matrix2x3::new(1.0, 0.0, -x, 0.0, 1.0, -y) / p.z;
     let bend = lens.reach * far;
     Some(Slopes { seen, place, lens: Matrix2::new(scale * x * lens.reach, bend * x, scale * y * lens.reach, bend * y) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Lens;
+
+    const LENS: Lens = Lens { size: [1920.0, 1080.0], reach: 1400.0, bend: [-0.12, 0.05] };
+
+    #[test]
+    fn a_pixel_looks_back_to_where_it_is_seen() {
+        for at in [[960.0, 540.0], [0.0, 0.0], [1700.0, 20.0]] {
+            let again = LENS.seen(LENS.direction(at)).unwrap_or_default();
+            assert!((again[0] - at[0]).hypot(again[1] - at[1]) < 1e-6, "{at:?} {again:?}");
+        }
+    }
+
+    #[test]
+    fn the_bend_at_the_corner_is_what_the_lens_does_there() {
+        let straight = [960.0 / 1400.0, 540.0 / 1400.0, 1.0];
+        let seen = LENS.seen(straight).unwrap_or_default();
+        let [bend, edge] = LENS.bend_at_corner();
+        assert!(((seen[0] - 960.0) / 960.0 - (1.0 + bend + edge)).abs() < 1e-9);
+    }
 }

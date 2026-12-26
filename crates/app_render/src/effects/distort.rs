@@ -113,6 +113,18 @@ pub fn lens_distortion(effect: &mut Effect<'_>, picture: &Picture) -> Option<Pic
     Some(effect.changed(shader!("effects/lens_distortion"), &rows, picture))
 }
 
+/// Takes the bend of the lens out of a film. The middle stays, and what is there is as large as before.
+pub fn lens_straighten(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
+    let (bend, edge) = (effect.share("straight_bend"), effect.share("straight_edge"));
+    if bend == 0.0 && edge == 0.0 {
+        return None;
+    }
+    let [area, how] = effect.edge_rows(picture, &picture.texture, effect.edges());
+    let ([x, y], [w, h]) = (effect.size().map(|n| n / 2.0), picture.covers());
+    let rows = [[bend, edge, x.hypot(y), 0.0], area, how, [w, h, 0.0, 0.0], effect.middle_in(picture)];
+    Some(effect.changed(shader!("effects/lens_straighten"), &rows, picture))
+}
+
 pub fn mirror_tile(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
     let ([x, y], offset) = (effect.pair("tiles"), effect.pair("tile_offset"));
     if [x, y] == [1.0; 2] && offset == [0.0; 2] {

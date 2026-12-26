@@ -303,6 +303,7 @@ command.nodes.add_invert	8	not_verified	video_app/tests/window/nodes.rs::every_k
 command.nodes.add_layer_input	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
 command.nodes.add_lens_blur	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
 command.nodes.add_lens_distortion	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
+command.nodes.add_lens_straighten	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
 command.nodes.add_luma_key	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
 command.nodes.add_map_range	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
 command.nodes.add_math	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
@@ -391,6 +392,7 @@ effect.hue_saturation	8	not_verified	app_render/tests/pictures/colors.rs::color_
 effect.invert	8	not_verified	app_render/tests/pictures/colors.rs::color_effects_give_what_their_formula_says
 effect.lens_blur	8	not_verified	app_render/tests/pictures/shapes.rs::blurs_keep_all_the_light
 effect.lens_distortion	8	not_verified	app_render/tests/pictures/shapes.rs::a_bent_picture_keeps_its_middle_and_moves_its_corners
+effect.lens_straighten	8	not_verified	app_render/tests/pictures/shapes.rs::a_film_is_straightened_by_the_bend_of_its_lens
 effect.luma_key	8	not_verified	app_render/tests/pictures/colors.rs::keys_and_spill_give_what_their_formula_says
 effect.map_range	8	not_verified	app_render/tests/pictures/colors.rs::color_effects_give_what_their_formula_says
 effect.mirror_tile	8	not_verified	app_render/tests/pictures/shapes.rs::tiles_and_blocks_repeat_and_average
@@ -444,6 +446,7 @@ node.in	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_ad
 node.invert	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
 node.lens_blur	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
 node.lens_distortion	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
+node.lens_straighten	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
 node.luma_key	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
 node.map_range	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick
 node.math	8	not_verified	video_app/tests/window/nodes.rs::every_kind_of_node_is_added_and_seen_and_many_at_once_stay_quick

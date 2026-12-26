@@ -8,6 +8,7 @@
 
 mod follow;
 mod gray;
+mod lay;
 mod lens;
 mod moving;
 mod picks;
@@ -16,6 +17,7 @@ mod turning;
 
 pub use follow::{Follower, LeaveOut, Seen};
 pub use gray::Gray;
+pub use lay::{Lay, Room};
 pub use lens::Lens;
 
 use nalgebra::{Matrix3, Point3, Vector3};

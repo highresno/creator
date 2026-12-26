@@ -243,6 +243,7 @@ nodes.add_invert	no	it waits for the pointer. Use add_node in change
 nodes.add_layer_input	no	it waits for the pointer. Use add_node in change
 nodes.add_lens_blur	no	it waits for the pointer. Use add_node in change
 nodes.add_lens_distortion	no	it waits for the pointer. Use add_node in change
+nodes.add_lens_straighten	no	it waits for the pointer. Use add_node in change
 nodes.add_luma_key	no	it waits for the pointer. Use add_node in change
 nodes.add_map_range	no	it waits for the pointer. Use add_node in change
 nodes.add_math	no	it waits for the pointer. Use add_node in change

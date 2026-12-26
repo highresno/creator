@@ -288,6 +288,22 @@ fn a_bent_picture_keeps_its_middle_and_moves_its_corners() {
 }
 
 #[test]
+fn a_film_is_straightened_by_the_bend_of_its_lens() {
+    let mut scene = Scene::of([100, 100]);
+    let layer = scene.solid(WHITE);
+    scene.effect_with(layer, "crop", &[n("crop_right", 10.0)]);
+    let straight = scene.effect_with(layer, "lens_straighten", &[]);
+    // The film has a side 40 from the middle, where the corner is 70.7 from it.
+    for (bend, edge, wanted) in [(50.0, 0.0, 35.6), (-20.0, 0.0, 43.3), (0.0, 50.0, 38.2)] {
+        scene.set(straight, "straight_bend", Value::Number(bend));
+        scene.set(straight, "straight_edge", Value::Number(edge));
+        let is = scene.light();
+        let side: f32 = (50..100).map(|x| is.at(x, 50)[3]).sum();
+        assert!((side - wanted).abs() < 0.6, "{bend} {edge}: {side}");
+    }
+}
+
+#[test]
 fn a_glow_adds_light_around_what_is_bright() {
     let values = [n("radius", 8.0), n("intensity", 1.0)];
     let (mut scene, glow) = square("glow", &values);

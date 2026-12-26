@@ -14,6 +14,7 @@ const WIDE_KINDS: &[&str] = &[
     "corner_pin",
     "displace",
     "lens_distortion",
+    "lens_straighten",
     "random",
     "set_alpha",
     kind::FILE,

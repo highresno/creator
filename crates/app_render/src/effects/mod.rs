@@ -56,6 +56,7 @@ const DRAWERS: &[(&str, Draw)] = &[
     ("displace", distort::displace),
     ("corner_pin", distort::corner_pin),
     ("lens_distortion", distort::lens_distortion),
+    ("lens_straighten", distort::lens_straighten),
     ("mirror_tile", distort::mirror_tile),
     ("pixelate", distort::pixelate),
     ("crop", distort::crop),

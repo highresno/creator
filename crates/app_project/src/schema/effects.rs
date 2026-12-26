@@ -144,6 +144,7 @@ const MAIN: &[(&str, &str)] = &[
     ("shrink_grow_matte", "matte_size"),
     ("displace", "displace_strength"),
     ("lens_distortion", "lens_bend"),
+    ("lens_straighten", "straight_bend"),
     ("mirror_tile", "tiles"),
     ("pixelate", "pixel_size"),
     ("crop", "crop_left"),
@@ -410,6 +411,17 @@ pub static EFFECTS: &[ItemSpec] = &[
             percent("lens_bend", 30.0, -100.0, 100.0),
             percent("lens_dispersion", 0.0, 0.0, 100.0),
             ParamSpec::switch("lens_fill", false),
+            edges("transparent"),
+        ],
+    },
+    // How much farther out than on a straight picture the film has it at the corner: by the square of how far from the
+    // middle, and by the fourth power. A camera that is worked out from a film says both, so they may be fine.
+    ItemSpec {
+        key: "lens_straighten",
+        category: "transform",
+        params: &[
+            percent("straight_bend", 0.0, -100.0, 100.0).feel(0.05, 0.5, 2),
+            percent("straight_edge", 0.0, -100.0, 100.0).feel(0.05, 0.5, 2),
             edges("transparent"),
         ],
     },

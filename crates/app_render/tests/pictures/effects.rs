@@ -31,6 +31,7 @@ pub fn showing(kind: &str) -> Vec<(&'static str, Value)> {
         "corner_pin" => vec![("pin_top_left", pair(20.0, 10.0))],
         "lens_distortion" => vec![("lens_bend", number(80.0))],
         "grade" => vec![("exposure", number(1.0)), ("grade_shadows", number(60.0)), ("grade_clarity", number(40.0))],
+        "lens_straighten" => vec![("straight_bend", number(-30.0))],
         "clean_matte" => vec![("matte_feather", number(6.0))],
         "crop" => vec![("crop_left", number(20.0))],
         "transform" => vec![("position", pair(12.0, 0.0))],
@@ -131,6 +132,7 @@ fn neutral_values_change_nothing() {
         ("shrink_grow_matte", vec![zero("matte_size")]),
         ("clean_matte", vec![]),
         ("grade", vec![]),
+        ("lens_straighten", vec![]),
         ("mirror_tile", vec![("tiles", Value::Pair([1.0; 2]))]),
     ];
     let (mut scene, layer) = start();
