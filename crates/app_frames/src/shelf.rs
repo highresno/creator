@@ -115,8 +115,9 @@ impl Shelf {
 
     /// Someone uses it now, so it is not among the first to go.
     pub fn used(&self) {
+        // Windows gives an empty file that is made empty again no new time, so there is something in it.
         if self.folder.is_dir()
-            && let Err(why) = fs::write(self.folder.join(USED), "")
+            && let Err(why) = fs::write(self.folder.join(USED), USED)
         {
             log::info!("{}: {why}", self.folder.display());
         }
