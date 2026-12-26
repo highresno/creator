@@ -80,6 +80,9 @@ impl App {
         if let Some(on) = pointed.fade {
             return self.clear_fade(on);
         }
+        if let Some((effect, section)) = pointed.section {
+            return self.reset_section(effect, &section);
+        }
         let Some(at) = pointed.value else { return Ok(()) };
         match pointed.line {
             Some(OnLine::Point(key)) => self.reset_points(&at, key),

@@ -25,6 +25,7 @@ mod fades;
 mod fields;
 mod files;
 mod fonts;
+mod grade;
 mod journey;
 mod lens_flare;
 mod masks;

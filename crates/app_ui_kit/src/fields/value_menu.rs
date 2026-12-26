@@ -59,7 +59,7 @@ pub(super) fn rows(m: &mut Menu<'_>, desk: &mut Desk, field: &Field<'_>, compone
 }
 
 /// A row for something that is done to a value without being a command.
-pub(super) fn plain(
+pub(crate) fn plain(
     m: &mut Menu<'_>,
     desk: &mut Desk,
     label: &str,

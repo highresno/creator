@@ -7,6 +7,7 @@ mod color;
 mod distort;
 mod gaussian_blur;
 mod generate;
+mod grade;
 mod key;
 mod seen;
 mod tools;
@@ -23,6 +24,7 @@ use app_geom::Mat3;
 use app_project::schema::PIN_TRACE;
 use app_project::{Address, Eval, Item, LayerId, Moment, ParamKey, Thing, Value};
 pub(crate) use clean_matte::Sight;
+pub(crate) use grade::soften;
 
 /// Gives the picture with the effect on it. `None` = as it is set now it does nothing.
 /// Blend mode, amount and mask are not its business: they are the same for every effect and are done here.
@@ -43,6 +45,7 @@ const DRAWERS: &[(&str, Draw)] = &[
     ("brightness_contrast", color::brightness_contrast),
     ("color_balance", color::color_balance),
     ("white_balance", color::white_balance),
+    (app_project::schema::GRADE, grade::draw),
     ("invert", color::invert),
     ("posterize", color::posterize),
     ("chroma_key", key::chroma_key),

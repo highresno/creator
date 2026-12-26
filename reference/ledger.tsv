@@ -759,3 +759,4 @@ command.trace.grid	7	not_verified	app_commands/tests/every_command.rs::white_doe
 command.trace.outlines	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.trace.reference	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.trace.vertical	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+effect.grade	7	not_verified	app_render/tests/pictures/grade.rs::exposure_and_white_balance_are_about_light

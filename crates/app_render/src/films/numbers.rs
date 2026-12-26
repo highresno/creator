@@ -138,13 +138,13 @@ impl Films {
         known
     }
 
-    /// How numbers of this film become light, for `develop.wgsl`.
-    pub fn light_rows(&self, item: &MediaItem) -> [[f64; 4]; 3] {
-        let (profile, is_soft) = item.color();
+    /// How numbers of this film become light, for `develop.wgsl`. `is_open` as in [`super::Ask`].
+    pub fn light_rows(&self, item: &MediaItem, is_open: bool) -> [[f64; 4]; 3] {
+        let (profile, _) = item.color();
         // The curves for HDR have an end of their own. No other film goes further than this.
         let top = if profile.group == Group::Hdr { 1.0 } else { 65_504.0 };
         let [[a, b, c], [d, e, f], [g, h, i]] = profile.to_rec709;
-        let is_soft = f64::from(u8::from(is_soft && !self.is_hdr));
+        let is_soft = f64::from(u8::from(self.softens(item) && !is_open));
         [[a, b, c, f64::from(curve_number(profile.curve))], [d, e, f, is_soft], [g, h, i, top]]
     }
 
@@ -154,10 +154,10 @@ impl Films {
         passes: &mut Passes,
         item: &MediaItem,
         clean: &app_media::Picture,
-        film: &Picture,
+        (film, is_open): (&Picture, bool),
     ) -> Picture {
-        let (profile, is_soft) = item.color();
-        let into = Into::LightTimes { profile, is_soft: is_soft && !self.is_hdr, times: ROOM_ABOVE };
+        let is_soft = self.softens(item) && !is_open;
+        let into = Into::LightTimes { profile: item.color().0, is_soft, times: ROOM_ABOVE };
         let card = self.card.get_or_insert_with(|| FilmPass::new(&passes.gpu));
         card.draw(passes, clean, item.facts.size, film.detail, into)
     }

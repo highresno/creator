@@ -265,6 +265,11 @@ fn read_hex(typed: &str, now: Picked) -> Option<Picked> {
     Some(Picked { alpha, ..now }.with_screen([*r, *g, *b], Some(now)))
 }
 
+/// The purest colour of a hue in degrees, as he sees it.
+pub fn hue_color(hue: f64) -> [f64; 3] {
+    from_hsv(hue, 1.0, 1.0)
+}
+
 fn from_hsv(hue: f64, saturation: f64, value: f64) -> [f64; 3] {
     [5.0, 3.0, 1.0].map(|n| {
         let k = (n + hue / 60.0) % 6.0;

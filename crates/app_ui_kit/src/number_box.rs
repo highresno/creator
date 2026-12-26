@@ -1,10 +1,10 @@
 //! A number to drag sideways or click and type in, wherever it comes from. Shift is finer, Ctrl goes in steps, Esc or
 //! the right button takes it back.
 
-use crate::paint::{text, text_in, width};
+use crate::paint::{across, text, text_in, width};
 use crate::text_input::{self, Typing};
 use crate::tokens::{self, Type};
-use crate::{Desk, keys, numbers, pointer};
+use crate::{Desk, grade, keys, numbers, pointer};
 use app_project::schema::ParamSpec;
 use egui::{Align, Align2, Color32, Context, CursorIcon, Id, Rect, Response, Sense, Ui, pos2, vec2};
 
@@ -74,7 +74,7 @@ impl NumberBox<'_> {
         let plain = if slider { Color32::TRANSPARENT } else { tokens::surface_raised() };
         ui.painter().rect_filled(rect, tokens::RADIUS, fill(response.hovered(), plain));
         if slider {
-            ruler(ui, rect, self.spec.share(self.shown).unwrap_or(0.0));
+            ruler(ui, rect, self.spec.share(self.shown).unwrap_or(0.0), grade::track(self.spec));
         }
         let color = match change {
             Change::Dragged(_) => tokens::accent(),
@@ -278,8 +278,9 @@ fn slider_line(rect: Rect) -> Rect {
     Rect::from_min_max(pos2(rect.left() + 5.0, rect.bottom() - 4.0), pos2(rect.right() - 5.0, rect.bottom() - 3.0))
 }
 
-/// A line with a tick for every tenth, a taller one in the middle, and the violet mark.
-fn ruler(ui: &Ui, rect: Rect, along: f64) {
+/// A line with a tick for every tenth, a taller one in the middle, and the violet mark. The line may go from one
+/// colour to another.
+fn ruler(ui: &Ui, rect: Rect, along: f64, colors: Option<Vec<Color32>>) {
     let painter = ui.painter();
     let line = slider_line(rect);
     painter.rect_filled(line, tokens::SQUARE, tokens::BORDER_CONTROL);
@@ -290,6 +291,9 @@ fn ruler(ui: &Ui, rect: Rect, along: f64) {
         painter.rect_filled(tick, tokens::SQUARE, tokens::BORDER_CONTROL);
     }
     let x = line.left() + (line.width() - MARK) * along.clamp(0.0, 1.0) as f32;
+    if let Some(colors) = colors {
+        painter.add(across(line, &colors));
+    }
     let mark = Rect::from_min_size(pos2(x, line.bottom() - 9.0), vec2(MARK, 9.0));
     painter.rect_filled(mark, tokens::SQUARE, tokens::accent());
 }

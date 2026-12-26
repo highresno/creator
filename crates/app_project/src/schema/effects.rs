@@ -60,7 +60,7 @@ const fn level(key: &'static str, default: f64) -> ParamSpec {
     ParamSpec::number(key, default).feel(0.004, 0.05, 3)
 }
 
-const fn percent(key: &'static str, default: f64, min: f64, max: f64) -> ParamSpec {
+pub(super) const fn percent(key: &'static str, default: f64, min: f64, max: f64) -> ParamSpec {
     ParamSpec::number(key, default).range(min, max).unit(Unit::Percent).feel(0.5, 5.0, 0)
 }
 
@@ -127,6 +127,7 @@ const MAIN: &[(&str, &str)] = &[
     ("lens_flare", "flare_strength"),
     ("hue_saturation", "hue"),
     ("exposure", "exposure"),
+    (super::GRADE, "exposure"),
     ("brightness_contrast", "brightness"),
     ("white_balance", "temperature"),
     ("posterize", "steps"),
@@ -246,6 +247,7 @@ pub static EFFECTS: &[ItemSpec] = &[
     },
     // ---------- color ----------
     ItemSpec { key: "curves", category: "color", params: &[ParamSpec::new("curves", DefaultValue::StraightCurves)] },
+    super::grade::EFFECT,
     ItemSpec { key: "gradient_map", category: "color", params: &[RAMP, RAMP_BETWEEN] },
     ItemSpec {
         key: "map_range",

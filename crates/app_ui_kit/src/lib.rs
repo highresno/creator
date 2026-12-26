@@ -10,6 +10,7 @@ mod desk;
 pub mod dialog;
 pub mod fields;
 pub mod filter_field;
+mod grade;
 pub mod grip;
 pub mod icons;
 pub mod keys;
@@ -50,6 +51,7 @@ pub use egui::{
     Response, Sense, Shape, Stroke, StrokeKind, TextureHandle, TextureId, Ui, UiBuilder, Vec2, ViewportBuilder, pos2,
     vec2,
 };
+pub use grade::{After, Asked, Before, Grading, use_tool};
 pub use thumbs::{ClosePicture, CloseWish, NodePicture, Thumb, Thumbs, Tones};
 
 /// Fonts, colours of what egui draws by itself, and how fast tooltips come. Once, when the window opens.

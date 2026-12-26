@@ -5,7 +5,7 @@
 
 use super::effects::{AMOUNT, BLEND, CLEAN_MATTE, DENOISE, EFFECTS};
 use super::flare::LENS_FLARE;
-use super::{DefaultValue, ItemSpec, ParamSpec, Shown, Unit};
+use super::{DefaultValue, GRADE, ItemSpec, ParamSpec, Shown, Unit};
 use crate::ThingKind;
 
 /// A number without an end: what comes from a wire is not held back.
@@ -305,7 +305,7 @@ pub(super) fn extra(kind: &str) -> &'static [ParamSpec] {
 
 /// The effect that puts a graph on a layer. It is not a node: a graph inside a graph is a group.
 pub const GRAPH_EFFECT: &str = "effect_nodes";
-const NOT_NODES: &[&str] = &[GRAPH_EFFECT, "mask", "paint", DENOISE, CLEAN_MATTE, LENS_FLARE];
+const NOT_NODES: &[&str] = &[GRAPH_EFFECT, "mask", "paint", DENOISE, CLEAN_MATTE, GRADE, LENS_FLARE];
 
 /// Effects that make a picture from nothing, so as nodes they have no picture in.
 const FROM_NOTHING: &[&str] = &["gradient", "shape", "checker", "voronoi"];

@@ -225,10 +225,17 @@ impl<'a> Stage<'a> {
         self.lay((comp, layer, moment), Laying { to_texels, opacity: 1.0, blend: blend::NORMAL }, board.target);
     }
 
-    /// A layer as a picture, without its effects, and the area that counts as the layer.
-    pub fn plain(&mut self, layer: &Layer, moment: Moment, detail: f64) -> Option<(Picture, [f64; 4])> {
+    /// A layer as a picture, without its effects, and the area that counts as the layer. `is_before` = they come next.
+    pub fn plain(
+        &mut self,
+        layer: &Layer,
+        moment: Moment,
+        detail: f64,
+        is_before: bool,
+    ) -> Option<(Picture, [f64; 4])> {
         let comp = self.eval.project().comp(moment.comp)?;
-        let content = self.content(layer, comp, moment, detail)?;
+        let is_open = is_before && self.opens(layer, moment);
+        let content = self.content(layer, comp, moment, detail, is_open)?;
         let [w, h] = self.layer_size(comp, layer, moment);
         Some(self.as_picture(content, [0.0, 0.0, w, h], detail, f64::INFINITY))
     }
@@ -253,7 +260,9 @@ impl<'a> Stage<'a> {
         if scale <= 0.0 || !scale.is_finite() {
             return None;
         }
-        let content = self.content(layer, comp, moment, scale)?;
+        let has_effects = !self.effects_on(layer, moment).is_empty() && !self.busy.contains(&layer.id);
+        let is_open = has_effects && self.opens(layer, moment);
+        let content = self.content(layer, comp, moment, scale, is_open)?;
         // Another file in its place does not fill it out.
         let own = if let Content::Picture(picture) = &content
             && picture.loose
@@ -262,7 +271,6 @@ impl<'a> Stage<'a> {
         } else {
             own
         };
-        let has_effects = !self.effects_on(layer, moment).is_empty() && !self.busy.contains(&layer.id);
         if !has_effects && blur <= 0.0 {
             return Some(Ready { laying, content, area: own });
         }

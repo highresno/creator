@@ -11,14 +11,14 @@ use app_project::graph::Spot;
 use app_project::{CompId, Project};
 use app_render::{
     Engine, Files, Finished, FreeLook, Gpu, Job, Look, MediaPictures, NoMedia, Reading, SeenNode, Shot, Sources,
-    Texture, Watched, WatchedNode,
+    Tapped, Texture, Watched, WatchedNode,
 };
 use app_scenes::{SceneLink, WithScenes};
 use app_text::Fonts;
 use app_time::Frame;
 use app_ui_kit::picker::{Probe, SEEN};
 use app_ui_kit::tokens;
-use app_ui_kit::{Context, Desk, NodePicture, TextureId};
+use app_ui_kit::{After, Asked as AskedOf, Before, Context, Desk, NodePicture, TextureId};
 use egui_wgpu::{RenderState, WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -249,11 +249,12 @@ impl EnginePicture {
         // The viewer shows layers, also while he works in Render.
         let at_hand = desk.app.session.nodes.turn_to(None);
         let watched = watched(desk);
+        let tapped = desk.grading.asked().into_iter().map(tapped).collect();
         let app = &desk.app;
         if let Some(comp) = app.session.comp {
             let still = self.stands_still(app, comp);
             let solo = app.session.nodes.solo.union(&app.solo_parts()).copied().collect();
-            let look = Look { solo, shown: app.looked_at(), watched };
+            let look = Look { solo, shown: app.looked_at(), watched, tapped };
             let free = wanted.free.map(|(view, area)| FreeLook { view, area });
             let shot = Shot {
                 divide: wanted.divide,
@@ -271,7 +272,7 @@ impl EnginePicture {
             let film = wanted.film.map(|divide| Shot {
                 divide,
                 free: None,
-                look: Look { watched: None, ..shot.look.clone() },
+                look: Look { watched: None, tapped: Vec::new(), ..shot.look.clone() },
                 onion: None,
                 painting: None,
                 still: false,
@@ -375,6 +376,11 @@ impl EnginePicture {
         if is_main {
             self.late_since = finished.is_waiting.then(|| self.late_since.unwrap_or_else(Instant::now));
             self.show_nodes(desk, finished.nodes);
+            for seen in finished.effects {
+                let before = seen.before.map(|b| Before { edges: b.edges, size: b.light.size, rgba: b.light.rgba });
+                let after = After { edges: seen.after.edges, size: seen.after.size, rgba: seen.after.rgba };
+                desk.grading.put(seen.effect, after, before);
+            }
         }
         let picture = match finished.picture {
             Ok(picture) => picture,
@@ -413,13 +419,17 @@ impl EnginePicture {
     }
 }
 
-/// The nodes on screen that show their picture or their time.
+fn tapped(asked: AskedOf) -> Tapped {
+    Tapped { effect: asked.effect, before: asked.before, clipped: asked.clipped }
+}
+
 /// What is cut out has the main colour of the app while he paints on it.
 fn tint() -> [f64; 3] {
     let [r, g, b, _] = tokens::accent().to_array();
     [r, g, b].map(|n| f64::from(n) / 255.0)
 }
 
+/// The nodes on screen that show their picture or their time.
 fn watched(desk: &Desk) -> Option<Watched> {
     let mut effect = None;
     let node = |spot: Spot| {

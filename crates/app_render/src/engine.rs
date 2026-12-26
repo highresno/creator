@@ -2,7 +2,7 @@
 //! something newer was asked for is dropped.
 
 use crate::recorded::Texture;
-use crate::{Gpu, RenderError, Renderer, SeenNode, Shot, Small, SmallPicture, Sources};
+use crate::{Gpu, RenderError, Renderer, SeenEffect, SeenNode, Shot, Small, SmallPicture, Sources};
 use app_project::Project;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -30,6 +30,8 @@ pub struct Finished {
     pub has_hole: bool,
     /// What the watched nodes gave.
     pub nodes: Vec<SeenNode>,
+    /// What was seen of the tapped effects.
+    pub effects: Vec<SeenEffect>,
     /// Until the card was done with it.
     pub took: Duration,
 }
@@ -82,8 +84,13 @@ fn make(renderer: &mut Renderer, work: Work) -> Made {
         log::error!("no pictures of nodes: {why}");
         Vec::new()
     });
+    let effects = if job.shot.is_beside { Ok(Vec::new()) } else { renderer.seen_effects() };
+    let effects = effects.unwrap_or_else(|why| {
+        log::error!("nothing seen of the effects: {why}");
+        Vec::new()
+    });
     let took = started.elapsed();
-    Made::Shown(Box::new(Finished { nodes, shot: job.shot, picture, is_waiting, has_hole, took }))
+    Made::Shown(Box::new(Finished { nodes, effects, shot: job.shot, picture, is_waiting, has_hole, took }))
 }
 
 /// What is said when a small picture (`Ok`) or the one on screen could not be made at all.
@@ -97,6 +104,7 @@ fn broke_down(of: Result<Small, Shot>) -> Made {
             is_waiting: false,
             has_hole: false,
             nodes: Vec::new(),
+            effects: Vec::new(),
             took: Duration::ZERO,
         })),
     }

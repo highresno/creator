@@ -1,13 +1,12 @@
 //! Rows of values: a name to the left, its field to the right. The names of a block share one column.
 
-use crate::Desk;
 use crate::buttons::tip;
 use crate::fields::{self, Columns, Field, code, control, font_style, named, named_and_dragged, tall};
-use crate::lines;
 use crate::paint::{bottom_line, text_in, width};
 use crate::tokens::{self, Type};
+use crate::{Desk, grade, lines};
 use app_project::graph::Section;
-use app_project::schema::{Control, ParamSpec, Unit};
+use app_project::schema::{self, Control, ParamSpec, Unit};
 use app_project::{Address, Family, GraphId, ItemId, ParamKey, Thing, Value};
 use egui::{Align2, Rect, Response, Ui, pos2, vec2};
 
@@ -31,8 +30,9 @@ pub fn some(
         s.control() == Control::NumberPair || (s.unit == Unit::Degrees && s.control() == Control::NumberField)
     });
     let columns = Columns::of(place.width(), pairs);
+    let grade = grade::of(desk, owner);
     let names = specs.iter().filter(|s| tall(ui, desk, &address(owner, s), s, place.width()).is_none());
-    let names = names.map(|s| width(ui.painter(), &name_of(s), Type::Label)).fold(0.0, f32::max);
+    let names = names.filter(|s| !grade::is_drawn_apart(desk, s)).map(|s| room_of_name(ui, s)).fold(0.0, f32::max);
     let names = names.min((place.width() - tokens::SPACE_3 - tokens::SPACE_2) / 2.0 + tokens::SPACE_1);
     let is_effect = is_effect(desk, owner);
     // What he drags, types in or has a list open for goes on when its row is out of sight.
@@ -42,6 +42,7 @@ pub fn some(
         || ctx.text_edit_focused()
         || crate::menu::any_open(ctx);
     let mut top = place.top();
+    top += grade.map_or(0.0, |effect| grade::on_top(ui, desk, effect, place));
     let mut section: Option<OpenSection> = None;
     for (i, spec) in specs.iter().enumerate() {
         if is_effect && spec.key == OUTPUT && i > 0 {
@@ -58,8 +59,16 @@ pub fn some(
                 top = row.bottom();
                 OpenSection::show(ui, desk, owner, own, row)
             });
+            if let (Some(effect), Some(section)) = (grade, section.as_ref().filter(|s| s.open)) {
+                let was = ui.opacity();
+                if section.off {
+                    ui.multiply_opacity(tokens::DISABLED);
+                }
+                top += grade::under_heading(ui, desk, effect, section.section.key.as_str(), place.with_min_y(top));
+                ui.set_opacity(was);
+            }
         }
-        if section.as_ref().is_some_and(|s| s.hides(spec)) {
+        if section.as_ref().is_some_and(|s| s.hides(spec)) || grade::is_drawn_apart(desk, spec) {
             continue;
         }
         let was = ui.opacity();
@@ -75,7 +84,7 @@ pub fn some(
                 let id = ui.scope_id().with(("value", &at));
                 control(ui, desk, &Field { at: &at, spec, id, small: false }, row, columns);
             } else {
-                value_row(ui, desk, (&at, spec), row, (names, columns));
+                value_row(ui, desk, (&at, spec, &shown_name(spec)), row, (names, columns));
             }
             if under > 0.0 {
                 code::line(ui, desk, &at, whole.with_min_y(row.bottom()));
@@ -99,7 +108,7 @@ pub fn some(
     top - place.top()
 }
 
-/// A section of the inputs of a graph, on the effect that uses it.
+/// A section of an effect: its own, or one of the inputs of the graph it uses.
 struct OpenSection {
     section: Section,
     open: bool,
@@ -151,7 +160,9 @@ pub(crate) fn graph_used(desk: &Desk, user: ItemId) -> Option<GraphId> {
 
 fn section_of(desk: &Desk, at: &Address) -> Option<Section> {
     let Thing::Item(user) = at.owner else { return None };
-    let graph = desk.app.store.project().graph(graph_used(desk, user)?)?;
+    let project = desk.app.store.project();
+    let Some(graph) = graph_used(desk, user) else { return schema::section(project.spec(at)?.section?) };
+    let graph = project.graph(graph)?;
     let key = graph.input(at.param.as_str())?.section.as_ref()?;
     graph.section(key.as_str()).cloned()
 }
@@ -203,10 +214,31 @@ fn after_name(ui: &Ui, inside: Rect, name: &str) -> Rect {
     inside.with_min_x(end.min(inside.right() - tokens::FIELD_WIDTH).max(inside.left()))
 }
 
+/// One value in a row by itself that takes all of it, with only as much of its name as is not said over it.
+pub(crate) fn alone(ui: &mut Ui, desk: &mut Desk, of: (&Address, &ParamSpec), row: Rect) {
+    let name = shown_name(of.1);
+    let names = room_of_name(ui, of.1);
+    // Where there is hardly room for the value it stands alone.
+    let has_room = names + tokens::SPACE_2 + tokens::FIELD_WIDTH <= insides(row).width();
+    let (name, names) = if has_room { (name, names) } else { (String::new(), 0.0) };
+    value_row(ui, desk, (of.0, of.1, &name), row, (names, Columns { pair: None }));
+}
+
+/// The name in front of a value, and a button beside it for taking the value from the picture.
+fn room_of_name(ui: &Ui, spec: &ParamSpec) -> f32 {
+    let button = grade::tool_of(spec).map_or(0.0, |_| tokens::CONTROL_TINY + tokens::SPACE_1);
+    let dot = grade::dot(spec).map_or(0.0, |_| tokens::COLOR_DOT + tokens::SPACE_2);
+    width(ui.painter(), &shown_name(spec), Type::Label) + button + dot
+}
+
+fn shown_name(spec: &ParamSpec) -> String {
+    grade::short_name(spec).map_or_else(|| name_of(spec), str::to_owned)
+}
+
 fn value_row(
     ui: &mut Ui,
     desk: &mut Desk,
-    (at, spec): (&Address, &ParamSpec),
+    (at, spec, name): (&Address, &ParamSpec, &str),
     row: Rect,
     (names, columns): (f32, Columns),
 ) {
@@ -215,12 +247,11 @@ fn value_row(
     let field_of = Field { at, spec, id, small: false };
     let columns = columns.holding(ui, desk, &field_of, inside.width());
     let wide = columns.width().unwrap_or(inside.width() - names - tokens::SPACE_2);
-    let name = name_of(spec);
     let field = match spec.control() {
         Control::Slider | Control::NumberField | Control::NumberPair => inside.with_min_x(inside.right() - wide),
         // These may use all the room their name leaves free, and the button for a line to another value.
         _ => {
-            let free = after_name(ui, inside, &name);
+            let free = after_name(ui, inside, name);
             let button = if spec.can_have_code() { tokens::ICON } else { 0.0 };
             free.with_min_x((free.left() + button).min(inside.right() - tokens::FIELD_WIDTH).max(free.left()))
         }
@@ -240,9 +271,17 @@ fn value_row(
     );
     let response = named_and_dragged(ui, desk, &field_of, if is_wide { row } else { label });
     with_note(desk, at, response);
-    let begins = control(ui, desk, &field_of, field, columns);
+    let mut begins = control(ui, desk, &field_of, field, columns);
+    let mut label = label;
+    if let (Some(tool), Thing::Item(effect)) = (grade::tool_of(spec), at.owner) {
+        let middle = pos2(begins - tokens::SPACE_1 - tokens::CONTROL_TINY / 2.0, row.center().y);
+        let button = Rect::from_center_size(middle, egui::Vec2::splat(tokens::CONTROL_TINY));
+        grade::tool_button(ui, desk, effect, tool, button);
+        begins = button.left();
+        label.max.x = label.right().min(begins);
+    }
     let ink = if desk.app.is_changed_by_hand(at) { tokens::accent() } else { tokens::TEXT_MUTED };
-    let (dimmed, mut label) = (ui.opacity(), label);
+    let dimmed = ui.opacity();
     ui.set_opacity(was);
     if spec.can_have_code()
         && let Some(end) = code::whip_from_row(ui, desk, at, (row, begins), id)
@@ -250,7 +289,12 @@ fn value_row(
         label.max.x = label.right().min(end);
     }
     ui.set_opacity(dimmed);
-    text_in(ui.painter(), label, Align2::LEFT_CENTER, &name, Type::Label, ink);
+    if let Some(color) = grade::dot(spec) {
+        let radius = tokens::COLOR_DOT / 2.0;
+        ui.painter().circle_filled(label.left_center() + vec2(radius, 0.0), radius, color);
+        label.min.x += tokens::COLOR_DOT + tokens::SPACE_2;
+    }
+    text_in(ui.painter(), label, Align2::LEFT_CENTER, name, Type::Label, ink);
     if desk.app.is_exposed(at) {
         exposed_mark(ui, pos2(row.left() + tokens::SPACE_3 / 2.0, row.center().y));
     }

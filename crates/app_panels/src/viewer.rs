@@ -266,6 +266,11 @@ impl Viewer {
         let straight =
             film_there.or_else(|| stage.as_if_straight(ui.ctx().pointer_latest_pos()?, sheet)).unwrap_or(place);
         let sampled = self.action.is_none() && picker::sample(ui, desk, straight);
+        let sampled = sampled
+            || (self.action.is_none()
+                && film_there.is_none()
+                && !is_free
+                && app_ui_kit::use_tool(ui, desk, &response, |at| stage.to_comp(at)));
         let hot = if sampled { None } else { self.use_pointer(ui, desk, &stage, &response) };
         if Tools::is_quiet(&desk.app) {
             show_tool(ui, desk, &response);

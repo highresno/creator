@@ -52,11 +52,6 @@ fn film_curve(kind: f32, x: f32) -> f32 {
     }
 }
 
-fn soften(x: f32) -> f32 {
-    let over = (x - 0.7) / 0.3;
-    return select(x, 0.7 + 0.3 * over / (over + 1.0), x > 0.7);
-}
-
 // `to_rec709` = the rows of the matrix from the primaries of the film.
 fn film_light(c: vec3f, kind: f32, to_rec709: array<vec3f, 3>, is_soft: bool) -> vec3f {
     let bent = vec3f(film_curve(kind, c.r), film_curve(kind, c.g), film_curve(kind, c.b));
@@ -64,7 +59,5 @@ fn film_light(c: vec3f, kind: f32, to_rec709: array<vec3f, 3>, is_soft: bool) ->
     if !is_soft {
         return out;
     }
-    // As a whole, after its brightest part, so it keeps its hue.
-    let most = max(0.7, max(out.r, max(out.g, out.b)));
-    return out * soften(most) / most;
+    return softened(out);
 }

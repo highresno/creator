@@ -53,5 +53,9 @@ The models are not in the app or in this repository. MatAnyone 2 may only be use
 
 The form of the file the Claude app installs is that of `github.com/anthropics/mcpb` (MIT). None of its code is used.
 
+The mathematics of the effect Grade (tones, mixer, wheels, the tables in `crates/app_render/src/effects/grade/ends.tsv`) is that of
+Magnus's own app Imagine (`github.com/highresno/photocraft`, MIT or Apache-2.0). He said yes to that, and to nothing else of it, on
+2026-12-26. It is written new here.
+
 The add-on in `crates/app_scenes/addon/` runs inside Blender and is GPL-3.0-or-later, as add-ons must be. It is a program of
 its own: the app only starts it and talks to it over a line on the same computer. Blender itself is not in the app.

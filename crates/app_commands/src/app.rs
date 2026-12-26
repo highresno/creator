@@ -128,6 +128,8 @@ pub struct Pointed {
     pub fade: Option<OnFade>,
     /// The lower edge of this row in the timeline, by which it is made higher.
     pub edge: Option<(LayerId, crate::value_rows::ValueRow)>,
+    /// The heading of a section of this effect.
+    pub section: Option<(ItemId, ParamKey)>,
 }
 
 /// What a handle of a fade is about.

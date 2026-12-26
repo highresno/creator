@@ -63,6 +63,7 @@ pub mod room;
 mod routes;
 pub mod run_rows;
 mod scenes;
+mod sections;
 mod seen_at;
 mod shape_cmds;
 pub mod shelf;

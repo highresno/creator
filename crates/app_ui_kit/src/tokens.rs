@@ -697,3 +697,37 @@ pub fn screen([r, g, b]: [f64; 3]) -> Color32 {
 pub const AS_IT_IS: Color32 = Color32::WHITE;
 /// The dark end of what is mixed with light.
 pub const NO_LIGHT: Color32 = Color32::BLACK;
+
+// ---------- light and colour ----------
+/// How high the histogram is, and how much of that its tallest part takes.
+pub const HISTOGRAM: f32 = 112.0;
+pub const HISTOGRAM_TOP: f32 = 0.94;
+/// Red, green and blue in it. They are added where they meet, so together they are grey.
+pub const HISTOGRAM_COLORS: [Color32; 3] = [
+    Color32::from_rgba_premultiplied(0x74, 0x2F, 0x2C, 0),
+    Color32::from_rgba_premultiplied(0x2C, 0x68, 0x3A, 0),
+    Color32::from_rgba_premultiplied(0x2F, 0x4B, 0x8C, 0),
+];
+/// Red, green and blue of what the pointer is on.
+pub const COLOR_LINES: [Color32; 3] = [grey(0xE5_60_5C), grey(0x5F_BF_72), grey(0x5E_8F_E6)];
+/// Something has become all black, or all white.
+pub const LOST_BLACK: Color32 = grey(0x5E_8F_E6);
+pub const LOST_WHITE: Color32 = grey(0xE5_60_5C);
+/// A wheel: the widest it gets, the ring around it that is only the hue, and the strong edge of that.
+pub const WHEEL: f32 = 150.0;
+pub const WHEEL_RING: f32 = 9.0;
+pub const WHEEL_EDGE: f32 = 6.0;
+/// How near its mark he takes hold of it.
+pub const WHEEL_REACH: f32 = 14.0;
+/// The dot before a colour of the mixer.
+pub const COLOR_DOT: f32 = 8.0;
+/// Under the sliders of the white balance.
+pub const COLD_TO_WARM: [Color32; 3] = [grey(0x4C_7F_D8), grey(0x8A_8A_90), grey(0xE0_A5_3A)];
+pub const GREEN_TO_PINK: [Color32; 3] = [grey(0x58_B0_5C), grey(0x8A_8A_90), grey(0xC9_5F_BE)];
+
+/// A colour by its hue in degrees, how strong it is and how light, from 0 to 1.
+pub fn tone(hue: f64, strength: f64, light: f64) -> Color32 {
+    let wide = strength * (1.0 - (2.0 * light - 1.0).abs());
+    let [r, g, b] = app_color::hue_color(hue).map(|n| ((light + (n - 0.5) * wide) * 255.0).round() as u8);
+    Color32::from_rgb(r, g, b)
+}
