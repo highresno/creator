@@ -1,6 +1,8 @@
 //! The real window with a real engine, driven like he would. No screen needed.
 
-use egui::{Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton, Pos2, TouchPhase, pos2, vec2};
+use egui::{
+    Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton, Pos2, Rect, TouchPhase, pos2, vec2,
+};
 use egui_kittest::Harness;
 use egui_wgpu::{WgpuSetup, WgpuSetupExisting};
 use std::path::Path;
@@ -153,9 +155,14 @@ impl Bench {
 
     /// The middle of these words on the screen. The topmost, when they stand there more than once.
     pub fn find(&self, words: &str) -> Option<Pos2> {
+        self.room_of(words).map(|room| room.center())
+    }
+
+    /// The room they take there.
+    pub fn room_of(&self, words: &str) -> Option<Rect> {
         let shown = self.harness.output().shapes.iter().rev();
         shown.filter(|one| one.clip_rect.is_positive()).find_map(|one| match &one.shape {
-            egui::Shape::Text(text) if text.galley.text() == words => Some(text.visual_bounding_rect().center()),
+            egui::Shape::Text(text) if text.galley.text() == words => Some(text.visual_bounding_rect()),
             _ => None,
         })
     }
