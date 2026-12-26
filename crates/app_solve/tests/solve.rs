@@ -61,88 +61,91 @@ fn walk() -> Vec<Pose> {
         .collect()
 }
 
-fn answer(sight: &Sight) -> Solved {
-    match solve(sight, &|| false) {
-        Ok(solved) => solved,
-        Err(fault) => panic!("no answer: {fault:?}"),
-    }
+fn answer(sight: &Sight) -> Result<Solved, SolveFault> {
+    solve(sight, &|| false)
 }
 
 /// How long the made way is against the real one, and how far off it is at the worst, as a part of the way.
 fn compare(solved: &Solved, way: &[Pose]) -> f64 {
     let first = way[0];
     let real: Vec<Vector3<f64>> = way.iter().map(|p| first.from_here(p.at).into()).collect();
-    let made: Vec<Vector3<f64>> = solved.poses.iter().map(|p| p.expect("every frame has a camera").at.into()).collect();
+    let made: Vec<Vector3<f64>> = solved.poses.iter().flatten().map(|p| p.at.into()).collect();
+    assert_eq!(made.len(), real.len(), "every frame has a camera");
     let scale = real.iter().zip(&made).map(|(r, m)| r.dot(m)).sum::<f64>() / made.iter().map(|m| m.dot(m)).sum::<f64>();
     let worst = real.iter().zip(&made).map(|(r, m)| (r - m * scale).norm()).fold(0.0, f64::max);
     worst / real.last().map_or(1.0, |r| r.norm())
 }
 
 #[test]
-fn a_walk_through_a_room_is_found_again() {
+fn a_walk_through_a_room_is_found_again() -> Result<(), SolveFault> {
     let lens = Lens { size: SIZE, reach: 1000.0, bend: [-0.12, 0.03] };
     let way = walk();
-    let solved = answer(&film(&lens, &way, 0));
+    let solved = answer(&film(&lens, &way, 0))?;
     assert_eq!(solved.motion, Motion::Moved);
     assert!((solved.lens.reach / 1000.0 - 1.0).abs() < 0.01, "{:?}", solved.lens);
     assert!((solved.lens.bend[0] + 0.12).abs() < 0.02, "{:?}", solved.lens);
     assert!(compare(&solved, &way) < 0.01, "{}", compare(&solved, &way));
     assert!(solved.errors.iter().all(|e| e.is_some_and(|e| e < 0.4)), "{:?}", solved.errors);
     assert!(solved.angle > 3.0, "{}", solved.angle);
+    Ok(())
 }
 
 #[test]
-fn what_walks_by_itself_does_not_pull_the_camera_along() {
+fn what_walks_by_itself_does_not_pull_the_camera_along() -> Result<(), SolveFault> {
     let lens = Lens { size: SIZE, reach: 900.0, bend: [0.0; 2] };
     let way = walk();
-    let solved = answer(&film(&lens, &way, 200));
+    let solved = answer(&film(&lens, &way, 200))?;
     assert!(compare(&solved, &way) < 0.02, "{}", compare(&solved, &way));
     let walkers = solved.places.iter().filter(|p| p.point >= 1000).count();
     assert!(walkers < 40, "{walkers} walkers were taken for the room");
+    Ok(())
 }
 
 #[test]
-fn a_camera_on_a_tripod_only_turns() {
+fn a_camera_on_a_tripod_only_turns() -> Result<(), SolveFault> {
     let lens = Lens { size: SIZE, reach: 1100.0, bend: [-0.08, 0.0] };
     let way: Vec<Pose> = (0..80)
         .map(|frame| f64::from(frame) / 80.0)
         .map(|t| pose([0.12 * (t * 4.0).sin(), 0.6 * t, 0.0], [0.0; 3]))
         .collect();
-    let solved = answer(&film(&lens, &way, 0));
+    let solved = answer(&film(&lens, &way, 0))?;
     assert_eq!(solved.motion, Motion::Turned);
     assert!((solved.lens.reach / 1100.0 - 1.0).abs() < 0.02, "{:?}", solved.lens);
     assert!((solved.lens.bend[0] + 0.08).abs() < 0.03, "{:?}", solved.lens);
     for (pose, real) in solved.poses.iter().zip(&way) {
-        let pose = pose.expect("every frame has a camera");
+        let pose = pose.ok_or(SolveFault::NoAgreement)?;
         assert_eq!(pose.at, [0.0; 3]);
         let forward = way[0].from_here([0, 1, 2].map(|i| way[0].at[i] + real.axes[2][i]));
         let off = (Vector3::from(forward) - Vector3::from(pose.axes[2])).norm();
         assert!(off < 0.02, "{off}");
     }
+    Ok(())
 }
 
 #[test]
-fn a_camera_that_stands_still_has_a_usual_lens() {
+fn a_camera_that_stands_still_has_a_usual_lens() -> Result<(), SolveFault> {
     let lens = Lens { size: SIZE, reach: 1500.0, bend: [0.0; 2] };
-    let solved = answer(&film(&lens, &[pose([0.0; 3], [0.0; 3]); 50], 0));
+    let solved = answer(&film(&lens, &[pose([0.0; 3], [0.0; 3]); 50], 0))?;
     assert_eq!(solved.motion, Motion::Turned);
     assert!((0.8..2.0).contains(&(solved.lens.reach / SIZE[0])), "{:?}", solved.lens);
+    Ok(())
 }
 
 #[test]
-fn a_point_he_placed_is_kept_and_placed() {
+fn a_point_he_placed_is_kept_and_placed() -> Result<(), SolveFault> {
     let lens = Lens { size: SIZE, reach: 1000.0, bend: [0.0; 2] };
     let way = walk();
     let mut sight = film(&lens, &way, 0);
     // Seen in three frames only, far between.
     let place = [0.5, 0.3, 7.0];
     for frame in [5, 40, 75] {
-        let at = lens.seen(way[frame].from_here(place)).expect("in front");
+        let at = lens.seen(way[frame].from_here(place)).ok_or(SolveFault::NoAgreement)?;
         sight.frames[frame].push(Seen { point: 5000, at });
     }
     sight.by_hand.insert(5000);
-    let solved = answer(&sight);
+    let solved = answer(&sight)?;
     assert!(solved.places.iter().any(|p| p.point == 5000 && p.error < 1.0), "his point is gone");
+    Ok(())
 }
 
 #[test]
