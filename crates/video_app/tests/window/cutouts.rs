@@ -46,9 +46,8 @@ fn state(app: &App) -> Option<CutoutState> {
 fn he_is_told_when_it_can_not_be_made_and_gets_his_stroke_back_with_undo() {
     let folder = tempfile::tempdir().unwrap();
     let film = concat!(env!("CARGO_MANIFEST_DIR"), "/../app_media/tests/files/film_rate.mp4");
-    // Nothing is there, so nothing is fetched either.
-    let (runtime, models) = (Some(folder.path().join("none")), Some(folder.path().join("none")));
-    let mut bench = open(CutoutSetup { runtime, models, ..setup(folder.path()) }, film.into());
+    // Without the helper nothing is fetched from the net.
+    let mut bench = open(CutoutSetup { program: None, ..setup(folder.path()) }, film.into());
     assert_eq!(app(&mut bench).session.view_tool, ViewTool::Cutout);
     bench.carry([560.0, 300.0], [640.0, 350.0]);
     bench.picture_now("cutout_stroke");
