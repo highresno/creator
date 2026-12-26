@@ -62,6 +62,10 @@ impl<'a> Numbers<'a> {
         Self { flat, eval, moment, rounds, known, busy }
     }
 
+    pub fn eval(&self) -> &'a Eval<'a> {
+        self.eval
+    }
+
     pub fn moment(&self) -> Moment {
         self.moment
     }

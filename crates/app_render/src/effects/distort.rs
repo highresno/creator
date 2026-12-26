@@ -46,12 +46,21 @@ pub fn displace(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
     Some(Picture { loose: made.loose || outside == Outside::Empty, ..made })
 }
 
-const CORNERS: [&str; 4] = ["pin_top_left", "pin_top_right", "pin_bottom_right", "pin_bottom_left"];
+pub(crate) const CORNERS: [&str; 4] = ["pin_top_left", "pin_top_right", "pin_bottom_right", "pin_bottom_left"];
+
+/// How far each corner goes: to the surface of a track, and as far from there as he has said.
+fn pins(effect: &Effect<'_>) -> [[f64; 2]; 4] {
+    let mut pins = CORNERS.map(|param| effect.pair(param));
+    for (pin, [x, y]) in pins.iter_mut().zip(effect.to_surface().into_iter().flatten()) {
+        *pin = [pin[0] + x, pin[1] + y];
+    }
+    pins
+}
 
 /// Where Corner Pin takes a point of the layer.
 pub fn pin_matrix(effect: &Effect<'_>) -> Mat3 {
     let ([w, h], [left, top, ..]) = (effect.size().map(|n| n.max(1e-6)), effect.area);
-    let [a, b, c, d] = CORNERS.map(|param| effect.pair(param)).map(|[x, y]| [x / w, y / h]);
+    let [a, b, c, d] = pins(effect).map(|[x, y]| [x / w, y / h]);
     let to = unit_to([a, [1.0 + b[0], b[1]], [1.0 + c[0], 1.0 + c[1]], [d[0], 1.0 + d[1]]]);
     let from_unit = Mat3::moved([left, top]).after(&Mat3::scaled([w, h]));
     from_unit.after(&to).after(&Mat3::scaled([1.0 / w, 1.0 / h])).after(&Mat3::moved([-left, -top]))
@@ -59,7 +68,7 @@ pub fn pin_matrix(effect: &Effect<'_>) -> Mat3 {
 
 /// Each corner is moved on its own and the picture follows in perspective.
 pub fn corner_pin(effect: &mut Effect<'_>, picture: &Picture) -> Option<Picture> {
-    if CORNERS.map(|param| effect.pair(param)) == [[0.0; 2]; 4] {
+    if pins(effect) == [[0.0; 2]; 4] {
         return Some(effect.loosened(picture));
     }
     let to = pin_matrix(effect);

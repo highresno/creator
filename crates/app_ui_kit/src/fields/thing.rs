@@ -78,7 +78,7 @@ fn on_mask(m: &mut Menu<'_>, desk: &mut Desk, field: &Field<'_>, mask: MaskId) {
 
 /// A file he lets go of on a field for media, or a clip on one for a layer, is what it points at.
 fn takes_carried(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect) {
-    if field.spec.control() == Control::Picker(ThingKind::Layer) {
+    if matches!(field.spec.control(), Control::Picker(ThingKind::Layer | ThingKind::Trace)) {
         carry::takes_layers(ui.ctx());
     }
     let Some(carried) = carry::carried(ui.ctx()) else { return };

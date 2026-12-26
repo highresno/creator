@@ -31,6 +31,9 @@ pub const CLEAN_MATTE: &str = "clean_matte";
 /// These stand before all others in the list of a layer, wherever they are put.
 pub static FIRST: &[&str] = &[DENOISE];
 
+/// The track that Corner Pin lays its layer on.
+pub const PIN_TRACE: &str = "pin_trace";
+
 /// These only do something on a film.
 pub static ON_FILMS: &[&str] = &[DENOISE];
 
@@ -385,6 +388,8 @@ pub static EFFECTS: &[ItemSpec] = &[
             ParamSpec::link("pin_bottom_left_linked", false),
             pixel_pair("pin_bottom_right", 0.0).moves_by("pin_bottom_right_linked"),
             ParamSpec::link("pin_bottom_right_linked", false),
+            // The corners go to those of its surface, and what is written above is added.
+            ParamSpec::picker(PIN_TRACE, ThingKind::Trace),
         ],
     },
     ItemSpec {

@@ -6,8 +6,8 @@
 use crate::eval::MAX_CHAIN;
 use crate::schema::{FOCUS_ON, LOOK_AT};
 use crate::{Comp, Eval, Layer, LayerId, LayerKind, Mask, Moment, Thing, Value};
-use app_geom::Mat3;
 use app_geom::space::{Parts, Space, Spot, View};
+use app_geom::{Mat3, Point};
 
 /// What a camera keeps sharp.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -69,6 +69,24 @@ impl Eval<'_> {
         let (_, layer, now) = self.at_home(trace, moment)?;
         layer.trace()?;
         self.film_frame(layer, now.frame)
+    }
+
+    /// How far the corners of a picture have to go to lie on the surface of a trace: top left, top right, bottom right,
+    /// bottom left. `area` = left, top, right and bottom of the picture, and `from_comp` takes the comp to its pixels.
+    /// `None` = no surface is laid, or it can not be seen from there.
+    pub fn to_surface(&self, trace: LayerId, moment: Moment, area: [f64; 4], from_comp: &Mat3) -> Option<[Point; 4]> {
+        let surface = self.project().layer(trace)?.trace()?.surface?;
+        let (to_comp, [left, top, right, bottom]) = (self.layer_matrix(trace, moment), area);
+        let own = [[left, top], [right, top], [right, bottom], [left, bottom]];
+        let mut by = [[0.0; 2]; 4];
+        for ((by, corner), [x, y]) in by.iter_mut().zip(surface).zip(own) {
+            let seen = to_comp.point(corner);
+            let to = from_comp.point(seen);
+            (to_comp.depth(corner) > 0.0 && from_comp.depth(seen) > 0.0 && to.iter().all(|n| n.is_finite()))
+                .then_some(())?;
+            *by = [to[0] - x, to[1] - y];
+        }
+        Some(by)
     }
 
     /// The same without any depth: what a flat layer has, and what it gets from its parents. A flat layer that hangs on

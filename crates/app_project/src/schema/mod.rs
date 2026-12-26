@@ -77,7 +77,7 @@ pub fn label_key(family: Family, kind: &str) -> String {
     format!("{}.{kind}", if as_effect { Family::Effect } else { family }.code())
 }
 
-pub use effects::{CLEAN_MATTE, DENOISE, FIRST, ON_FILMS, main_value};
+pub use effects::{CLEAN_MATTE, DENOISE, FIRST, ON_FILMS, PIN_TRACE, main_value};
 
 /// The parameters of a layer itself, in the order Properties shows them.
 pub fn layer_params(kind: &LayerKind) -> impl Iterator<Item = &'static ParamSpec> + use<> {

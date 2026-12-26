@@ -11,6 +11,7 @@ mod key;
 mod seen;
 mod tools;
 
+pub(crate) use distort::CORNERS;
 pub(crate) use gaussian_blur::{LARGEST_SIGMA, SIGMAS};
 pub(crate) use tools::{Outside, Sides, moved_sides};
 
@@ -18,7 +19,9 @@ use crate::blend;
 use crate::passes::{Passes, shader};
 use crate::picture::Picture;
 use crate::recorded::Texture;
-use app_project::{Address, Eval, Item, Moment, ParamKey, Thing, Value};
+use app_geom::Mat3;
+use app_project::schema::PIN_TRACE;
+use app_project::{Address, Eval, Item, LayerId, Moment, ParamKey, Thing, Value};
 pub(crate) use clean_matte::Sight;
 
 /// Gives the picture with the effect on it. `None` = as it is set now it does nothing.
@@ -119,6 +122,14 @@ impl Effect<'_> {
         }
     }
 
+    /// From the corners of the layer to those of the surface it is laid on. A graph has added them already.
+    fn to_surface(&self) -> Option<[[f64; 2]; 4]> {
+        let From::Layer(eval, item) = self.from else { return None };
+        let Some(Value::Ref(Some(Thing::Layer(trace)))) = self.value(PIN_TRACE) else { return None };
+        let Some(Thing::Layer(layer)) = eval.project().holder(item.id) else { return None };
+        surface_on(eval, (trace, layer), self.moment, self.area, self.on_adjustment)
+    }
+
     /// 0 to 1. The few that have no amount are there or not.
     fn amount(&self) -> f64 {
         self.value("amount").and_then(|v| v.number()).map_or(1.0, |n| n / 100.0)
@@ -141,6 +152,19 @@ impl Effect<'_> {
     pub fn frame_now(&self) -> f64 {
         self.moment.frame
     }
+}
+
+/// How far the corners of a layer go to lie on the surface of a trace.
+pub(crate) fn surface_on(
+    eval: &Eval<'_>,
+    (trace, layer): (LayerId, LayerId),
+    moment: Moment,
+    area: [f64; 4],
+    on_adjustment: bool,
+) -> Option<[[f64; 2]; 4]> {
+    // What lies below an adjustment layer is as large as the comp.
+    let to_comp = if on_adjustment { Mat3::IDENTITY } else { eval.layer_matrix(layer, moment) };
+    eval.to_surface(trace, moment, area, &to_comp.inverse()?)
 }
 
 /// Around an effect: what it is on.

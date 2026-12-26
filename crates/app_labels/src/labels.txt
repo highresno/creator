@@ -1046,6 +1046,7 @@ param.path = Path
 param.phase = Phase
 param.pin_bottom_left = Low left | bottom left
 param.pin_bottom_right = Low right | bottom right
+param.pin_trace = Track
 param.pin_top_left = Top left
 param.pin_top_right = Top right
 param.pixel_size = Size

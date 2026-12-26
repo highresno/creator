@@ -29,6 +29,8 @@ pub enum ThingKind {
     Comp,
     Track,
     Layer,
+    /// A `Thing::Layer` that follows something in a film, see `LayerKind::Trace`.
+    Trace,
     Item,
     Mask,
     /// A `Thing::Mask` that is painted in, see `Mask::paints`.

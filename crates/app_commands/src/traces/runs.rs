@@ -1,5 +1,6 @@
 //! Following a track from the playhead, and what is seen of it on its row: marks, and how sure it is.
 
+use super::view::corners_of;
 use super::{Busy, reach, traced};
 use crate::drawing::CutoutMark;
 use crate::needs::when;
@@ -159,6 +160,8 @@ impl App {
             self.eval().trace_frame(trace, self.now().ok_or(Reason("no_comp"))?).ok_or(Reason("no_film_picked"))?;
         let mut new = on.trace.clone();
         new.base = new.base.or(Some(now));
+        // From now on the surface is there for others to lie on, also when he never lays it himself.
+        new.surface = corners_of(&on, &subject);
         let ends = self.used_frames(&on).ok_or(Reason("no_room"))?;
         let leg = reach::onwards(&new, now, self.in_film(on.film, way), ends).ok_or(Reason("no_room"))?;
         Ok((new, leg))
