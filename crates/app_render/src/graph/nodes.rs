@@ -287,18 +287,8 @@ impl Stage<'_> {
     /// adds around the layer is not lost.
     fn mask_from(&mut self, picture: &Picture, frame: &Frame, area: [f64; 4]) -> Arc<Texture> {
         let texture = self.passes.room(frame.size);
-        let rows = map_rows(picture, frame, area);
+        let rows = picture.as_numbers((frame.origin, frame.covers()), area);
         self.passes.draw(shader!("node_mask"), &rows, &[&picture.texture], Onto::Nothing, &texture);
         texture
     }
-}
-
-/// How a shader finds its place in a picture of numbers: where that lies in the frame, and which part of it counts.
-pub(super) fn map_rows(picture: &Picture, frame: &Frame, area: [f64; 4]) -> [[f64; 4]; 2] {
-    let [left, top, right, bottom] = picture.edges();
-    let inside = [left.max(area[0]), top.max(area[1]), right.min(area[2]), bottom.min(area[3])];
-    let inside = if inside[0] < inside[2] && inside[1] < inside[3] { inside } else { [left, top, right, bottom] };
-    let [x, y, w, h] = Frame::of(picture).place_of(inside);
-    let half = picture.texture.size().map(|n| 0.5 / f64::from(n));
-    [frame.place_of(picture.edges()), [x + half[0], y + half[1], x + w - half[0], y + h - half[1]]]
 }

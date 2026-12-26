@@ -353,3 +353,4 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-26 | An asset made by a newer Create is named in a message, and not shown in the panel | What it is can not be read | yes |
 | 2026-12-26 | Assets has no keys of its own: Rename, Delete and the rest are in its menu and in search | No key without his yes | yes |
 | 2026-12-26 | Something carried that rests on a tab for a moment brings that panel forward | Assets and the timeline may lie behind each other | yes |
+| 2026-12-26 | A picture on the strength of Displace moves each pixel by its own strength | Mixed from a few strengths, as in the prototype, everything was seen several times | yes |

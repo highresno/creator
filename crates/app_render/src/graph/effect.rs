@@ -2,13 +2,14 @@
 //!
 //! Most effects know nothing about that. They are drawn at a few levels between the lowest and the highest number in the
 //! picture, and those are mixed pixel by pixel. So every effect can do it, and a new one needs nothing for it.
+//! One that moves pixels reads the picture by itself (`effects::READ_BY_TEXEL`): mixed levels would show as ghosts.
 
 use super::kept::{Exact, Written};
-use super::nodes::{Laid, map_rows};
+use super::nodes::Laid;
 use super::place::Frame;
 use super::{Made, Walk, is_adjustment, key_of};
 use crate::compose::Stage;
-use crate::effects::{self, Given, Setting};
+use crate::effects::{self, Given, NumbersOn, Setting};
 use crate::passes::{Onto, shader};
 use crate::picture::Picture;
 use app_project::graph::{Carried, IN, Socket, Spot};
@@ -55,8 +56,26 @@ fn levels(low: f64, high: f64, is_size: bool, detail: f64, together: usize) -> V
     (0..count).map(|i| low + (high - low) * f64::from(i) / f64::from(count - 1)).collect()
 }
 
-/// Its values, those that are different from pixel to pixel, and the pictures it takes besides the first.
-type Parts<'a> = (&'a [(&'static str, Value)], &'a [Swept], &'a [(&'static str, Made)]);
+/// A picture on a number that the effect reads by itself.
+type Read = (&'static str, Option<u8>, Made);
+
+/// Its values, those that are different from pixel to pixel, the pictures it takes besides the first, and those it reads
+/// numbers from by itself.
+type Parts<'a> = (&'a [(&'static str, Value)], &'a [Swept], &'a [(&'static str, Made)], &'a [Read]);
+
+/// Sets a number, or one of the two in a pair. `None` = both.
+fn put(values: &mut [(&'static str, Value)], (param, part): (&str, Option<u8>), number: f64) {
+    for (_, value) in values.iter_mut().filter(|(key, _)| *key == param) {
+        match value {
+            Value::Number(n) => *n = number,
+            Value::Pair([x, y]) => {
+                *x = if part == Some(1) { *x } else { number };
+                *y = if part == Some(0) { *y } else { number };
+            }
+            _ => {}
+        }
+    }
+}
 
 impl Walk<'_, '_> {
     pub(super) fn effect(&self, spot: &Spot, item: &Item) -> Option<Made> {
@@ -82,6 +101,14 @@ impl Walk<'_, '_> {
             values.push((&*param.key, value));
             maps.extend(whole.into_iter().chain([Some(0), Some(1)].into_iter().filter_map(map)));
         }
+        let (read, maps): (Vec<_>, Vec<_>) =
+            maps.into_iter().partition(|(param, ..)| effects::READ_BY_TEXEL.contains(&(kind, &*param.key)));
+        let mut numbers = Vec::new();
+        for (param, part, map) in read {
+            let far = self.measured(&map)?.range.map(|n| Carried::number_in(n, param).abs());
+            put(&mut values, (&param.key, part), far[0].max(far[1]));
+            numbers.push((&*param.key, part, map));
+        }
         let together = maps.len();
         let detail = before.picture.detail;
         let swept: Option<Vec<_>> =
@@ -89,7 +116,7 @@ impl Walk<'_, '_> {
         let swept = swept?;
         let more = effects::MORE_PICTURES.iter().filter(|(effect, _)| *effect == kind);
         let pictures: Vec<_> = more.filter_map(|(_, port)| Some((*port, self.into(spot, port)?))).collect();
-        let after = self.drawn(kind, &before, (&values, &swept, &pictures))?;
+        let after = self.drawn(kind, &before, (&values, &swept, &pictures, &numbers))?;
         if schema::item_params(Family::Node, spec).any(|p| p.key == "amount") {
             self.mixed(spot, (&before, &after), Laid::Instead)
         } else {
@@ -121,19 +148,21 @@ impl Walk<'_, '_> {
         Some(Swept { param: &param.key, part, map, levels, scale, is_size })
     }
 
-    fn drawn(&self, kind: &str, before: &Made, (values, swept, pictures): Parts<'_>) -> Option<Made> {
+    fn drawn(&self, kind: &str, before: &Made, (values, swept, pictures, numbers): Parts<'_>) -> Option<Made> {
         let moment = self.numbers.moment();
         let frame = if effects::changes_with_time(kind) { moment.frame } else { 0.0 };
         let maps: Vec<_> = swept.iter().map(|s| (s.param, s.part, s.map.key)).collect();
         let more: Vec<_> = pictures.iter().map(|(name, made)| (*name, made.key)).collect();
-        let key = key_of(&(kind, before.key, Written(&values), maps, more, Exact(&[frame])));
+        let read: Vec<_> = numbers.iter().map(|(param, part, map)| (*param, *part, map.key)).collect();
+        let key = key_of(&(kind, before.key, Written(&values), maps, more, read, Exact(&[frame])));
         let area = self.site.around.area;
         let setting =
             Setting { moment, area, seen: None, on_adjustment: is_adjustment(self.site.layer), on_shape: false };
         let pictures: Vec<_> = pictures.iter().map(|(name, made)| (*name, made.picture.clone())).collect();
+        let numbers: Vec<_> = numbers.iter().map(|(param, part, map)| (*param, *part, map.picture.clone())).collect();
         self.keep(key, |stage| {
             let mut values = values.to_vec();
-            Some(stage.sweep((kind, setting), &before.picture, &mut values, swept, &pictures))
+            Some(stage.sweep((kind, setting), &before.picture, &mut values, swept, (&pictures, &numbers)))
         })
     }
 }
@@ -146,26 +175,17 @@ impl Stage<'_> {
         before: &Picture,
         values: &mut Vec<(&'static str, Value)>,
         swept: &[Swept],
-        pictures: &[(&'static str, Picture)],
+        (pictures, numbers): (&[(&'static str, Picture)], &[NumbersOn]),
     ) -> Picture {
         let Some((first, rest)) = swept.split_first() else {
             let (kind, setting) = what;
-            let given = Given { kind, values, pictures };
+            let given = Given { kind, values, pictures, numbers };
             return effects::draw_given(self.passes, &given, before, setting).unwrap_or_else(|| before.clone());
         };
         let mut out: Option<(f64, Picture)> = None;
         for level in &first.levels {
-            for (_, value) in values.iter_mut().filter(|(key, _)| *key == first.param) {
-                match value {
-                    Value::Number(n) => *n = *level,
-                    Value::Pair([x, y]) => {
-                        *x = if first.part == Some(1) { *x } else { *level };
-                        *y = if first.part == Some(0) { *y } else { *level };
-                    }
-                    _ => {}
-                }
-            }
-            let next = self.sweep(what, before, values, rest, pictures);
+            put(values, (first.param, first.part), *level);
+            let next = self.sweep(what, before, values, rest, (pictures, numbers));
             out = Some((
                 *level,
                 match &out {
@@ -183,7 +203,7 @@ impl Stage<'_> {
         let Some(frame) = Frame::all(&pictures, self.passes) else { return above.clone() };
         let [a, b] = pictures.map(|p| self.laid(p, &frame));
         let [low, high] = levels.map(|n| if swept.is_size { n * n } else { n });
-        let [place, inside] = map_rows(&swept.map.picture, &frame, area);
+        let [place, inside] = swept.map.picture.as_numbers((frame.origin, frame.covers()), area);
         let rows = [place, inside, [low, high, swept.scale, f64::from(u8::from(swept.is_size))]];
         let texture = self.passes.room(frame.size);
         self.passes.draw(shader!("node_step"), &rows, &[&a, &b, &swept.map.picture.texture], Onto::Nothing, &texture);

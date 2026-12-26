@@ -214,6 +214,43 @@ fn a_picture_on_a_radius_blurs_more_where_it_is_brighter() {
 }
 
 #[test]
+fn a_picture_on_the_strength_moves_each_texel_as_that_strength_by_itself_does() {
+    // What is on the strength at a column, in one wire or on one of the two numbers.
+    let make = |most: f64, part: Option<u8>, at: Option<u32>| {
+        let mut scene = Scene::new();
+        let layer = scene.solid([1.0; 4]);
+        scene.effect_with(layer, "checker", &[("check_size", Value::Pair([5.0, 5.0]))]);
+        let mut g = Graph::on_layer(scene, layer);
+        let own = 7.0;
+        let there = at.map_or(0.0, |x| most * (f64::from(x) + 0.5) / f64::from(SIZE[0]));
+        let strength = [0, 1].map(|n| if part.is_none_or(|p| p == n) { there } else { own });
+        let values = [("displace_strength", Value::Pair(strength)), ("displace_size", float(15.0))];
+        let displace = g.add("displace", &values);
+        g.chain(&[displace]);
+        if at.is_none() {
+            let across = g.across();
+            let more = g.add("math", &[("math_operation", Value::choice("multiply")), ("math_b", float(most))]);
+            g.wire((across, "x"), (more, IN));
+            let to = Socket { part, ..Socket::new(displace, "displace_strength") };
+            let graph = g.graph;
+            g.scene.edit(|e| e.link(graph, &Socket::new(more, OUT), &to));
+        }
+        g.scene.light()
+    };
+    for (most, part) in [(20.0, None), (-20.0, None), (20.0, Some(0)), (20.0, Some(1))] {
+        let wired = make(most, part, None);
+        for x in [9, 30, 45, 58] {
+            let alone = make(most, part, Some(x));
+            for y in 4..28 {
+                let [is, wanted] = [&wired, &alone].map(|p| p.at(x, y));
+                let far = is.iter().zip(wanted).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+                assert!(far < 0.03, "{most} {part:?} at {x} {y}: {is:?} and not {wanted:?}");
+            }
+        }
+    }
+}
+
+#[test]
 fn a_switch_and_a_whole_value_take_the_average_of_a_picture() {
     for (white, wanted) in [(0.8, 1.0), (0.2, 0.0)] {
         let mut g = Graph::on([white, white, white, 1.0]);
