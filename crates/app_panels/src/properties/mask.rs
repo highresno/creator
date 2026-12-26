@@ -22,7 +22,7 @@ pub(super) const MENU: &[&[&str]] =
 pub(super) const ON_SHAPES: &[&str] =
     &["shape.trim", "shape.repeat", "shape.offset", "shape.to_path", "shape.close", "shape.reverse"];
 
-/// How a shape works on those below it. Gives where it begins.
+/// How a shape works on those below it. Gives where it begins: the rest of the row picks the shape and drags it.
 pub(super) fn mode(ui: &mut Ui, desk: &mut Desk, shape: ItemId, room: Rect) -> f32 {
     let at = Address::new(Thing::Item(shape), "combine");
     let project = desk.app.store.project();
@@ -30,10 +30,11 @@ pub(super) fn mode(ui: &mut Ui, desk: &mut Desk, shape: ItemId, room: Rect) -> f
         return room.right();
     };
     let words = fields::choice_name(&spec, &now);
-    let left = room.right() - width(ui.painter(), &words, Type::LabelStrong) - tokens::ICON - tokens::SPACE_1;
+    let wide = width(ui.painter(), &words, Type::LabelStrong) + tokens::ICON + 2.0 * tokens::SPACE_1;
+    let own = room.with_min_x((room.right() - wide).max(room.left()).min(room.right()));
     let id = ui.scope_id().with(("mode", shape));
-    fields::control(ui, desk, &Field { at: &at, spec: &spec, id, small: true }, room, Columns { pair: None });
-    left - tokens::SPACE_1
+    fields::control(ui, desk, &Field { at: &at, spec: &spec, id, small: true }, own, Columns { pair: None });
+    own.left()
 }
 
 impl Properties {
