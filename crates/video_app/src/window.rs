@@ -3,6 +3,7 @@ use crate::choosing::wake;
 use crate::export::{Films, films_folder};
 use crate::film_queue::FilmQueue;
 use crate::first_start::files_that_matter;
+use crate::going::Going;
 use crate::library_files::LibraryFiles;
 use crate::moving::Moving;
 use crate::one_window::Leaving;
@@ -58,6 +59,7 @@ pub struct Window {
     copies_wait: bool,
     /// He has said that it may lose what it can not keep.
     pub(crate) may_close: bool,
+    pub(crate) going: Option<Going>,
     pub leaving: Leaving,
 }
 
@@ -77,6 +79,7 @@ impl Window {
         let work = folder.as_ref().map(|folder| {
             let (mut work, store) = WorkFile::open(folder);
             work.only_copies = quick_build().is_some();
+            desk.app.browse.put_aside = work.place_for_unsaved();
             desk.app.store = store;
             work
         });
@@ -131,6 +134,7 @@ impl Window {
             moving: None,
             copies_wait: false,
             may_close: false,
+            going: None,
             leaving: Leaving::default(),
         };
         if let Some(setup) = scenes {
@@ -281,7 +285,7 @@ impl Window {
     /// Files he has opened with the app from outside, once nothing else is going on.
     fn look_after_asked(&mut self) {
         let browse = &self.desk.app.browse;
-        let is_free = browse.open.is_none() && !browse.is_moving_files();
+        let is_free = browse.open.is_none() && !browse.is_moving_files() && self.going.is_none();
         if is_free && !self.is_moving() && !self.desk.app.store.is_dragging() {
             let files = self.leaving.take_files();
             self.dropped(files);
@@ -296,6 +300,7 @@ impl Window {
             || app.is_making_films()
             || app.store.is_dragging()
             || app.browse.open.is_some()
+            || self.going.is_some()
             || app.browse.is_moving_files()
             || self.is_moving()
             || ctx.egui_wants_keyboard_input()

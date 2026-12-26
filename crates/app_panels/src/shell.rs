@@ -1,6 +1,6 @@
 //! What is where in the window, and which panel the keys go to.
 
-use crate::closing::ClosingWindow;
+use crate::closing::{ClosingWindow, SaveWindow};
 use crate::docking::Docking;
 use crate::easing::{self, Easing};
 use crate::export::ExportWindow;
@@ -64,6 +64,7 @@ pub struct Shell {
     pub(crate) scenes: ScenesWindow,
     pub(crate) files: FilesWindow,
     closing: ClosingWindow,
+    save: SaveWindow,
     notices: Notices,
 }
 
@@ -126,11 +127,13 @@ impl Shell {
         fields::floating(ui, desk);
         // The key that closes it does nothing else.
         let chooses = desk.app.browse.open.is_some();
-        let dialog_open = chooses || self.has_dialog() || desk.app.stays.is_some();
+        let dialog_open = chooses || self.has_dialog() || desk.app.stays.is_some() || desk.app.asks_to_save;
         self.settings.show(ui.ctx(), desk);
         self.export.show(ui.ctx(), desk);
         self.scenes.show(ui.ctx(), desk);
         self.files.show(ui.ctx(), desk);
+        // Before the one it waits for, else the same Esc would close both.
+        self.save.show(ui.ctx(), desk);
         self.closing.show(ui.ctx(), desk);
         self.search.show(ui, desk);
         self.notices.show(ui, desk);

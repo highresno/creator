@@ -135,7 +135,9 @@ fn a_quick_build_never_writes_in_his_file() {
     app_format::save(store.project(), &film).unwrap();
     work.only_copies = true;
     let mut store = work.go_to(store.project(), &film).unwrap();
+    assert!(!work.is_unsaved(store.project()), "his own file has it");
     add_comp(&mut store);
+    assert!(work.is_unsaved(store.project()));
     work.close(&store);
     assert_eq!(comps(&film), 1);
     let (work, store) = WorkFile::open(&folder);

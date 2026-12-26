@@ -90,7 +90,7 @@ pub use drawing::{
 pub use drop_media::Landing;
 pub use ease_shelf::{EaseShelf, KeptEase, SOFT as SOFT_EASE};
 pub use export::{ExportChoice, ExportDesk, ExportProgress};
-pub use files::{AiProgram, AppFiles, FileRequest, FilesFor};
+pub use files::{AiProgram, AppFiles, FileRequest, FilesFor, Unsaved};
 pub use free_view::{FreeView, Side};
 pub use gaps::Gap;
 pub use habits::Habits;

@@ -12,4 +12,5 @@ Accepted, 2026-12-24 (decided by the thread that built it).
 - Save project as gives the project a file. From then on it is written to that file when he leaves it: another project,
   New project, closing the app. What stood in the file before is copied to `earlier/` first (the last 100 are kept),
   since he never chose to write over it. A project without a file goes to `projects/` when another is opened. So New and
-  Open never ask and never lose anything.
+  Open never lose anything. Since 2026-12-26 they first ask about a project without a file, because he thought it was
+  lost (`going.rs`). One with a file is still written without a question.

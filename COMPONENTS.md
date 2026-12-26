@@ -238,6 +238,8 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Two or three words of which one always holds, filled: the modes at the top | `buttons::chosen_tab` | `buttons.rs` |
 | Pages and views to choose between | `buttons::nav_row` | `buttons.rs` |
 | What he has chosen in the settings | `App::preferences` | `crates/app_commands/src/preferences.rs` |
+| A question he must answer before something would be lost: a line and its answers | `closing::question` | `crates/app_panels/src/closing.rs` |
+| The one way to another project, with the question whether to save this one | `Window::leave_for` | `crates/video_app/src/going.rs` |
 | A row that is not a value of the project | `rows::plain` | `rows.rs` |
 | A button with words | `buttons::word_button` | `buttons.rs` |
 | How far something has come | `paint::progress` | `paint.rs` |

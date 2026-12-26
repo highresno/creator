@@ -9,10 +9,12 @@ use app_labels::text;
 use app_ui_kit::buttons::{Button, tip};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{Align2, Desk, Rect, Sense, Ui, icons, keys, paint, pos2, scroll, vec2};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Group {
+    /// One place: the projects he never saved.
+    Unsaved,
     LastUsed,
     Project,
     Create,
@@ -22,11 +24,17 @@ pub enum Group {
 impl Group {
     fn words(self) -> &'static str {
         text(match self {
+            Self::Unsaved => "browse.unsaved",
             Self::LastUsed => "browse.last_used",
             Self::Project => "browse.in_project",
             Self::Create => "browse.in_create",
             Self::Drives => "browse.drives",
         })
+    }
+
+    /// He can take a place away from the side.
+    fn can_go(self) -> bool {
+        self.is_pins() || self == Self::LastUsed
     }
 
     fn is_pins(self) -> bool {
@@ -49,6 +57,7 @@ impl FilesWindow {
         let mut inside = ui.new_child(app_ui_kit::UiBuilder::new().max_rect(room).id_salt("places"));
         scroll::down(&mut inside, "places", |ui| {
             let groups = [
+                (Group::Unsaved, desk.app.browse.put_aside.iter().map(|p| unsaved(p)).collect()),
                 (Group::LastUsed, folders(&desk.app.browse.kept.last)),
                 (Group::Project, folders(&shown::project_pins(desk))),
                 (Group::Create, folders(&desk.app.browse.kept.pins)),
@@ -62,6 +71,11 @@ impl FilesWindow {
                     continue;
                 }
                 ui.add_space(tokens::SPACE_1);
+                // A single place needs no words over it.
+                if *group == Group::Unsaved {
+                    places.iter().for_each(|p| self.place(ui, desk, *group, p, current.as_ref() == Some(&p.path)));
+                    continue;
+                }
                 let head = next(ui).shrink2(vec2(tokens::SPACE_2, 0.0));
                 paint::text_in(ui.painter(), head, Align2::LEFT_CENTER, group.words(), Type::Small, tokens::TEXT_MUTED);
                 for place in places {
@@ -90,7 +104,7 @@ impl FilesWindow {
         let sign = pos2(rect.left() + tokens::SPACE_1 + tokens::ICON / 2.0, rect.center().y);
         icons::icon(ui.painter(), place.icon, sign, tokens::ICON, color);
         let mut right = rect.right() - tokens::SPACE_2;
-        if over && group != Group::Drives {
+        if over && group.can_go() {
             let at = pos2(rect.right() - tokens::CONTROL_TINY / 2.0 - 2.0, rect.center().y);
             let at = Rect::from_center_size(at, vec2(tokens::CONTROL_TINY, tokens::CONTROL_TINY));
             let (icon, words) = if group.is_pins() { ("unpin", "browse.unpin") } else { ("close", "browse.forget") };
@@ -143,6 +157,11 @@ impl FilesWindow {
 /// Room for the next row.
 fn next(ui: &mut Ui) -> Rect {
     ui.allocate_exact_size(vec2(ui.available_width(), tokens::MEDIA_ROW), Sense::hover()).0
+}
+
+fn unsaved(folder: &Path) -> Place {
+    let words = Group::Unsaved.words().to_owned();
+    Place { path: folder.to_path_buf(), words, icon: "bin", about: String::new(), is_offline: false }
 }
 
 fn folders(all: &[PathBuf]) -> Vec<Place> {
