@@ -2,6 +2,7 @@
 
 use crate::closing::ClosingWindow;
 use crate::docking::Docking;
+use crate::easing::{self, Easing};
 use crate::export::ExportWindow;
 use crate::media::Media;
 use crate::nodes::Nodes;
@@ -55,6 +56,7 @@ pub struct Shell {
     media: Media,
     nodes: Nodes,
     render: Nodes,
+    easing: Easing,
     search: Search,
     pub(crate) settings: Settings,
     pub(crate) export: ExportWindow,
@@ -77,7 +79,8 @@ impl Shell {
         let (bar, rest) = whole.split_top_bottom_at_y(whole.top() + tokens::TOP_BAR);
         inside(ui, bar, "top_bar", |ui| self.top_bar.show(ui, desk, bar, &mut self.docking));
         let room = Rect::from_min_max(rest.min + vec2(tokens::AREA_GAP, 0.0), rest.max - vec2(tokens::AREA_GAP, 0.0));
-        let Self { docking, viewer, timeline, properties, media, nodes, render, .. } = self;
+        let Self { docking, viewer, timeline, properties, media, nodes, render, easing, .. } = self;
+        easing::stop_picking(ui.ctx(), desk);
         let mut away = vec![Panel::Nodes, Panel::Render, Panel::Media];
         // The panel it hangs in says so again.
         desk.app.session.hangs = false;
@@ -92,6 +95,7 @@ impl Shell {
                 Panel::Media => media.head(ui, desk, room.head),
                 Panel::Nodes => nodes.head(ui, desk, room.head),
                 Panel::Render => render.head(ui, desk, room.head),
+                Panel::Easing => easing::head(ui, desk, room.head),
                 Panel::Properties => {}
             });
             inside(ui, room.body, which.code(), |ui| match which {
@@ -101,6 +105,7 @@ impl Shell {
                 Panel::Media => media.body(ui, desk, room.body),
                 Panel::Nodes => nodes.body(ui, desk, room.body),
                 Panel::Render => render.body(ui, desk, room.body),
+                Panel::Easing => easing.body(ui, desk, room.body),
             });
         });
         self.mark(ui, desk);

@@ -279,6 +279,25 @@ pub const PILE_WIDTH: f32 = 30.0;
 /// The bar that stands for the clips of an open track beside its name.
 pub const HEAD_BAR: f32 = 5.0;
 pub const CLIP_INSET: f32 = 3.0;
+/// The easing panel: the least and the most of the height of its curve, and how much of the panel it takes.
+pub const EASE_GRAPH: [f32; 2] = [150.0, 460.0];
+pub const EASE_GRAPH_PART: f32 = 0.42;
+/// Beside the curve, over it and under it.
+pub const EASE_MARGIN: [f32; 3] = [64.0, 18.0, 30.0];
+pub const EASE_LINE: f32 = 3.0;
+pub const EASE_KEY: f32 = 13.0;
+pub const EASE_HANDLE: f32 = 6.0;
+/// How near a handle a press takes hold of just that one.
+pub const EASE_REACH: f32 = 18.0;
+/// The same movement as a row of dots.
+pub const EASE_STRIP: f32 = 36.0;
+pub const EASE_DOT: f32 = 6.0;
+pub const EASE_DOT_FILL: f32 = 0.16;
+/// The least width of a kept easing, and the height of its small curve.
+pub const EASE_TILE: f32 = 76.0;
+pub const EASE_TILE_CURVE: f32 = 52.0;
+/// So wide that all its fields have room on one line.
+pub const EASE_WIDE: f32 = 420.0;
 /// How far from the end of a clip he takes hold of it: on the clip, and beside it.
 pub const TRIM_HIT: f32 = 14.0;
 pub const TRIM_BESIDE: f32 = 8.0;

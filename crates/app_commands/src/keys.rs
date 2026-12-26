@@ -15,10 +15,13 @@ pub enum Panel {
     Media,
     /// The same canvas as Nodes: comps go in, files come out.
     Render,
+    /// How the picked keyframes go from one to the next.
+    Easing,
 }
 
 impl Panel {
-    pub const ALL: [Self; 6] = [Self::Viewer, Self::Timeline, Self::Properties, Self::Nodes, Self::Media, Self::Render];
+    pub const ALL: [Self; 7] =
+        [Self::Viewer, Self::Timeline, Self::Properties, Self::Nodes, Self::Media, Self::Render, Self::Easing];
 
     pub fn code(self) -> &'static str {
         match self {
@@ -28,6 +31,7 @@ impl Panel {
             Self::Nodes => "nodes",
             Self::Media => "media",
             Self::Render => "render",
+            Self::Easing => "easing",
         }
     }
 
@@ -40,6 +44,7 @@ impl Panel {
             Self::Nodes => "no_nodes",
             Self::Media => "no_media_panel",
             Self::Render => "no_render",
+            Self::Easing => "no_easing",
         }
     }
 }

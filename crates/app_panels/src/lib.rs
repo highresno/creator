@@ -5,6 +5,7 @@ mod closing;
 mod comp_menus;
 mod corner;
 mod docking;
+mod easing;
 mod export;
 mod kept;
 mod label_menu;

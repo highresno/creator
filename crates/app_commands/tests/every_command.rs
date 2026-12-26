@@ -30,6 +30,22 @@ fn scene(registry: &Registry, commands: &[&str], then: impl Fn(&mut App)) -> App
     app
 }
 
+/// Three keys with a fast start; the first two are picked, or only the middle one.
+fn ease_keys(app: &mut App, only_one: bool) {
+    let at = app.target_values("position")[0].clone();
+    let far = Value::Pair([50.0, 90.0]);
+    for frame in [10, 30] {
+        app.store
+            .edit("setup", app.place(), |e| e.set_key(&at, Frame(frame), &far.map(|_, n| n + frame as f64)))
+            .unwrap();
+    }
+    let keys: Vec<_> = app.store.project().prop(&at).unwrap().keys.iter().map(|k| k.id).collect();
+    app.session.keys = keys[..2].iter().copied().collect();
+    app.give_ease(&[app_project::Ease::Curve([0.1, 0.8, 0.2, 1.0])], false).unwrap();
+    run(app, "ease.copy");
+    app.session.keys.retain(|k| !only_one || *k == keys[1]);
+}
+
 type Scene = (&'static str, &'static [&'static str], fn(&mut App));
 
 const THREE: &[&str] =
@@ -49,7 +65,7 @@ const SCENES: &[Scene] = &[
     ("a layout he has changed", &[], |a| {
         a.layout =
             LayoutFacts { can_undo: true, can_redo: true, changed: true, others: true, areas: 3, ..Default::default() };
-        a.layout.away = [true; 6];
+        a.layout.away = [true; Panel::ALL.len()];
     }),
     ("not picked", &["layer.new_solid", "layer.new_empty", "edit.deselect"], |a| a.go_to(Frame(15))),
     ("one picked", &["layer.new_solid"], |a| a.go_to(Frame(15))),
@@ -309,6 +325,12 @@ const SCENES: &[Scene] = &[
         run(a, "key.copy");
         a.go_to(Frame(15));
     }),
+    ("a way between two keys", &["layer.new_solid", "key.position"], |a| {
+        ease_keys(a, false);
+        run(a, "ease.reverse");
+        a.shelf.eases.delete(0);
+    }),
+    ("a key between two", &["layer.new_solid", "key.position"], |a| ease_keys(a, true)),
     ("marker on a clip", &["layer.new_solid", "time.next_frame", "km.marker", "time.next_frame"], |_| {}),
     ("marker on the comp, later", &["comp.new", "time.next_frame", "km.marker", "time.start"], |_| {}),
     ("marker not picked", &["comp.new", "km.marker", "edit.deselect", "time.next_frame"], |_| {}),
@@ -538,7 +560,7 @@ fn look(app: &App) -> Seen {
     let kept = [
         format!("{} {}", app.requests.len() + app.file_requests.len() + app.notices.len(), app.scenes.asked()),
         format!("{:?}", app.copied_clips),
-        format!("{:?}", app.copied_keys),
+        format!("{:?} {:?} {:?}", app.copied_keys, app.copied_eases, app.shelf.eases),
         format!("{:?}", app.searches),
         format!("{:?}", app.films.all().iter().map(|f| (&f.path, &f.progress)).collect::<Vec<_>>()),
     ];
@@ -764,37 +786,9 @@ fn what_is_built_is_marked_in_the_ledger() {
 }
 
 #[test]
-fn every_command_has_a_name() {
-    let missing: Vec<_> = Registry::default()
-        .iter()
-        .map(app_commands::Command::label_key)
-        .filter(|k| app_labels::get(k).is_none())
-        .collect();
-    assert!(missing.is_empty(), "add to labels.txt: {missing:?}");
-}
-
-#[test]
 fn a_new_layer_never_lands_on_a_locked_track() {
     let registry = Registry::default();
     let mut app = scene(&registry, &["comp.new"], lock_first);
     registry.run("text.new", &mut app).unwrap();
     assert_eq!(app.targets().len(), 1);
-}
-
-#[test]
-fn a_picked_drawing_is_the_one_that_is_copied() {
-    let registry = Registry::default();
-    let mut app = scene(&registry, &["comp.new"], |a| add_paint(a, 2, 10));
-    registry.run("paint.new_drawing", &mut app).unwrap();
-    app.go_to(Frame(20));
-    let strokes = |app: &App| {
-        let layer = app.selected()[0];
-        let shown = app_paint::drawing_at(layer.params.get("drawing").unwrap(), app.session.frame);
-        (shown.unwrap().strokes.len(), layer.params.get("drawing").unwrap().keys.len())
-    };
-    assert_eq!(strokes(&app), (0, 2));
-    let first = app.selected()[0].params.get("drawing").unwrap().keys[0].id;
-    app.session.keys.insert(first);
-    registry.run("paint.duplicate_drawing", &mut app).unwrap();
-    assert_eq!(strokes(&app), (2, 3));
 }

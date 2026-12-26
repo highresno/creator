@@ -9,8 +9,8 @@ use app_ui_kit::panel::{name_of, sign_of};
 use app_ui_kit::{Context, Id, tokens};
 
 /// In the order he finds them in.
-const PANELS: [Panel; 6] =
-    [Panel::Viewer, Panel::Properties, Panel::Timeline, Panel::Media, Panel::Nodes, Panel::Render];
+const PANELS: [Panel; Panel::ALL.len()] =
+    [Panel::Viewer, Panel::Properties, Panel::Timeline, Panel::Media, Panel::Nodes, Panel::Render, Panel::Easing];
 
 /// The menu of a panel. Behind its sign it begins with what can be shown there instead; by the right button it does not.
 pub(super) fn area(docking: &mut Docking, ctx: &Context, id: Id, at: &AreaAt) {

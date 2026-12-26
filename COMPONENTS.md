@@ -9,6 +9,10 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Changing a value, in any panel | `Address` + `Edit::change_value` on every `App::same_value` | `crates/app_project/src/edit/values.rs` |
 | Where a layer is, for drawing, handles and hits | `Eval::layer_matrix` | `crates/app_project/src/eval.rs` |
 | Which moment of a clip is shown | `Layer::source_time` | `crates/app_project/src/layer.rs` |
+| How a value goes from one key to the next, read and changed | `Prop::ease`, `Prop::set_ease`, `Ease` | `crates/app_project/src/ease.rs` |
+| What easing works on now, for all picked keys, and changing it | `App::eased`, `App::give_ease` | `crates/app_commands/src/eases.rs` |
+| The easings he keeps | `EaseShelf` in `App::shelf` | `crates/app_commands/src/ease_shelf.rs` |
+| The shape of an easing as a small curve | `easing::small` | `crates/app_panels/src/easing/small.rs` |
 | Adding, sorting, removing effects, shapes, nodes | `Edit::add_item`, `Edit::items`, `Edit::remove` | `crates/app_project/src/edit/parts.rs` |
 | Another size for a comp: the middle stays | `Edit::resize_comp` | `crates/app_project/src/edit/resize.rs` |
 | Another frame rate for a comp: the seconds stay | `Edit::retime_comp`, `Project::with_rate` | `crates/app_project/src/edit/retime.rs` |

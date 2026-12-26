@@ -162,6 +162,7 @@ fn is_of(panel: Option<Panel>, command: &Command) -> bool {
         Some(Panel::Timeline) => "timeline.",
         Some(Panel::Properties) => "properties.",
         Some(Panel::Viewer) => "view.",
+        Some(Panel::Easing) => "ease.",
         None => return false,
     };
     command.id.starts_with(family)

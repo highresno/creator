@@ -186,7 +186,7 @@ fn the_menu_of_a_point_holds_and_deletes_it() {
     let at = [x(&mut bench, 20), y(&bench, 0.0)];
     bench.press_right(at[0], at[1]);
     bench.picture("volume_menu");
-    bench.choose("menu.hold");
+    bench.choose("command.key.hold");
     let is_held = |b: &mut Bench| b.window().desk.app.store.project().prop(&volume(low)).unwrap().keys[0].hold;
     assert!(is_held(&mut bench));
     bench.picture("volume_held");

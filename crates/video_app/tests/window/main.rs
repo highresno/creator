@@ -12,6 +12,7 @@ mod curves;
 mod danger;
 mod docking;
 mod drawing;
+mod easing;
 mod empty;
 mod export;
 mod fields;

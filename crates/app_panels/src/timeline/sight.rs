@@ -4,8 +4,9 @@
 use super::covered::{Piece, pieces, runs};
 use super::rows::{Holds, Row, Rows, is_unfolded};
 use super::view::View;
-use super::volume;
+use super::{volume, ways};
 use app_commands::cuts::{Becomes, Cut, End};
+use app_commands::eases::has_a_way;
 use app_commands::value_rows::{ValueRow, has_speaker};
 use app_commands::{App, Gap};
 use app_project::{
@@ -80,6 +81,12 @@ pub enum Hit {
         layer: LayerId,
         at: Address,
         frame: Frame,
+    },
+    /// Between two keys of a value.
+    Way {
+        layer: LayerId,
+        at: Address,
+        keys: [KeyId; 2],
     },
     End(LayerId, End),
     Clip(LayerId),
@@ -251,6 +258,14 @@ impl Sight {
         })
     }
 
+    /// The value on the row here, and the two keys with this place between them, when it can be somewhere between them.
+    /// Also on the row with a line.
+    pub fn way_at(&self, at: Pos2) -> Option<(&Address, [KeyId; 2])> {
+        let (clip, value, _) = self.values().find(|(.., strip)| strip.contains(at))?;
+        let prop = self.prop(clip, value).filter(|p| has_a_way(&p.base))?;
+        Some((value, ways::around(self, &prop.keys, at.x)?))
+    }
+
     /// The rows of values with keys on them: whose they are, the value, and where the row is.
     pub fn values(&self) -> impl Iterator<Item = (&Clip, &Address, Rect)> {
         self.rows.all.iter().filter_map(|row| match &row.holds {
@@ -323,10 +338,12 @@ impl Sight {
             if clip.locked {
                 return Hit::Locked;
             }
-            return match self.nearest_key(self.keys(clip, value), at.x) {
-                Some(key) => Hit::Key { layer: clip.layer.id, key: key.id, frame: key.frame },
-                None => Hit::Row(clip.layer.id),
-            };
+            let (layer, keys) = (clip.layer.id, self.keys(clip, value));
+            if let Some(key) = self.nearest_key(keys, at.x) {
+                return Hit::Key { layer, key: key.id, frame: key.frame };
+            }
+            let way = self.way_at(at);
+            return way.map_or(Hit::Row(layer), |(value, keys)| Hit::Way { layer, at: value.clone(), keys });
         }
         let on_row = self.rows.at(at.y - self.room.top());
         match on_row.map(|r| &r.holds) {

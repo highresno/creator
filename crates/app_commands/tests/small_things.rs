@@ -380,3 +380,13 @@ fn no_two_values_of_an_effect_look_alike_when_the_name_is_cut() {
         }
     }
 }
+
+#[test]
+fn every_command_has_a_name() {
+    let missing: Vec<_> = Registry::default()
+        .iter()
+        .map(app_commands::Command::label_key)
+        .filter(|k| app_labels::get(k).is_none())
+        .collect();
+    assert!(missing.is_empty(), "add to labels.txt: {missing:?}");
+}

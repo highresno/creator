@@ -1,4 +1,4 @@
-# 21. Easing is a shape between two keys
+# 22. Easing is a shape between two keys
 
 Accepted, 2026-12-26. Magnus tried the prototype and said to build it, with presets of his own ("no presets" in AGENTS.md
 is about effects).

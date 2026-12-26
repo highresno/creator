@@ -20,6 +20,7 @@ mod values;
 mod view;
 mod volume;
 mod waves;
+mod ways;
 
 use crate::{layer_menus, media_drop};
 use app_commands::cuts::Cut;
@@ -561,6 +562,9 @@ impl Timeline {
     /// The sign of the tool beside the pointer. Selection has none.
     fn tool_box(&self, ui: &Ui, desk: &Desk, over: bool) {
         let tool = desk.app.session.timeline.tool;
+        if over && desk.app.session.eased.picking {
+            return cursors::tool_box(ui.ctx(), &icons::of_command("ease.pick"));
+        }
         if over && tool != TimelineTool::Select && !self.hand.is_modal() {
             cursors::tool_box(ui.ctx(), &icons::of_command(tool.command()));
         }
@@ -671,7 +675,7 @@ fn open_menu(ui: &Ui, desk: &mut Desk, sight: &Sight, at: app_ui_kit::Pos2) {
             }
             menu::open(ui.ctx(), on_clip(), at, tokens::MENU_MIN_WIDTH);
         }
-        hit @ (Hit::Key { .. } | Hit::Line { .. } | Hit::Row(_)) => {
+        hit @ (Hit::Key { .. } | Hit::Way { .. } | Hit::Line { .. } | Hit::Row(_)) => {
             let row = sight.rows.at(at.y - sight.room.top());
             if let Some(Holds::Values { layer, row, .. }) = row.map(|r| &r.holds) {
                 let on = match hit {
@@ -680,6 +684,12 @@ fn open_menu(ui: &Ui, desk: &mut Desk, sight: &Sight, at: app_ui_kit::Pos2) {
                             desk.app.pick_key(*layer, key, false);
                         }
                         values::On::Key
+                    }
+                    Hit::Way { at, keys, .. } => {
+                        if !keys.iter().all(|k| desk.app.session.keys.contains(k)) {
+                            desk.app.pick_way(*layer, &at, keys, false);
+                        }
+                        values::On::Way
                     }
                     Hit::Line { frame, .. } => values::On::Line(frame),
                     _ => values::On::Row,

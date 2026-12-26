@@ -145,25 +145,6 @@ impl App {
         self.lines_with(at).iter().all(as_new)
     }
 
-    /// Whether the picked keyframes stay on their value until the next one.
-    pub fn hold_keys(&mut self, is_on: bool) -> Result<(), EditError> {
-        let keys = self.picked_keys();
-        self.store.edit("step.keyframe", self.place(), |e| {
-            keys.iter().try_for_each(|k| {
-                let own = e.prop(&k.at)?.keys.iter_mut().filter(|own| own.id == k.key);
-                own.for_each(|own| own.hold = is_on);
-                Ok(())
-            })
-        })
-    }
-
-    pub fn are_held(&self) -> bool {
-        let project = self.store.project();
-        let held = |k: &PickedKey| project.prop(&k.at).and_then(|p| p.key(k.key)).is_some_and(|k| k.hold);
-        let keys = self.picked_keys();
-        !keys.is_empty() && keys.iter().all(held)
-    }
-
     /// One step in undo from the first change to the last, each counted from where it began.
     pub(crate) fn drag_as(
         &mut self,

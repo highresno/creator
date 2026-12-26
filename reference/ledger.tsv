@@ -474,9 +474,9 @@ command.marker.range	9	not_verified	app_commands/tests/timeline.rs::markers_are_
 command.marker.rename	9	not_verified	app_commands/tests/timeline.rs::what_needs_the_pointer_or_a_list_is_asked_of_the_panel
 command.marker.select_all	9	not_verified	app_commands/tests/timeline.rs::markers_are_set_walked_picked_and_deleted
 command.paint.brush	9	not_verified	app_commands/tests/brush.rs::the_first_stroke_makes_a_layer_above_the_picked_one_that_follows_it
-command.paint.duplicate_drawing	9	not_verified	app_commands/tests/every_command.rs::a_picked_drawing_is_the_one_that_is_copied
+command.paint.duplicate_drawing	9	not_verified	app_commands/tests/brush.rs::a_picked_drawing_is_the_one_that_is_copied
 command.paint.eraser	9	not_verified	app_commands/tests/brush.rs::the_eraser_needs_something_to_erase
-command.paint.new_drawing	9	not_verified	app_commands/tests/every_command.rs::a_picked_drawing_is_the_one_that_is_copied
+command.paint.new_drawing	9	not_verified	app_commands/tests/brush.rs::a_picked_drawing_is_the_one_that_is_copied
 command.paint.onion	9	not_verified	video_app/tests/window/drawing.rs::the_drawings_before_and_after_are_seen_faintly
 command.timeline.groups	9	not_verified	app_commands/tests/timeline.rs::layers_alone_and_groups_of_them
 command.timeline.move	5	not_verified	video_app/tests/window/timeline.rs::g_moves_without_a_button_and_takes_a_number
@@ -642,3 +642,11 @@ command.part.solo	8	not_verified	video_app/tests/window/parts.rs::the_keys_over_
 command.properties.frame_all	8	not_verified	video_app/tests/window/parts.rs::f_over_properties_scrolls_to_the_picked_effect_and_f_f_to_the_top
 command.properties.frame_selected	8	not_verified	video_app/tests/window/parts.rs::f_over_properties_scrolls_to_the_picked_effect_and_f_f_to_the_top
 rule.search_tries_effects	8	not_verified	video_app/tests/window/parts.rs::a_new_effect_has_a_row_under_its_layer_and_is_seen_before_it_is_chosen
+command.ease.copy	5	not_verified	app_commands/tests/easing.rs::several_copied_ones_are_pasted_in_the_same_order_and_over_again
+command.ease.join	5	not_verified	app_commands/tests/easing.rs::joined_sides_have_the_same_speed_through_the_key
+command.ease.keep	5	not_verified	app_commands/tests/easing.rs::what_he_keeps_is_what_he_sees_and_gives_it_back
+command.ease.paste	5	not_verified	app_commands/tests/easing.rs::several_copied_ones_are_pasted_in_the_same_order_and_over_again
+command.ease.pick	5	not_verified	app_commands/tests/easing.rs::the_dropper_takes_the_easing_of_another_value
+command.ease.reverse	5	not_verified	app_commands/tests/easing.rs::turned_around_twice_is_as_before
+command.key.hold	5	not_verified	app_commands/tests/easing.rs::one_key_alone_is_its_way_in_and_its_way_out
+command.ease.open_panel	5	not_verified	video_app/tests/window/easing.rs::the_panel_opens_from_the_search_and_shows_the_picked_way

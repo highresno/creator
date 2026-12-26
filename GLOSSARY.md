@@ -23,6 +23,9 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `growing` | The open line the pen adds points to | `crates/app_commands/src/drawing/pen.rs` |
 | `side` | The curve from one point to the next | `crates/app_path/src/contour.rs` |
 | `modifier` | Offset, trim or repeat on a shape | `crates/app_path/src/change.rs` |
+| `ease` | The shape of the way from one keyframe to the next: a curve, a swing or a hold | `crates/app_project/src/ease.rs` |
+| `swing` | A spring or a bounce: one movement for the whole way | same |
+| way, stretch | What lies between two keyframes that follow each other | `crates/app_commands/src/eases.rs` |
 | `drawing` | Brush strokes in the order they were made; a keyframe holds a whole one | `crates/app_project/src/content/drawing.rs` |
 | `dab` | One round touch of the brush | `crates/app_paint/src/walk.rs` |
 | `animator` | Moves the letters of a text layer | `crates/app_project/src/schema/text.rs` |

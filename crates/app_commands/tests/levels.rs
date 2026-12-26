@@ -116,9 +116,8 @@ fn a_held_point_is_pulled_alone() {
     let mut bench = Bench::with_points(0, &[(10, 0.0), (20, -6.0)]);
     let key = bench.keys(0)[0].id;
     bench.app.pick_key(bench.clips[0], key, false);
-    assert!(!bench.app.are_held());
-    bench.app.hold_keys(true).unwrap();
-    assert!(bench.app.are_held() && bench.keys(0)[0].hold && !bench.keys(0)[1].hold);
+    app_commands::Registry::default().run("key.hold", &mut bench.app).unwrap();
+    assert!(bench.keys(0)[0].hold && !bench.keys(0)[1].hold);
     bench.pull(0, 15, 2.0);
     assert_eq!(bench.points(0), [(10, 2.0), (20, -6.0)]);
 }

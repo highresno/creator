@@ -19,6 +19,13 @@ comp.tab_7	no	his tabs are his. Say the comp in on
 comp.tab_8	no	his tabs are his. Say the comp in on
 comp.tab_9	no	his tabs are his. Say the comp in on
 comp.use_agx	yes
+ease.copy	yes
+ease.join	no	it is how his handles move. Use key in change
+ease.keep	yes
+ease.open_panel	no	it is about his screen, not about the project
+ease.paste	yes
+ease.pick	no	it waits for the pointer. Use ease.copy and ease.paste
+ease.reverse	yes
 edit.deselect	yes
 edit.redo	no	what he took back stays taken back
 edit.undo	no	use the tool undo, which only takes back your own
@@ -49,6 +56,7 @@ key.clear_rotation	yes
 key.clear_scale	yes
 key.copy	yes
 key.delete_selected	yes
+key.hold	yes
 key.menu	no	it opens a list. Use key in change
 key.opacity	yes
 key.paste	yes

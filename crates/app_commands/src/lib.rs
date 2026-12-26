@@ -13,6 +13,9 @@ mod copied_keys;
 pub mod cuts;
 mod drawing;
 mod drop_media;
+mod ease_cmds;
+mod ease_shelf;
+pub mod eases;
 mod edit_cmds;
 mod export;
 mod file_cmds;
@@ -81,6 +84,7 @@ pub use drawing::{
     ToolShape, Under,
 };
 pub use drop_media::Landing;
+pub use ease_shelf::{EaseShelf, KeptEase, SOFT as SOFT_EASE};
 pub use export::{ExportChoice, ExportDesk, ExportProgress};
 pub use files::{AiProgram, AppFiles, FileRequest, FilesFor};
 pub use free_view::{FreeView, Side};

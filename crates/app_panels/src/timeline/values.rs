@@ -8,11 +8,12 @@ use super::rows::{Holds, on_track};
 use super::sight::{Clip, Sight};
 use super::volume;
 use super::waves::{self, Look};
+use super::ways::Ways;
 use app_commands::MASK;
 use app_commands::value_rows::{RowGroup, ValueRow, has_speaker};
 use app_commands::value_search::group_code;
 use app_project::schema::GRAPH_EFFECT;
-use app_project::{Address, Family, Thing};
+use app_project::{Address, Family, KeyId, Thing};
 use app_time::Frame;
 use app_ui_kit::buttons::{Button, tip};
 use app_ui_kit::fields::{Columns, Field, code, control};
@@ -21,6 +22,7 @@ use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::paint::{bottom_line, diamond, hairline, text_in, width};
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{Align2, Color32, Desk, Rect, Sense, Ui, keys, pos2, rename, rows as fields, vec2};
+use std::collections::BTreeSet;
 
 /// The menu of a row: which one it is about stands beside it.
 pub fn menu_id() -> app_ui_kit::Id {
@@ -32,6 +34,8 @@ pub fn menu_id() -> app_ui_kit::Id {
 pub enum On {
     /// On a keyframe, which is picked.
     Key,
+    /// Between two keyframes, which are picked.
+    Way,
     Line(Frame),
     Row,
 }
@@ -338,8 +342,18 @@ fn key_buttons(ui: &Ui, desk: &mut Desk, at: &Address, [back, here, on]: [Rect; 
     }
 }
 
+/// Those the easing panel works on. While he picks an easing from here it is the one under the pointer instead.
+fn lit_ways(ui: &Ui, desk: &Desk, sight: &Sight) -> BTreeSet<KeyId> {
+    if !desk.app.session.eased.picking {
+        return desk.app.eased().iter().map(|s| s.from).collect();
+    }
+    let at = ui.ctx().pointer_latest_pos().filter(|at| sight.room.contains(*at));
+    at.and_then(|at| sight.way_at(at)).map(|(_, [from, _])| from).into_iter().collect()
+}
+
 /// The right side: the keys, the waveform on the row with the sound, and how long an effect is there.
 pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, lit: &Lit) {
+    let ways_lit = lit_ways(ui, desk, sight);
     for row in &sight.rows.all {
         let Holds::Values { number, layer, row: value, .. } = &row.holds else { continue };
         let (strip, Some(clip)) = (sight.strip(row), sight.clip(*layer)) else { continue };
@@ -385,9 +399,14 @@ pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, lit: &Lit) {
                 }
                 curves::draw(ui, desk, sight, &clip.layer, at, (strip, None));
                 let span = clip.layer.span;
-                for key in sight.keys(clip, at) {
+                let ways = sight.prop(clip, at).and_then(|p| Ways::of(sight, p));
+                if let Some(ways) = &ways {
+                    ways.draw(ui, strip, &ways_lit);
+                }
+                for (n, key) in sight.keys(clip, at).iter().enumerate() {
                     let inside = key.frame >= span.start && key.frame <= span.end;
-                    let place = pos2(sight.at(key.frame), strip.center().y);
+                    let y = ways.as_ref().and_then(|w| w.key(strip, n)).unwrap_or(strip.center().y);
+                    let place = pos2(sight.at(key.frame), y);
                     draw_key(ui.painter(), desk, key, place, lit.key == Some(key.id), inside);
                 }
             }
@@ -398,14 +417,11 @@ pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, lit: &Lit) {
 /// What can be done with a keyframe, and with the line of a volume.
 fn of_line(m: &mut menu::Menu<'_>, desk: &mut Desk, row: &ValueRow, on: On) {
     let ValueRow::Value { at, .. } = row else { return };
-    if on == On::Key {
-        let held = desk.app.are_held();
-        let hold = Row { words: app_labels::text("menu.hold"), current: held, ..Row::default() };
-        if m.row(&hold) == Pointed::Chosen {
-            let done = desk.app.hold_keys(!held);
-            desk.check(done);
+    if matches!(on, On::Key | On::Way) {
+        ["ease.copy", "ease.paste", "ease.reverse", "key.hold"].iter().for_each(|c| m.command(desk, c));
+        if on == On::Key {
+            m.command(desk, "key.delete_selected");
         }
-        m.command(desk, "key.delete_selected");
         m.line();
     }
     if !volume::is_sound(desk.app.store.project(), at) || !desk.app.is_free_to_draw(at) {

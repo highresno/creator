@@ -1,6 +1,7 @@
 use crate::ViewTool;
 use crate::comp_cmds::Tabs;
 use crate::copied_keys::CopiedKeys;
+use crate::eases::Eased;
 use crate::export::ExportDesk;
 use crate::files::{AppFiles, FileRequest};
 use crate::habits::Habits;
@@ -22,8 +23,8 @@ use crate::view_cmds::USE_AGX;
 use crate::{FreeView, Mode, Operation, Side, ViewSettings};
 use app_path::PointAt;
 use app_project::{
-    Address, Comp, CompId, Eval, Expressions, Family, GraphId, Item, ItemId, KeyId, Layer, LayerId, Memory, Moment,
-    ParamKey, Place, RulerGuideId, Runner, Store, StoreId, Thing, Value,
+    Address, Comp, CompId, Ease, Eval, Expressions, Family, GraphId, Item, ItemId, KeyId, Layer, LayerId, Memory,
+    Moment, ParamKey, Place, RulerGuideId, Runner, Store, StoreId, Thing, Value,
 };
 use app_text::{Fonts, Measuring};
 use app_time::Frame;
@@ -54,6 +55,7 @@ pub struct Session {
     pub solo_parts: BTreeSet<ItemId>,
     /// Picked keyframes. May hold keys that are gone.
     pub keys: BTreeSet<KeyId>,
+    pub eased: Eased,
     pub auto_key: bool,
     /// Something hangs on the pointer until he clicks, perhaps before the project knows of it. No command runs meanwhile.
     pub hangs: bool,
@@ -309,6 +311,8 @@ pub struct App {
     pub copied_clips: Option<CopiedClips>,
     /// The keyframes he copied, when they were copied last. Ctrl+V is for them then.
     pub copied_keys: Option<CopiedKeys>,
+    /// The easing he copied, one for each way between two keys.
+    pub copied_eases: Vec<Vec<Ease>>,
     /// For the clipboard of the computer: the names of what he copied. Without words there Ctrl+V never comes to the app.
     pub copied_names: Option<String>,
     /// His own quick searches for values. They belong to no project.

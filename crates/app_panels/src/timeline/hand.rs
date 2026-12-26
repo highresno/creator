@@ -350,6 +350,13 @@ fn moving(sight: &Sight, layers: Vec<LayerId>, copies: bool) -> Doing {
 fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Press> {
     let more = keys::adds_to_pick(ctx);
     let hit = sight.hit(&desk.app, at);
+    if desk.app.session.eased.picking {
+        if let Some((value, [from, _])) = sight.way_at(at) {
+            let done = desk.app.take_ease_from(value, from);
+            desk.check(done);
+        }
+        return None;
+    }
     let tool = desk.app.session.timeline.tool;
     if tool != TimelineTool::Select && !sight.ruler.contains(at) {
         return tool_press(ctx, desk, sight, at, tool);
@@ -360,6 +367,7 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
         Hit::Clip(l) | Hit::End(l, _) => app.session.picked.contains(l),
         Hit::Key { key, .. } => app.session.keys.contains(key),
         Hit::Marker(m) | Hit::MarkerEnd(m) => app.session.timeline.markers.contains(m),
+        Hit::Way { keys, .. } => keys.iter().all(|k| app.session.keys.contains(k)),
         Hit::Line { .. } | Hit::Pile(_) | Hit::Row(_) | Hit::Gap(_) | Hit::Locked | Hit::Nothing => false,
     };
     if hit == Hit::Locked {
@@ -370,7 +378,8 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
         return None;
     }
     // With Ctrl a drag draws a box, so a press has not picked anything yet. From an end or a marker it snaps.
-    let (ctrl, beside) = (keys::in_steps(ctx), matches!(hit, Hit::Row(_) | Hit::Gap(_) | Hit::Nothing));
+    let (ctrl, beside) =
+        (keys::in_steps(ctx), matches!(hit, Hit::Way { .. } | Hit::Row(_) | Hit::Gap(_) | Hit::Nothing));
     let boxes = beside || ctrl && !matches!(hit, Hit::End(..) | Hit::Marker(_) | Hit::MarkerEnd(_));
     if !was_picked && !boxes && !ctrl {
         pick(app, &hit, more);
@@ -392,7 +401,7 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
         }
         Hit::Marker(m) => Doing::Markers(app.markers_with(*m)),
         Hit::MarkerEnd(m) => Doing::Stretch(app.markers_with(*m)),
-        Hit::Pile(_) | Hit::Row(_) | Hit::Gap(_) | Hit::Locked | Hit::Nothing => return None,
+        Hit::Way { .. } | Hit::Pile(_) | Hit::Row(_) | Hit::Gap(_) | Hit::Locked | Hit::Nothing => return None,
     };
     Some(Press {
         at,
@@ -411,6 +420,7 @@ fn pick(app: &mut App, hit: &Hit, more: bool) {
         Hit::Clip(l) | Hit::End(l, _) => app.pick_one(Some(*l), more),
         Hit::Key { layer, key, .. } => app.pick_key(*layer, *key, more),
         Hit::Marker(m) | Hit::MarkerEnd(m) => app.pick_marker(*m, more),
+        Hit::Way { layer, at, keys } => app.pick_way(*layer, at, *keys, more),
         Hit::Row(layer) if !more => app.pick_row(*layer),
         Hit::Gap(gap) => app.pick_gap(*gap, more),
         Hit::Nothing if !more => app.pick([]),
@@ -425,7 +435,7 @@ fn release(desk: &mut Desk, press: &Press) {
         desk.check(done);
         return;
     }
-    let beside = matches!(press.hit, Hit::Row(_) | Hit::Gap(_) | Hit::Nothing);
+    let beside = matches!(press.hit, Hit::Way { .. } | Hit::Row(_) | Hit::Gap(_) | Hit::Nothing);
     if desk.app.session.timeline.tool == TimelineTool::Select && (press.was_picked || press.late || beside) {
         pick(&mut desk.app, &press.hit, press.more);
     }

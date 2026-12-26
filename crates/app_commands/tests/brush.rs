@@ -202,6 +202,9 @@ fn a_mask_is_painted_frame_by_frame_once_it_has_two_drawings() {
     stroke(&mut a, LINE, NONE);
     let frames: Vec<_> = drawing(&a, owner).keys.iter().map(|k| k.frame.0).collect();
     assert_eq!(frames, [0, 10, 20]);
+    a.session.keys = drawing(&a, owner).keys.iter().map(|k| k.id).collect();
+    let why = Registry::default().why_not("ease.copy", &a).map(|r| r.0);
+    assert_eq!(why, Some("nothing_to_ease"), "one drawing jumps to the next");
     run(&mut a, "paint.onion");
     assert_eq!(a.onion(), Some(owner));
     a.go_to(Frame(30));
@@ -232,4 +235,20 @@ fn a_first_stroke_is_there_as_long_as_the_picked_clips_and_never_where_it_is_not
     assert_eq!(painted(110), Some((20, 150)), "over the active one");
     assert_eq!(painted(80), Some((20, 150)), "in the hole between them");
     assert_eq!(painted(200), Some((0, 250)));
+}
+
+#[test]
+fn a_picked_drawing_is_the_one_that_is_copied() {
+    let mut a = app(&["comp.new"], ViewTool::Brush);
+    (0..2).for_each(|_| assert_eq!(stroke(&mut a, LINE, NONE), None));
+    a.go_to(Frame(10));
+    run(&mut a, "paint.new_drawing");
+    a.go_to(Frame(20));
+    let own = Thing::Layer(active(&a));
+    let strokes = |app: &App| (shown(app, own).strokes.len(), drawing(app, own).keys.len());
+    assert_eq!(strokes(&a), (0, 2));
+    let first = drawing(&a, own).keys[0].id;
+    a.session.keys.insert(first);
+    run(&mut a, "paint.duplicate_drawing");
+    assert_eq!(strokes(&a), (2, 3));
 }

@@ -413,13 +413,15 @@ impl Arrangement {
         std::mem::replace(&mut area.shown, at) != at
     }
 
-    /// To the front if it is somewhere, else as a tab where the timeline is, or in the first area.
+    /// To the front if it is somewhere, else as a tab where the timeline is, or in the first area. Easing is of the keys
+    /// he picks in the timeline, so it comes where Properties is and both are seen.
     pub fn bring(&mut self, panel: Panel) -> bool {
         if self.tree_of(panel).is_some() {
             return self.show(panel);
         }
         let first = self.root.areas().first().map(|a| a.panel());
-        let beside = self.tree_of(Panel::Timeline).map(|_| Panel::Timeline).or(first);
+        let wanted = if panel == Panel::Easing { Panel::Properties } else { Panel::Timeline };
+        let beside = self.tree_of(wanted).map(|_| wanted).or(first);
         beside.is_some_and(|b| self.add_tab(b, panel))
     }
 
@@ -552,7 +554,9 @@ mod tests {
         let mut a = edit();
         assert!(a.split(Viewer, true, 0.3, true));
         assert_eq!(shown(&a), [Nodes, Viewer, Properties, Timeline]);
-        assert!(a.split(Viewer, true, 0.5, false) && a.split(Viewer, true, 0.5, false));
+        while !a.free().is_empty() {
+            assert!(a.split(Viewer, true, 0.5, false));
+        }
         assert!(!a.split(Viewer, true, 0.5, false), "every panel is shown");
     }
 

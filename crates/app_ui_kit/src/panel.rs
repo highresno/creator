@@ -57,6 +57,7 @@ pub fn name_of(panel: Panel) -> &'static str {
         Panel::Nodes => "editor.nodes",
         Panel::Media => "editor.media",
         Panel::Render => "editor.render",
+        Panel::Easing => "editor.easing",
     })
 }
 
@@ -68,6 +69,7 @@ pub fn sign_of(panel: Panel) -> &'static str {
         Panel::Nodes => "panel_nodes",
         Panel::Media => "panel_media",
         Panel::Render => "panel_render",
+        Panel::Easing => "panel_easing",
     }
 }
 
@@ -123,7 +125,9 @@ pub fn tab_row(ui: &Ui, row: Rect, tabs: &[Panel], shown: Panel) -> Option<TabAs
         left = rect.right() + tokens::HAIRLINE;
     }
     let plus = small_button(row, left);
-    let button = Button::new("plus").show(ui, ui.scope_id().with("add_tab"), plus);
+    // Several areas may have tabs at the same time.
+    let id = ui.scope_id().with(("add_tab", shown.code()));
+    let button = Button::new("plus").show(ui, id, plus);
     if tip(button, app_labels::text("menu.add_tab"), None).clicked() {
         ask = Some(TabAsk::Add(plus.left_bottom() + vec2(0.0, tokens::SPACE_1)));
     }
