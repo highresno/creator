@@ -116,6 +116,8 @@ pub(super) fn needs(ui: &Ui, desk: &Desk, field: &Field<'_>) -> f32 {
         Control::NumberPair => &[Part::X, Part::Y],
         Control::NumberField if field.spec.unit == Unit::Degrees => &[Part::Turns, Part::Degrees],
         Control::NumberField => &[Part::Whole],
+        // In a small row a slider is a number in a box.
+        Control::Slider if field.small => &[Part::Whole],
         _ => return 0.0,
     };
     let Some(value) = now(desk, field.at) else { return 0.0 };

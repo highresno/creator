@@ -232,7 +232,11 @@ fn value(
     let columns = Columns { pair: Some([wide, tokens::SUB_ROW]) };
     let field =
         Rect::from_min_max(pos2(left + 28.0, rect.top() + 1.5), pos2(nav - tokens::SPACE_2, rect.bottom() - 2.5));
-    control(ui, desk, &Field { at, spec: &spec, id, small: true }, field, columns);
+    let shown = Field { at, spec: &spec, id, small: true };
+    // 100 % does not fit in half of what a pair has.
+    let columns = if shown.is_one_number() { columns.holding(ui, desk, &shown, field.width()) } else { columns };
+    let wide = columns.pair.map_or(wide, |[wide, _]| wide);
+    control(ui, desk, &shown, field, columns);
     let taken = match spec.control() {
         app_project::schema::Control::NumberPair => 2.0 * wide + tokens::SUB_ROW,
         _ if spec.unit == app_project::schema::Unit::Degrees => 2.0 * wide + tokens::SUB_ROW,

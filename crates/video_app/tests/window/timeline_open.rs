@@ -396,7 +396,9 @@ fn a_key_opens_one_value_of_the_picked_layers_in_composite_and_nothing_in_edit()
     bench.key(Modifiers::SHIFT, Key::R);
     bench.key(Modifiers::SHIFT, Key::O);
     assert_eq!(rows(&mut bench)[0], "opacity scale rotation");
-    bench.picture("three_values");
+    let seen = bench.picture("three_values");
+    let digit = (158..164).any(|x| (755..770).any(|y| seen.at(x, y)[0] > 200));
+    assert!(digit, "100 % is there in full, also where a box of a pair is narrow");
     bench.key(Modifiers::SHIFT, Key::S);
     assert_eq!(rows(&mut bench)[0], "opacity rotation");
     bench.key(Modifiers::NONE, Key::O);

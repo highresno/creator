@@ -173,6 +173,17 @@ pub fn floating(ui: &Ui, desk: &mut Desk) {
     color::follow(ui.ctx(), desk);
 }
 
+impl Field<'_> {
+    /// One number in a box, not two beside each other.
+    pub fn is_one_number(&self) -> bool {
+        match self.spec.control() {
+            Control::NumberField => self.spec.unit != Unit::Degrees,
+            Control::Slider => self.small,
+            _ => false,
+        }
+    }
+}
+
 /// How the boxes of a block of rows stand under each other: two boxes with a link between them, and a single one under
 /// the second box. They get narrower together when there is little room.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -188,14 +199,14 @@ impl Columns {
     }
 
     /// Boxes wide enough for the numbers of `field`, as far as there is room for them in `block`.
-    pub(crate) fn holding(self, ui: &Ui, desk: &Desk, field: &Field<'_>, block: f32) -> Self {
+    pub fn holding(self, ui: &Ui, desk: &Desk, field: &Field<'_>, block: f32) -> Self {
         let need = needs(ui, desk, field);
         let [usual, link] = self.pair.unwrap_or([tokens::FIELD_WIDTH, tokens::TILE]);
         if need <= usual {
             return self;
         }
         // One number leaves the room of the other for the name.
-        let is_one = field.spec.control() == Control::NumberField && field.spec.unit != Unit::Degrees;
+        let is_one = field.is_one_number();
         // Some letters of the name always have room.
         let least = tokens::NAME_LEAST;
         let most = if is_one { (block * 0.7).min(block - least) } else { (block - link - least) / 2.0 }.max(usual);
