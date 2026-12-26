@@ -2,7 +2,7 @@
 //! itself and the shortcuts have the one in `build.rs`, which can not change.
 
 use app_commands::Mode;
-use image::imageops::{FilterType, resize};
+use image::imageops::thumbnail;
 use winit::window::{Icon, Window};
 
 const EDIT: &[u8] = include_bytes!("../icon/edit.png");
@@ -33,7 +33,7 @@ fn of_size(mode: Mode, size: f64) -> Option<Icon> {
     let size = size.round().clamp(SMALL, 256.0) as u32;
     let made = eframe::icon_data::from_png_bytes(if mode == Mode::Edit { EDIT } else { COMPOSITE }).ok()?;
     let whole = image::RgbaImage::from_raw(made.width, made.height, made.rgba)?;
-    Icon::from_rgba(resize(&whole, size, size, FilterType::Triangle).into_raw(), size, size).ok()
+    Icon::from_rgba(thumbnail(&whole, size, size).into_raw(), size, size).ok()
 }
 
 #[cfg(test)]

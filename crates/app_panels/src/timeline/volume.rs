@@ -27,7 +27,9 @@ const HIGH: f32 = 120.0;
 /// A row with a line: whose it is, the value, and where it is.
 type Line<'a> = (&'a Clip, &'a Address, Rect);
 
-/// How far up a volume stands: 0 at the bottom, 1 at the top.
+/// How far up a volume stands: 0 at the bottom, 1 at the top. A call of its own: worked out inside `draw`, the compiler
+/// (Rust 1.97.0) crashes on it when it makes the program for Windows.
+#[inline(never)]
 fn share(decibel: f64) -> f64 {
     let [low, high] = RANGE.map(|n| 10_f64.powf(n / LAW));
     (10_f64.powf(decibel.clamp(RANGE[0], RANGE[1]) / LAW) - low) / (high - low)
