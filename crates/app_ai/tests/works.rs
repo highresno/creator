@@ -166,6 +166,28 @@ fn clips_never_come_to_lie_over_each_other() {
 }
 
 #[test]
+fn a_clip_gets_no_longer_than_what_it_shows() {
+    let (mut bench, request, made) = titles();
+    let changes = json!([
+        { "do": "add_comp", "name": "Outer", "size": [1920, 1080], "fps": 25, "length": 300, "as": "outer" },
+        { "do": "add_layer", "comp": "$outer", "from": Bench::made(&made, "comp"), "start": 20, "end": 250, "as": "clip" }
+    ]);
+    let answer = bench.change(request, changes).unwrap();
+    assert!(answer.to_string().contains("shorter than you said"), "{answer}");
+    let clip = Bench::made(&answer, "clip");
+    let span = |bench: &Bench| {
+        let project = bench.project();
+        let outer = project.comps().find(|c| c.range.end == Frame(300)).unwrap();
+        outer.layers().next().map(|l| (l.span.start.0, l.span.end.0)).unwrap()
+    };
+    assert_eq!(span(&bench), (20, 120));
+    bench.change(request, json!([{ "do": "trim", "layer": clip, "start": 5, "end": 90 }])).unwrap();
+    assert_eq!(span(&bench), (20, 90));
+    let beyond = json!([{ "do": "trim", "layer": clip, "start": 150, "end": 180 }]);
+    assert!(bench.change(request, beyond).unwrap_err().contains("shows nothing there"));
+}
+
+#[test]
 fn what_he_has_picked_and_looks_at_stays_as_it_was() {
     let (mut bench, _, made) = titles();
     bench.app.store.playhead_moved();

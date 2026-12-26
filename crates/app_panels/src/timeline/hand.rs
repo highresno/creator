@@ -5,7 +5,7 @@ use super::rows::Rows;
 use super::sight::{Hit, Sight};
 use super::view::nearest;
 use super::volume;
-use app_commands::cuts::{Becomes, Cut, End, plan};
+use app_commands::cuts::{Becomes, Cut, End, at_source_end, plan};
 use app_commands::{App, Clip, Picked, PickedKey, Shift, Snap, TimelineTool, best_snap};
 use app_project::{Address, Axis, Key, KeyId, LayerId, MarkerId, Span, Thing};
 use app_time::Frame;
@@ -51,6 +51,10 @@ pub enum Doing {
         layers: Vec<LayerId>,
         cut: Cut,
         plan: Vec<Becomes>,
+        /// The clip he took hold of.
+        held: LayerId,
+        /// The ends that stand still because their source has no more.
+        stopped: Vec<(LayerId, End, Frame)>,
     },
     /// Everything inside is picked, and what was picked before when he adds to it.
     Box {
@@ -389,7 +393,7 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
         Hit::Clip(_) => moving(sight, app.targets(), keys::copies(ctx)),
         Hit::End(layer, end) => {
             let layers = if app.session.picked.contains(layer) { app.targets() } else { vec![*layer] };
-            Doing::Cut { layers, cut: Cut::Trim(*end), plan: Vec::new() }
+            Doing::Cut { layers, cut: Cut::Trim(*end), plan: Vec::new(), held: *layer, stopped: Vec::new() }
         }
         Hit::Key { key, .. } => match volume::point(app, sight, at, *key) {
             Some(grip) => Doing::Points { keys: app.picked_keys(), grip },
@@ -496,7 +500,7 @@ fn tool_press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2, tool: Tim
         TimelineTool::Slip => Cut::Slip,
         _ => Cut::Slide,
     };
-    made(Some(Doing::Cut { layers: app.targets(), cut, plan: Vec::new() }))
+    made(Some(Doing::Cut { layers: app.targets(), cut, plan: Vec::new(), held: clip.layer.id, stopped: Vec::new() }))
 }
 
 /// The end an edit tool takes.
@@ -601,10 +605,12 @@ impl Going {
             }
             Doing::Markers(ids) => app.move_markers(ids, by),
             Doing::Stretch(ids) => app.stretch_markers(ids, by),
-            Doing::Cut { layers, cut, plan: now } => {
-                *now = app.comp().map_or_else(Vec::new, |comp| {
-                    plan(app.store.project(), comp, layers, (*cut, by), &|t| app.is_open(t))
-                });
+            Doing::Cut { layers, cut, plan: now, stopped, .. } => {
+                if let Some(comp) = app.comp() {
+                    let (project, cut) = (app.store.project(), (*cut, by));
+                    *now = plan(project, comp, layers, cut, &|t| app.is_open(t));
+                    *stopped = at_source_end(project, comp, layers, cut, &|t| app.is_open(t));
+                }
                 Ok(())
             }
             Doing::Box { was, adds, to } => {
@@ -649,8 +655,8 @@ impl Going {
         let sign = |n: i64| if n < 0 { format!("\u{2212}{}", -n) } else { format!("+{n}") };
         let shift = match &self.doing {
             Doing::Move { last, .. } | Doing::Copy { last, .. } => *last,
-            Doing::Cut { cut, plan, .. } => {
-                let held = plan.iter().find(|b| Some(b.was) == self.held).or(plan.first());
+            Doing::Cut { cut, plan, held, .. } => {
+                let held = plan.iter().find(|b| b.layer == *held);
                 Shift { by: held.map_or(Frame(0), |b| b.far(*cut)), up: 0 }
             }
             _ => Shift { by, up: 0 },

@@ -472,7 +472,7 @@ impl Timeline {
     /// What the pointer lights up, and which clips show the time of their source.
     fn lit(&self, ui: &Ui, desk: &Desk, sight: &Sight, over: bool) -> clips::Lit {
         let mut lit = clips::Lit::default();
-        if let Some(hand::Doing::Cut { layers, cut, plan }) = self.hand.doing() {
+        if let Some(hand::Doing::Cut { layers, cut, plan, .. }) = self.hand.doing() {
             lit.ruled = match cut {
                 // From the start, also those that can not go further.
                 Cut::Trim(_) => layers.iter().copied().collect(),

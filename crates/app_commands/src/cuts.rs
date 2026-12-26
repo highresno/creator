@@ -195,6 +195,7 @@ fn beside(pieces: Vec<(TrackId, Span)>, others: &[(TrackId, Span)]) -> Vec<(Trac
 }
 
 const FAR: i64 = i64::MAX / 4;
+const ANYWHERE: Span = Span { start: Frame(-FAR), end: Frame(FAR) };
 
 /// Makes these changes. Clips that lie over each other still do so in the same order, and on an open track they all keep
 /// their rows.
@@ -205,27 +206,61 @@ pub fn apply(e: &mut Edit<'_>, changes: &[Becomes], open: &BTreeSet<TrackId>) ->
     e.keep_places(comp, &|t| open.contains(&t), |e| changes.iter().try_for_each(|c| c.apply(e)))
 }
 
+/// How far the ends of a clip may go.
+type Reach<'a> = &'a dyn Fn(&Layer) -> Span;
+
 /// What the clips become when `layers` are cut by so many frames. Only those that change. On an open track an end goes
-/// over the other clips; on a closed one it stops at them.
-pub fn plan(
+/// over the other clips; on a closed one it stops at them. No end goes farther than its source.
+pub fn plan(project: &Project, comp: &Comp, layers: &[LayerId], cut: (Cut, Frame), open: IsOpen<'_>) -> Vec<Becomes> {
+    let mut done =
+        worked_out(project, comp, layers, cut, (open, &|l| project.longest(l, comp.fps).unwrap_or(ANYWHERE)));
+    done.retain(Becomes::is_change);
+    done
+}
+
+/// The ends that would have gone farther if their source did, and where they stand now.
+pub fn at_source_end(
+    project: &Project,
+    comp: &Comp,
+    layers: &[LayerId],
+    cut: (Cut, Frame),
+    open: IsOpen<'_>,
+) -> Vec<(LayerId, End, Frame)> {
+    let done = plan(project, comp, layers, cut, open);
+    let mut out = Vec::new();
+    for free in worked_out(project, comp, layers, cut, (open, &|_| ANYWHERE)) {
+        let Some(layer) = comp.layer(free.layer) else { continue };
+        let Some(longest) = project.longest(layer, comp.fps) else { continue };
+        let now = done.iter().find(|b| b.layer == free.layer).copied().unwrap_or_else(|| Becomes::new(layer));
+        // Counted in the clip, wherever that is moved to.
+        let [free, own] = [free, now].map(|b| b.span.moved(Frame(0) - b.moved));
+        if own.start == longest.start && free.start < own.start {
+            out.push((layer.id, End::Start, now.span.start));
+        }
+        if own.end == longest.end && free.end > own.end {
+            out.push((layer.id, End::Finish, now.span.end));
+        }
+    }
+    out
+}
+
+fn worked_out(
     project: &Project,
     comp: &Comp,
     layers: &[LayerId],
     (cut, by): (Cut, Frame),
-    open: IsOpen<'_>,
+    (open, reach): (IsOpen<'_>, Reach<'_>),
 ) -> Vec<Becomes> {
-    let mut done = match cut {
-        Cut::Trim(end) => ends(comp, trimmed(comp, layers, end), by.0, open),
-        Cut::Roll(end) => ends(comp, rolled(comp, layers, end), by.0, open),
+    match cut {
+        Cut::Trim(end) => ends(comp, trimmed(comp, layers, end), by.0, (open, reach)),
+        Cut::Roll(end) => ends(comp, rolled(comp, layers, end), by.0, (open, reach)),
         Cut::Ripple(end) => {
             let on = tracks(comp, layers).into_iter();
-            on.flat_map(|row| ripple(&row, layers, end, by.0, open)).collect()
+            on.flat_map(|row| ripple(&row, layers, (end, by.0), (open, reach))).collect()
         }
-        Cut::Slide => tracks(comp, layers).into_iter().flat_map(|row| slide(&row, layers, by.0)).collect(),
+        Cut::Slide => tracks(comp, layers).into_iter().flat_map(|row| slide(&row, layers, by.0, reach)).collect(),
         Cut::Slip => slip(project, comp, layers, by.0),
-    };
-    done.retain(Becomes::is_change);
-    done
+    }
 }
 
 /// Where an end of a clip is seen on a closed track: what lies `over` it may hide the real one.
@@ -275,9 +310,9 @@ fn rolled(comp: &Comp, layers: &[LayerId], end: End) -> Vec<Seam> {
     out
 }
 
-/// Moves seams. Each stops where a clip would be shorter than a frame, or at the next clip on the side that is free, when
-/// the track is closed. An end that is hidden there is taken from where the clip is last seen.
-fn ends(comp: &Comp, seams: Vec<Seam>, by: i64, open: IsOpen<'_>) -> Vec<Becomes> {
+/// Moves seams. Each stops where a clip would be shorter than a frame, where a source has no more, or at the next clip on
+/// the side that is free, when the track is closed. An end that is hidden there is taken from where the clip is last seen.
+fn ends(comp: &Comp, seams: Vec<Seam>, by: i64, (open, reach): (IsOpen<'_>, Reach<'_>)) -> Vec<Becomes> {
     let mut out: Vec<Becomes> = Vec::new();
     for (before, after) in seams {
         let Some(at) = before.as_ref().map(|l| l.span.end).or(after.as_ref().map(|l| l.span.start)) else { continue };
@@ -309,6 +344,8 @@ fn ends(comp: &Comp, seams: Vec<Seam>, by: i64, open: IsOpen<'_>) -> Vec<Becomes
             Some(l) => l.span.end.0 - 1,
             None => near().filter(|l| l.span.start >= at).map(|l| l.span.start.0).min().unwrap_or(FAR),
         };
+        let low = after.as_ref().map_or(low, |l| low.max(reach(l).start.0));
+        let high = before.as_ref().map_or(high, |l| high.min(reach(l).end.0));
         let to = Frame((seen.0 + by).clamp(low.min(high), high));
         for (layer, end) in [(before, End::Finish), (after, End::Start)] {
             let Some(layer) = layer else { continue };
@@ -326,7 +363,12 @@ fn ends(comp: &Comp, seams: Vec<Seam>, by: i64, open: IsOpen<'_>) -> Vec<Becomes
 }
 
 /// What begins where a cut clip ends or later goes along. What lies over it and began before that stays.
-fn ripple(row: &[Arc<Layer>], layers: &[LayerId], end: End, by: i64, open: IsOpen<'_>) -> Vec<Becomes> {
+fn ripple(
+    row: &[Arc<Layer>],
+    layers: &[LayerId],
+    (end, by): (End, i64),
+    (open, reach): (IsOpen<'_>, Reach<'_>),
+) -> Vec<Becomes> {
     let mut out: Vec<Becomes> = row.iter().map(|l| Becomes::new(l)).collect();
     for (i, layer) in row.iter().enumerate().filter(|(_, l)| layers.contains(&l.id)) {
         let length = (layer.span.end - layer.span.start).0;
@@ -335,13 +377,13 @@ fn ripple(row: &[Arc<Layer>], layers: &[LayerId], end: End, by: i64, open: IsOpe
         // It never moves the others together again after a gap was there: a gap stays as wide as it was.
         let mut far = match end {
             End::Finish => {
-                let n = by.max(1 - length);
+                let n = by.max(1 - length).min((reach(layer).end - layer.span.end).0);
                 own.span.end = own.span.end + Frame(n);
                 n
             }
             End::Start => {
                 // The front goes, and what is left closes up to where the front was.
-                let n = by.min(length - 1);
+                let n = by.min(length - 1).max((reach(layer).start - layer.span.start).0);
                 own.moved = own.moved - Frame(n);
                 own.span.end = own.span.end - Frame(n);
                 -n
@@ -362,7 +404,7 @@ fn ripple(row: &[Arc<Layer>], layers: &[LayerId], end: End, by: i64, open: IsOpe
     out
 }
 
-fn slide(row: &[Arc<Layer>], layers: &[LayerId], by: i64) -> Vec<Becomes> {
+fn slide(row: &[Arc<Layer>], layers: &[LayerId], by: i64, reach: Reach<'_>) -> Vec<Becomes> {
     let mut out: Vec<Becomes> = row.iter().map(|l| Becomes::new(l)).collect();
     // Picked clips that touch move as one piece.
     let mut runs: Vec<std::ops::Range<usize>> = Vec::new();
@@ -403,6 +445,10 @@ fn slide(row: &[Arc<Layer>], layers: &[LayerId], by: i64) -> Vec<Becomes> {
             Some((_, s)) => s.start.0 - last.end.0,
             None => FAR,
         };
+        // Nor does a neighbour get longer than its source.
+        let source = |i: Option<usize>| i.and_then(|i| row.get(i)).map(|l| reach(l));
+        let low = source(after.filter(|_| joined_right)).map_or(low, |s| low.max((s.start - last.end).0));
+        let high = source(before.filter(|_| joined_left)).map_or(high, |s| high.min((s.end - first.start).0));
         let n = Frame(by.clamp(low.min(0), high.max(0)));
         for b in out.get_mut(run).into_iter().flatten() {
             b.moved = b.moved + n;
@@ -421,13 +467,11 @@ fn slide(row: &[Arc<Layer>], layers: &[LayerId], by: i64) -> Vec<Becomes> {
 /// As far as the source goes. A still, a solid or a text has no other part to show.
 fn slip(project: &Project, comp: &Comp, layers: &[LayerId], by: i64) -> Vec<Becomes> {
     let one = |layer: &Arc<Layer>| {
-        let source = project.source_seconds(layer)?;
-        let rate = comp.fps.per_second();
-        let start = layer.source_start * rate;
-        let spare = source * rate - (layer.span.end - layer.span.start).0 as f64 - start;
+        let source = project.source_span(layer, comp.fps)?;
         // To the right shows what came earlier. A clip that already reaches past its source may stay where it is.
-        let (low, high) = (-(spare.max(0.0) + 1e-6).floor(), (start.max(0.0) + 1e-6).floor());
-        let slipped = Frame(by.clamp(low as i64, high as i64));
+        let low = (layer.span.end - source.end).0.min(0);
+        let high = (layer.span.start - source.start).0.max(0);
+        let slipped = Frame(by.clamp(low, high));
         Some(Becomes { slipped, ..Becomes::new(layer) })
     };
     layers.iter().filter_map(|l| comp.layer(*l)).filter_map(one).collect()
@@ -628,6 +672,85 @@ mod tests {
         assert_eq!(s.after(&[0], Cut::Slip, 10), [(0, 50, 15)]);
         assert_eq!(s.after(&[0], Cut::Slip, 500), [(0, 50, 0)]);
         assert_eq!(s.after(&[0], Cut::Slip, -500), [(0, 50, 50)]);
+    }
+
+    /// Two seconds of film each, shown from frame 10 to 40 of their 50, one after the other. Then a solid.
+    fn films() -> Scene {
+        let mut s = scene(&[(0, 30), (30, 60), (60, 90)]);
+        let facts = MediaFacts { kind: MediaKind::Video, size: [9, 9], fps: None, seconds: 2.0, has_sound: true };
+        let done = s.store.edit("film", Place::default(), |e| {
+            let media = e.add_media("a", "a", facts);
+            for id in &s.layers[..2] {
+                e.change_source(*id, LayerKind::Video { media })?;
+                e.layer(*id)?.source_start = 0.4;
+            }
+            Ok(())
+        });
+        done.unwrap();
+        s
+    }
+
+    #[test]
+    fn a_clip_gets_no_longer_than_its_film() {
+        let mut s = films();
+        s.is_open = true;
+        assert_eq!(s.after(&[1], Cut::Trim(End::Finish), 500)[1], (30, 70, 10));
+        assert_eq!(s.after(&[1], Cut::Trim(End::Start), -500)[1], (20, 60, 0));
+        assert_eq!(s.after(&[1, 2], Cut::Trim(End::Finish), 500)[2], (60, 590, 0), "a solid goes on by itself");
+        s.is_open = false;
+        assert_eq!(s.after(&[0], Cut::Ripple(End::Finish), 500), [(0, 40, 10), (40, 70, 10), (70, 100, 0)]);
+        assert_eq!(s.after(&[1], Cut::Ripple(End::Start), -500), [(0, 30, 10), (30, 70, 0), (70, 100, 0)]);
+        assert_eq!(s.after(&[0], Cut::Roll(End::Finish), 25), [(0, 40, 10), (40, 60, 20), (60, 90, 0)]);
+        assert_eq!(s.after(&[0], Cut::Roll(End::Finish), -25), [(0, 20, 10), (20, 60, 0), (60, 90, 0)]);
+        assert_eq!(s.after(&[1], Cut::Slide, 25), [(0, 40, 10), (40, 70, 10), (70, 90, 10)]);
+        assert_eq!(s.after(&[2], Cut::Slide, 25)[1], (30, 70, 10));
+    }
+
+    #[test]
+    fn a_clip_that_is_too_long_already_can_only_get_shorter() {
+        let mut s = films();
+        let long = s.layers[1];
+        s.store.edit("t", Place::default(), |e| e.layer(long).map(|l| l.span.end = Frame(85))).unwrap();
+        s.is_open = true;
+        assert_eq!(s.after(&[1], Cut::Trim(End::Finish), 20)[1], (30, 85, 10));
+        assert_eq!(s.after(&[1], Cut::Trim(End::Finish), -5)[1], (30, 80, 10));
+        assert_eq!(s.after(&[1], Cut::Trim(End::Start), -20)[1], (20, 85, 0));
+    }
+
+    #[test]
+    fn a_comp_in_a_comp_ends_too_and_half_a_frame_is_a_frame() {
+        let mut s = films();
+        let long = s.layers[1];
+        let done = s.store.edit("t", Place::default(), |e| {
+            let inner = e.add_comp(Name::Word("b".into()), [9, 9], Fps::new(24, 1).unwrap(), Frame(47));
+            e.change_source(long, LayerKind::Comp { comp: inner })?;
+            e.layer(long)?.source_start = 0.0;
+            Ok(())
+        });
+        done.unwrap();
+        s.is_open = true;
+        // 47 of 24 a second are 48.96 of 25.
+        assert_eq!(s.after(&[1], Cut::Trim(End::Finish), 500)[1], (30, 79, 0));
+        assert_eq!(s.after(&[1], Cut::Trim(End::Start), -5)[1], (30, 60, 0));
+    }
+
+    #[test]
+    fn only_the_ends_that_their_film_stops_are_told() {
+        let s = films();
+        let (project, comp) = (s.store.project(), s.store.project().comp(s.comp).unwrap());
+        let told = |picked: &[usize], cut: Cut, by: i64| {
+            let layers: Vec<_> = picked.iter().map(|i| s.layers[*i]).collect();
+            let told = at_source_end(project, comp, &layers, (cut, Frame(by)), &|_| true);
+            let number = |id: LayerId| s.layers.iter().position(|l| *l == id).unwrap();
+            told.into_iter().map(|(l, end, at)| (number(l), end, at.0)).collect::<Vec<_>>()
+        };
+        assert_eq!(told(&[0, 1, 2], Cut::Trim(End::Finish), 10), [], "it just reaches it");
+        assert_eq!(told(&[0, 1, 2], Cut::Trim(End::Finish), 11), [(0, End::Finish, 40), (1, End::Finish, 70)]);
+        assert_eq!(told(&[0], Cut::Roll(End::Finish), 25), [(0, End::Finish, 40)]);
+        assert_eq!(told(&[0], Cut::Roll(End::Finish), -25), [(1, End::Start, 20)]);
+        assert_eq!(told(&[1], Cut::Ripple(End::Start), -25), [(1, End::Start, 30)], "the clip stays where it is");
+        assert_eq!(told(&[1], Cut::Slide, 25), [(0, End::Finish, 40)]);
+        assert_eq!(told(&[1], Cut::Trim(End::Finish), -5), []);
     }
 
     #[test]

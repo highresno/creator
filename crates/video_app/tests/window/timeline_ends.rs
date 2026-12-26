@@ -2,7 +2,7 @@
 
 use crate::bench::Bench;
 use crate::timeline::{layers, span, three, x, y};
-use app_project::{LayerKind, Name, Span};
+use app_project::{LayerKind, MediaFacts, MediaKind, Name, Span};
 use app_time::Frame;
 use egui::{Key, Modifiers};
 
@@ -98,4 +98,38 @@ fn picked_clips_show_their_time_and_a_purple_frame_while_an_end_is_dragged() {
     bench.carry([x(80) + 3.0, y(2)], [x(60) + 3.0, y(2)]);
     bench.picture("timeline_trim_start_out");
     bench.let_go([x(80) + 3.0, y(2)]);
+}
+
+#[test]
+fn a_film_stops_at_its_end_with_an_orange_mark_and_the_solid_beside_it_goes_on() {
+    let mut bench = three();
+    let film = layers(&mut bench)[0].id;
+    let app = &mut bench.window().desk.app;
+    let facts = MediaFacts { kind: MediaKind::Audio, size: [0, 0], fps: None, seconds: 4.8, has_sound: true };
+    let done = app.store.edit("test", app_project::Place::default(), |e| {
+        let media = e.add_media("a.wav", "a.wav", facts);
+        e.change_source(film, LayerKind::Audio { media })
+    });
+    done.unwrap();
+    bench.window().desk.run("layer.select_all");
+    let orange = |bench: &mut Bench, name: &str| {
+        let seen = bench.picture(name);
+        let column =
+            |h: u32| (y(0) as u32 - 15..y(0) as u32 + 15).filter(|v| seen.at(h, *v) == [0xFF, 0x8F, 0x66]).count();
+        (x(120) as u32 - 5..x(120) as u32 + 3).map(column).max().unwrap()
+    };
+    bench.carry([x(100) - 3.0, y(0)], [x(115) - 3.0, y(0)]);
+    assert_eq!(orange(&mut bench, "timeline_film_goes_on"), 0);
+    bench.let_go([x(115) - 3.0, y(0)]);
+    assert_eq!([0, 1].map(|n| span(&mut bench, n)), [[0, 115], [40, 155]]);
+    bench.carry([x(115) - 3.0, y(0)], [x(150) - 3.0, y(0)]);
+    assert!(orange(&mut bench, "timeline_film_stops") > 20);
+    assert!(
+        bench.find(&format!("+5{}", app_labels::text("unit.frames"))).is_some(),
+        "how far the film goes, not the others"
+    );
+    bench.let_go([x(150) - 3.0, y(0)]);
+    assert_eq!([0, 1].map(|n| span(&mut bench, n)), [[0, 120], [40, 190]]);
+    bench.key(Modifiers::CTRL, Key::Z);
+    assert_eq!([0, 1].map(|n| span(&mut bench, n)), [[0, 115], [40, 155]], "one step");
 }

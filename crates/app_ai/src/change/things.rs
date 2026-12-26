@@ -323,6 +323,24 @@ impl Work<'_, '_> {
         self.edit.project().layer(layer).map(|l| l.span).ok_or_else(|| "the layer is gone".to_owned())
     }
 
+    /// A clip gets no longer than what it shows, and the AI is told when it wanted more.
+    fn within_source(&mut self, layer: LayerId, wanted: Span) -> Result<Span, String> {
+        let owner = Thing::Layer(layer);
+        let project = self.edit.project();
+        let found = project.layer(layer).zip(project.fps_of(owner)).and_then(|(l, fps)| project.longest(l, fps));
+        let Some(longest) = found else { return Ok(wanted) };
+        let span = Span { start: wanted.start.max(longest.start), end: wanted.end.min(longest.end) };
+        if span.start >= span.end {
+            return Err(format!("{} shows nothing there: what it shows is over", written(owner)));
+        }
+        if span != wanted {
+            let words =
+                format!("{} stops where what it shows begins or ends, so it is shorter than you said", written(owner));
+            self.notes.push(words);
+        }
+        Ok(span)
+    }
+
     fn comp_of(&self, layer: LayerId) -> Result<CompId, String> {
         self.edit.project().comp_of(Thing::Layer(layer)).map(|c| c.id).ok_or_else(|| "the layer is gone".to_owned())
     }
@@ -357,6 +375,7 @@ impl AddLayer {
         let end = end.or_else(|| self.from.is_none().then_some(span.end));
         if let Some(end) = end {
             not_empty(Span { start: start.unwrap_or(span.start), end })?;
+            let end = work.within_source(layer, Span { start: work.clip(layer)?.start, end })?.end;
             work.edit.trim_end(layer, end).map_err(said)?;
         }
         if let Some(name) = &self.name {
@@ -471,21 +490,11 @@ impl Trim {
             span.end = work.at(end, owner)?;
         }
         not_empty(span)?;
+        let span = work.within_source(layer, span)?;
         if self.start.is_some() {
             work.edit.trim_start(layer, span.start).map_err(said)?;
         }
         work.edit.trim_end(layer, span.end).map_err(said)?;
-        let project = work.edit.project();
-        let made = project.layer(layer).zip(project.comp_of(owner));
-        let past = made.and_then(|(l, c)| {
-            let begins = l.source_start;
-            let ends = l.source_time(l.span.end.0 as f64, c.fps);
-            Some(begins < -1e-6 || ends > project.source_seconds(l)? + 1e-6)
-        });
-        if past == Some(true) {
-            work.notes
-                .push(format!("{} reaches past the ends of what it shows, so a part of it is empty", written(owner)));
-        }
         Ok(())
     }
 }

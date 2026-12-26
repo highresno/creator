@@ -157,14 +157,9 @@ fn ground(painter: &Painter, clip: &Clip, label: Option<Color32>, over: bool, sh
 
 /// What of the clip lies before its source begins or after it ends: nothing new is seen or heard there.
 fn beyond_source(project: &Project, fps: Fps, layer: &Layer) -> [Option<Span>; 2] {
-    let Some(long) = project.source_seconds(layer) else { return [None; 2] };
+    let Some(source) = project.source_span(layer, fps) else { return [None; 2] };
     let span = layer.span;
-    // As a frame that is partly there still shows something.
-    let at = |seconds: f64| {
-        let frames = (seconds - layer.source_start) * fps.per_second();
-        (span.start + Frame((frames - 1e-3).ceil() as i64)).clamp(span.start, span.end)
-    };
-    let (begins, ends) = (at(0.0), at(long));
+    let [begins, ends] = [source.start, source.end].map(|at| at.clamp(span.start, span.end));
     let part = |start: Frame, end: Frame| (start < end).then_some(Span { start, end });
     [part(span.start, begins), part(ends, span.end)]
 }

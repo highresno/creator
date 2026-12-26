@@ -6,9 +6,11 @@ use super::rows::Holds;
 use super::sight::{Clip, Sight};
 use app_commands::cuts::{Becomes, Cut, End, traces};
 use app_commands::{App, Shift};
-use app_project::{LayerId, Span, Thing, TrackId};
+use app_project::{Layer, LayerId, Span, Thing, TrackId};
+use app_time::Frame;
 use app_ui_kit::paint::{dashed, dashes, frame, ghost, standing_line};
 use app_ui_kit::{Rect, Stroke, Ui, pos2, tokens};
+use std::sync::Arc;
 
 pub fn draw(ui: &Ui, sight: &Sight, hand: &Hand) {
     match hand.doing() {
@@ -24,7 +26,10 @@ pub fn draw(ui: &Ui, sight: &Sight, hand: &Hand) {
             }
             landing(ui, sight, was, *last);
         }
-        Some(Doing::Cut { plan, cut, .. }) => cuts(ui, sight, plan, *cut),
+        Some(Doing::Cut { plan, cut, stopped, .. }) => {
+            cuts(ui, sight, plan, *cut);
+            stopped.iter().for_each(|(layer, end, at)| no_more(ui, sight, *layer, *end, *at));
+        }
         _ => {}
     }
     for thing in hand.stops() {
@@ -83,21 +88,43 @@ fn cuts(ui: &Ui, sight: &Sight, plan: &[Becomes], cut: Cut) {
     alone.chunks(1).for_each(|b| traces_of(ui, sight, b, cut, b.first().map(|b| b.layer)));
 }
 
+/// An end that stands still because its source has no more.
+fn no_more(ui: &Ui, sight: &Sight, id: LayerId, end: End, at: Frame) {
+    let Some(layer) = sight.comp.layer(id) else { return };
+    let number = sight.comp.tracks.iter().position(|t| t.id == layer.track);
+    let place = number.and_then(|n| sight.place(Span { start: at, end: at }, n, Some(id)));
+    let Some(rect) = place else { return };
+    let (x, bar) = (rect.left(), tokens::TRIM_BAR);
+    let bar = Rect::from_x_y_ranges(if end == End::Start { x..=x + bar } else { x - bar..=x }, rect.y_range());
+    for seen in left_of(bar, in_front(sight, &[layer], &[id], bar)) {
+        ui.painter().rect_filled(seen, tokens::SQUARE, tokens::DANGER);
+    }
+}
+
+/// The clips that hide some of a place in the row of these layers. `cut` = what moves itself.
+fn in_front<'a>(
+    sight: &'a Sight,
+    own: &'a [&'a Arc<Layer>],
+    cut: &'a [LayerId],
+    place: Rect,
+) -> impl Iterator<Item = Rect> + 'a {
+    let others = sight.clips.iter().filter(move |c| !cut.contains(&c.layer.id) && c.rect.y_range() == place.y_range());
+    let over = |c: &&Clip| own.iter().any(|l| c.layer.track == l.track && c.layer.place > l.place);
+    others.filter(over).map(|c| c.rect)
+}
+
 /// What goes away or comes, and where the ends were. `row` = the layer in the row of which it is.
 fn traces_of(ui: &Ui, sight: &Sight, plan: &[Becomes], cut: Cut, row: Option<LayerId>) {
     let traces = traces(plan, cut);
     let place = |track: TrackId, span: Span| -> Option<Rect> {
         sight.place(span, sight.comp.tracks.iter().position(|t| t.id == track)?, row)
     };
-    let is_cut = |c: &&Clip| plan.iter().any(|b| b.layer == c.layer.id);
+    let cut_ones: Vec<_> = plan.iter().map(|b| b.layer).collect();
     for (track, span) in &traces.lost {
         let Some(whole) = place(*track, *span) else { continue };
         // What is hidden under another clip is not shown there.
-        let others = sight.clips.iter().filter(|c| !is_cut(c) && c.rect.y_range() == whole.y_range());
         let own: Vec<_> = plan.iter().filter(|b| b.track == *track).filter_map(|b| sight.comp.layer(b.layer)).collect();
-        let in_front = |c: &&Clip| own.iter().any(|l| c.layer.track == l.track && c.layer.place > l.place);
-        let covers = others.filter(in_front).map(|c| c.rect);
-        for rect in left_of(whole, covers) {
+        for rect in left_of(whole, in_front(sight, &own, &cut_ones, whole)) {
             ui.painter().rect_filled(rect, tokens::SQUARE, tokens::faded(tokens::bg(), tokens::LOST));
             let Cut::Trim(end) = cut else {
                 frame(ui.painter(), rect, tokens::SQUARE, tokens::faded(tokens::accent(), tokens::LOST_EDGE));

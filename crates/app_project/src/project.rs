@@ -537,6 +537,24 @@ impl Project {
         }
     }
 
+    /// Where in its comp the source of a clip begins and ends, whatever the clip shows of it. A frame that is partly
+    /// there counts. `None` = it has no time of its own, or nobody knows how long it is.
+    pub fn source_span(&self, layer: &Layer, fps: Fps) -> Option<Span> {
+        let long = self.source_seconds(layer).filter(|s| *s > 0.0)?;
+        let at = |seconds: f64| {
+            let frames = (seconds - layer.source_start) * fps.per_second();
+            layer.span.start + Frame((frames - 1e-3).ceil() as i64)
+        };
+        Some(Span { start: at(0.0), end: at(long) })
+    }
+
+    /// How far the ends of a clip may be let out. The one place that says so. A clip that already reaches past its
+    /// source may stay as it is. `None` = as far as he likes.
+    pub fn longest(&self, layer: &Layer, fps: Fps) -> Option<Span> {
+        let source = self.source_span(layer, fps)?;
+        Some(Span { start: source.start.min(layer.span.start), end: source.end.max(layer.span.end) })
+    }
+
     /// The size of the layer's own picture, before scale.
     pub fn layer_size(&self, comp: &Comp, layer: &Layer) -> [f64; 2] {
         let whole = |[w, h]: [u32; 2]| [f64::from(w), f64::from(h)];
