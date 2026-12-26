@@ -97,6 +97,7 @@ const SCENES: &[Scene] = &[
         let font = Font { family: "A".into(), style: "B".into(), key: "A-B".into(), axes: Vec::new() };
         set(a, "font", &Value::Font(Arc::new(font)));
     }),
+    ("text in a font with all axes", &["text.new"], with_all_axes),
     ("text locked", &["text.new"], lock_first),
     ("shapes not picked", &["layer.new_vector"], |a| {
         add_shapes(a);
@@ -519,6 +520,11 @@ fn handed_out(app: &mut App) {
     app.updates = app_update::Updates::only_showing(app_update::Look { installed, ..Default::default() });
 }
 
+/// The font a new text begins with can not be made wide or slanted.
+fn with_all_axes(app: &mut App) {
+    set(app, "font", &Value::Font(Arc::new(Font::built_in())));
+}
+
 fn lock_first(app: &mut App) {
     let track = app.comp().unwrap().tracks[0].id;
     app.store.edit("lock", app.place(), |e| e.track(track).map(|t| t.locked = true)).unwrap();
@@ -641,6 +647,7 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
         (&four("layer.new_solid"), nothing, &[], move_about),
         (&["comp.new"], |a| add_sounds(a, 4), &["layer.track_up"], nothing),
         (&four("text.new"), nothing, &[], nothing),
+        (&four("text.new"), nothing, &[], with_all_axes),
         (&four("layer.new_vector"), nothing, &[], add_shapes),
         (&four("layer.new_vector"), nothing, &[], add_and_pick_the_lowest),
         (&four("layer.new_vector"), nothing, &[], |a| {

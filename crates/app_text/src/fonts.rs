@@ -7,6 +7,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 
 static BUILT_IN: &[u8] = include_bytes!("../assets/google-sans-flex.ttf");
+/// What a new text begins with. Never what a text gets that has no font of its own: old projects look as they did.
+static FOR_NEW: &[u8] = include_bytes!("../assets/magnus-sans.ttf");
 
 /// Looked through first for a letter the chosen font does not have.
 const STAND_INS: &[&str] = &["Segoe UI", "Segoe UI Symbol", "Segoe UI Historic", "Noto Sans", "DejaVu Sans", "Arial"];
@@ -21,6 +23,7 @@ const MOST_STAND_INS: usize = 4096;
 #[derive(Debug)]
 pub struct Fonts {
     built_in: Option<Arc<Face>>,
+    for_new: Option<Arc<Face>>,
     computer: Database,
     /// By key. `None` = there is no such font.
     open: Mutex<HashMap<String, Option<Arc<Face>>>>,
@@ -45,10 +48,11 @@ impl Default for Fonts {
 }
 
 impl Fonts {
-    /// Only the built-in font. Enough to draw every project, and the same on every computer.
+    /// Only the fonts in the app. Enough to draw every project, and the same on every computer.
     pub fn new() -> Self {
         Self {
             built_in: Face::open(BUILT_IN, 0).map(Arc::new),
+            for_new: Face::open(FOR_NEW, 0).map(Arc::new),
             computer: Database::new(),
             open: Mutex::default(),
             files: Vec::new(),
@@ -80,6 +84,7 @@ impl Fonts {
     pub fn with_file(&self, bytes: Vec<u8>) -> (Self, Vec<Font>) {
         let mut all = Self {
             built_in: self.built_in.clone(),
+            for_new: self.for_new.clone(),
             computer: self.computer.clone(),
             open: Mutex::default(),
             files: self.files.clone(),
@@ -90,7 +95,7 @@ impl Fonts {
     }
 
     fn own(&self) -> impl Iterator<Item = &Arc<Face>> {
-        self.files.iter().chain(&self.built_in)
+        self.files.iter().chain(&self.built_in).chain(&self.for_new)
     }
 
     /// The names of all families, sorted.
@@ -128,6 +133,11 @@ impl Fonts {
         self.find(&font.key).or_else(|| self.built_in.clone())
     }
 
+    /// What a new text begins with when he has not chosen another.
+    pub fn for_new_text(&self) -> Option<Arc<Font>> {
+        self.for_new.as_ref().map(|f| Arc::new(f.font.clone()))
+    }
+
     pub fn is_missing(&self, font: &Font) -> bool {
         self.find(&font.key).is_none()
     }
@@ -162,7 +172,8 @@ impl Fonts {
     fn having(&self, letter: &str) -> Option<Arc<Face>> {
         known(&self.stand_ins, MOST_STAND_INS, letter.to_owned(), |letter| {
             let wanted: Vec<char> = letter.chars().filter(|c| !is_unseen(*c)).collect();
-            if let Some(own) = self.own().find(|f| wanted.iter().all(|c| f.has(*c))) {
+            // Not `for_new`: texts from before it was here keep the letters they had.
+            if let Some(own) = self.files.iter().chain(&self.built_in).find(|f| wanted.iter().all(|c| f.has(*c))) {
                 return Some(Arc::clone(own));
             }
             let family = |i: &FaceInfo| i.families.first().map_or(String::new(), |(name, _)| name.clone());

@@ -11,7 +11,8 @@ Rust crates from crates.io are listed by `Cargo.lock`.
 | `sha2` | Checks that an update is the file that was built | MIT or Apache-2.0 |
 | `rfd` | The system's windows for choosing files | MIT |
 | Hugeicons Free 4.5.0 | The icons (`app_ui_kit/src/icons.txt`) | MIT |
-| Google Sans Flex, Google Sans Code | The letters (`app_ui_kit/assets`) | SIL OFL 1.1 |
+| Magnus Sans 0.1, based on Inter | The letters and numbers of the app, and what a new text begins with. Its licence is in `crates/app_text/assets/` | SIL OFL 1.1 |
+| Google Sans Code | The code of a value (`app_ui_kit/assets`) | SIL OFL 1.1 |
 | `kurbo` | Curves: length, cutting, strokes, dashes | Apache-2.0 or MIT |
 | `i_overlay` | Adding, cutting and growing areas | MIT or Apache-2.0 |
 | `ffmpeg-next` | The safe way to FFmpeg | WTFPL |
@@ -27,7 +28,7 @@ Rust crates from crates.io are listed by `Cargo.lock`.
 | `unicode-bidi` | Text from right to left, also mixed | MIT or Apache-2.0 |
 | `unicode-normalization` | Letters with accents written in two ways are the same in a search | MIT or Apache-2.0 |
 | `unicode-linebreak` | Where a line may end | Apache-2.0 |
-| Google Sans Flex | The built-in font. Its licence is in `crates/app_text/assets/` | SIL Open Font License 1.1 |
+| Google Sans Flex | The font of a text that has none of its own. Its licence is in `crates/app_text/assets/` | SIL Open Font License 1.1 |
 | `exr` | Reading the pictures Blender writes | BSD-3-Clause |
 | `half` | Numbers of 16 bits | MIT or Apache-2.0 |
 | `rayon` | Unpacking on all cores | MIT or Apache-2.0 |

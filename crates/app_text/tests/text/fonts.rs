@@ -26,10 +26,21 @@ fn a_font_that_is_not_here_is_shown_with_the_built_in_one() {
 }
 
 #[test]
+fn a_letter_the_built_in_font_lacks_is_not_taken_from_the_one_for_new_texts() {
+    let fonts = Fonts::new();
+    let new = fonts.for_new_text().unwrap();
+    assert_eq!((new.family.as_str(), fonts.is_missing(&new)), ("Magnus Sans", false));
+    let mut scene = Scene::new("\u{2318}");
+    let missing = scene.layout().size;
+    scene.set("font", Value::Font(new));
+    assert_ne!(scene.layout().size, missing);
+}
+
+#[test]
 fn a_family_has_ready_made_styles_and_a_plain_one() {
     let fonts = Fonts::new();
     let family = Font::built_in().family;
-    assert_eq!(fonts.families(), std::slice::from_ref(&family));
+    assert_eq!(fonts.families(), [family.as_str(), "Magnus Sans"]);
     let styles = fonts.styles(&family);
     assert!(styles.iter().any(|s| s.name == "Bold"));
     let bold = styles.iter().find(|s| s.name == "Bold").unwrap();
@@ -43,7 +54,7 @@ fn a_family_has_ready_made_styles_and_a_plain_one() {
 fn a_file_that_is_no_font_adds_nothing() {
     let mut fonts = Fonts::new();
     assert!(fonts.add_file(b"not a font".to_vec()).is_empty());
-    assert_eq!(fonts.families().len(), 1);
+    assert_eq!(fonts.families().len(), 2);
 }
 
 /// `files/joined.ttf` has one Arabic letter: 1000 wide alone, 300 first in a word, 200 in the middle and 600 last.

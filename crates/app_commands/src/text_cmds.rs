@@ -116,7 +116,7 @@ pub fn place_text(
     let comp = e.project().comp_of(owner).cloned().ok_or(EditError::Missing("the comp"))?;
     let [width, height] = comp.size.map(f64::from);
     let frame = Frame(0);
-    let font = font.or_else(|| e.project().font_of(owner).cloned()).ok_or(EditError::Missing("the font"))?;
+    let font = font.or_else(|| fonts.for_new_text()).ok_or(EditError::Missing("the font"))?;
     let mut set = |param: &str, value: Value| e.change_value(&Address::new(owner, param), frame, &value, false);
     set("font_size", Value::Number((height * 0.1).round().max(8.0)))?;
     if let Some(color) = color {

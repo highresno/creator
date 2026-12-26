@@ -246,7 +246,7 @@ mod tests {
         let font = Address::new(color.owner, "font");
         let axis = Address::new(color.owner, "axis_wght");
         mark(&mut app, 4..7);
-        let bold = app.fonts.styles("Google Sans Flex").into_iter().find(|s| s.name == "Bold").unwrap();
+        let bold = app.fonts.styles("Magnus Sans").into_iter().find(|s| s.name == "Bold").unwrap();
         app.drag_font(&font, &bold).unwrap();
         app.store.end_drag().unwrap();
         assert_eq!(app.font_style(&font).as_deref(), Some("Bold"));
@@ -263,6 +263,19 @@ mod tests {
         Registry::default().run("text.new", &mut app).unwrap();
         let next = Address::layer(app.session.active.unwrap(), "text_color");
         assert!(next != color && app.value_now(&next) == Some(RED));
+    }
+
+    #[test]
+    fn a_new_text_is_in_his_own_font_and_one_from_before_keeps_its_own() {
+        let (mut app, color) = text("One");
+        let family = |app: &App| app.store.project().font_of(color.owner).unwrap().family.clone();
+        assert_eq!(family(&app), "Magnus Sans");
+        assert_eq!(app_project::content::Font::built_in().family, "Google Sans Flex", "what old files mean");
+        let font = Address::new(color.owner, "font");
+        let bold = app.fonts.styles("Google Sans Flex").into_iter().find(|s| s.name == "Bold").unwrap();
+        app.drag_font(&font, &bold).unwrap();
+        app.store.end_drag().unwrap();
+        assert_eq!(family(&app), "Google Sans Flex");
     }
 
     #[test]

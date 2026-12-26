@@ -162,7 +162,7 @@ fn words_of(ctx: &Context, desk: &Desk, at: &Address) -> Option<String> {
 
 fn box_height(ui: &Ui, words: &str, wide: f32) -> f32 {
     let inside = wide - 2.0 * tokens::SPACE_2;
-    let galley = ui.painter().layout(words.to_owned(), Type::Number.font(), tokens::TEXT, inside);
+    let galley = ui.painter().layout(words.to_owned(), Type::Code.font(), tokens::TEXT, inside);
     (galley.size().y + 2.0 * tokens::SPACE_1).clamp(tokens::CONTROL, TALLEST)
 }
 
@@ -256,7 +256,7 @@ pub fn small_sign(ui: &Ui, desk: &mut Desk, at: &Address, place: Rect, id: Id) {
     if response.hovered() {
         ui.painter().rect_filled(place, tokens::RADIUS, tokens::surface_raised());
     }
-    text(ui.painter(), place.center(), Align2::CENTER_CENTER, "=", Type::Number, color);
+    text(ui.painter(), place.center(), Align2::CENTER_CENTER, "=", Type::Code, color);
     if response.clicked() && editing(ui.ctx()).is_none() && !desk.app.is_locked(at.owner) {
         open(ui.ctx(), desk, at, "");
     }
@@ -275,7 +275,7 @@ fn sign(ui: &Ui, desk: &mut Desk, at: &Address, id: Id, field: Rect, on: bool) {
         ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface_raised());
     }
     let color = if on { tokens::ACCENT } else { tokens::TEXT_MUTED };
-    text(ui.painter(), rect.center(), Align2::CENTER_CENTER, "=", Type::Number, color);
+    text(ui.painter(), rect.center(), Align2::CENTER_CENTER, "=", Type::Code, color);
     if response.clicked() && editing(ui.ctx()).is_none() {
         let done = desk.app.turn_code(at, !on);
         desk.check(done);
