@@ -1,11 +1,11 @@
 //! The small picture of a file or a comp, with its signs.
 
 use app_commands::Entry;
-use app_project::{EntryKind, Thing};
+use app_project::{Comp, EntryKind, Thing};
 use app_time::Frame;
 use app_ui_kit::small_pictures::{self, Seen};
 use app_ui_kit::tokens::Type;
-use app_ui_kit::{Align2, Color32, Desk, Painter, Rect, icons, paint, pos2, tokens, vec2, waveform};
+use app_ui_kit::{Align2, Color32, Desk, Painter, Rect, Thumb, icons, paint, pos2, tokens, vec2, waveform};
 
 /// How far through a film the pointer is, 0 to 1. `None` = its poster.
 pub type Along = Option<f32>;
@@ -39,23 +39,26 @@ pub fn picture(painter: &Painter, desk: &Desk, entry: &Entry, rect: Rect, along:
 }
 
 /// Where in it the pointer is.
-fn line(painter: &Painter, rect: Rect, along: Along) {
+pub fn line(painter: &Painter, rect: Rect, along: Along) {
     if let Some(along) = along {
         let x = (rect.left() + along * rect.width()).floor();
         paint::standing_line(painter, x, rect.top(), rect.bottom(), tokens::accent());
     }
 }
 
+/// The frame of a comp there. Its middle when the pointer is nowhere, as for a clip that shows it.
+pub fn frame_along(comp: &Comp, along: Along) -> Frame {
+    let length = (comp.range.end - comp.range.start).0;
+    let frame = (length as f64 * f64::from(along.unwrap_or(0.5))).floor() as i64;
+    comp.range.start + Frame(frame.clamp(0, (length - 1).max(0)))
+}
+
 fn comp_picture(painter: &Painter, desk: &Desk, entry: &Entry, rect: Rect, along: Along) {
     let Thing::Comp(id) = entry.thing else { return };
     let Some(comp) = desk.app.store.project().comp(id) else { return };
-    let length = (comp.range.end - comp.range.start).0;
-    // Its middle, as for a clip that shows it.
-    let frame = (length as f64 * f64::from(along.unwrap_or(0.5))).floor() as i64;
-    let frame = comp.range.start + Frame(frame.clamp(0, (length - 1).max(0)));
+    let frame = frame_along(comp, along);
     if let Some(thumb) = desk.thumbs.comp(id, frame) {
-        let part = small_pictures::covering(thumb.picture.resolution_vec2(), rect.size());
-        painter.image(thumb.picture.id(), rect, part, tokens::AS_IT_IS);
+        filling(painter, rect, thumb);
     }
     line(painter, rect, along);
 }
@@ -86,22 +89,34 @@ pub fn missing_sign(painter: &Painter, rect: Rect) {
 
 /// The signs in the corners: what it is, how long, whether it is a favourite.
 pub fn badges(painter: &Painter, entry: &Entry, rect: Rect, time: &str) {
-    let inside = rect.shrink(tokens::SPACE_1);
-    let small = vec2(tokens::BADGE, tokens::BADGE);
-    let sign = |at: Rect, icon: &str| {
-        painter.rect_filled(at, tokens::RADIUS_SMALL, tokens::HALO);
-        icons::icon(painter, icon, at.center(), tokens::ICON_CLOSE, tokens::TEXT);
-    };
-    sign(Align2::LEFT_BOTTOM.align_size_within_rect(small, inside), kind_icon(entry.kind));
+    sign(painter, rect, Align2::LEFT_BOTTOM, kind_icon(entry.kind));
     if entry.filing.favorite {
-        sign(Align2::RIGHT_TOP.align_size_within_rect(small, inside), "favorite");
+        sign(painter, rect, Align2::RIGHT_TOP, "favorite");
     }
-    if !time.is_empty() {
-        let wide = paint::width(painter, time, Type::NumberSmall) + 2.0 * tokens::SPACE_1;
-        let at = Align2::RIGHT_BOTTOM.align_size_within_rect(vec2(wide, tokens::BADGE), inside);
+    words(painter, rect, Align2::RIGHT_BOTTOM, time);
+}
+
+/// A sign in a corner of a small picture.
+pub fn sign(painter: &Painter, rect: Rect, corner: Align2, icon: &str) {
+    let at = corner.align_size_within_rect(vec2(tokens::BADGE, tokens::BADGE), rect.shrink(tokens::SPACE_1));
+    painter.rect_filled(at, tokens::RADIUS_SMALL, tokens::HALO);
+    icons::icon(painter, icon, at.center(), tokens::ICON_CLOSE, tokens::TEXT);
+}
+
+/// A few small words there. Nothing to say = nothing drawn.
+pub fn words(painter: &Painter, rect: Rect, corner: Align2, words: &str) {
+    if !words.is_empty() {
+        let wide = paint::width(painter, words, Type::NumberSmall) + 2.0 * tokens::SPACE_1;
+        let at = corner.align_size_within_rect(vec2(wide, tokens::BADGE), rect.shrink(tokens::SPACE_1));
         painter.rect_filled(at, tokens::RADIUS_SMALL, tokens::HALO);
-        paint::text(painter, at.center(), Align2::CENTER_CENTER, time, Type::NumberSmall, tokens::TEXT);
+        paint::text(painter, at.center(), Align2::CENTER_CENTER, words, Type::NumberSmall, tokens::TEXT);
     }
+}
+
+/// A finished small picture, filling its room.
+pub fn filling(painter: &Painter, rect: Rect, thumb: &Thumb) {
+    let part = small_pictures::covering(thumb.picture.resolution_vec2(), rect.size());
+    painter.image(thumb.picture.id(), rect, part, tokens::AS_IT_IS);
 }
 
 /// The square of a label colour, and the room it takes.

@@ -1,6 +1,7 @@
 //! Search over every command. The ONLY way to add effects.
 
 use crate::media::kind_icon;
+use app_commands::assets::AssetPlace;
 use app_commands::keys::Panel;
 use app_commands::media::{Entry, short_time};
 use app_commands::{Command, Notice, ViewRequest};
@@ -10,6 +11,7 @@ use app_ui_kit::icons::of_command;
 use app_ui_kit::search_box::{Found, Hang, Hit, SearchBox};
 use app_ui_kit::{Desk, Ui, carry, numbers};
 use std::cmp::Ordering;
+use std::sync::Arc;
 
 #[derive(Default)]
 pub struct Search {
@@ -59,7 +61,14 @@ impl Search {
                     carry::hang(ui.ctx(), vec![entry.thing], kind_icon(entry.kind).to_owned(), entry.name);
                 }
             }
-            Found::Marked(code) if code.starts_with(MEDIA) => {}
+            Found::Chosen(code) if code.starts_with(ASSET) => {
+                self.open = None;
+                let number = code.strip_prefix(ASSET).and_then(|n| desk.app.library.entry(n));
+                let number = number.map(|(number, _)| Arc::clone(number));
+                let done = desk.app.insert_assets(number.as_slice());
+                desk.check(done);
+            }
+            Found::Marked(code) if code.starts_with(MEDIA) || code.starts_with(ASSET) => {}
             Found::Chosen(command) => {
                 desk.app.typed_number = with_number(&open.words).1;
                 self.open = None;
@@ -128,6 +137,26 @@ fn media_hits(desk: &Desk, words: &str) -> Vec<(u32, Hit)> {
     desk.app.media_entries().into_iter().filter(|e| !e.missing).filter_map(of).collect()
 }
 
+/// The same for what is in his library.
+const ASSET: &str = "asset/";
+
+/// What he has in his library that can be put in where he is.
+fn asset_hits(desk: &Desk, words: &str) -> Vec<(u32, Hit)> {
+    let of = |number: Arc<str>| {
+        let kept = desk.app.library.get(&number)?;
+        let score = desk.app.asset_score(&number, words)?;
+        desk.app.may_insert(&number).ok()?;
+        let folder = kept.about.folder.as_ref().map(|f| crate::assets::folder_path(desk, f)).unwrap_or_default();
+        let kind = app_labels::of("asset_kind", kept.kind().code());
+        let about = [app_labels::text("search.asset"), kind, &folder];
+        let about = about.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" \u{b7} ");
+        let icon = crate::assets::kind_icon(kept.kind()).to_owned();
+        let code = format!("{ASSET}{number}");
+        Some((score, Hit { code, icon, name: kept.name(), about, key: None, grey: false }))
+    };
+    desk.app.assets_in(&AssetPlace::All).into_iter().filter_map(of).collect()
+}
+
 /// The effects that come first before he types.
 const COMMON: [&str; 4] = ["gaussian_blur", "effect_nodes", "curves", "gradient_map"];
 /// How many stand there before he types.
@@ -153,7 +182,8 @@ fn hits(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
     }
     let commands = desk.commands.iter().filter(|c| c.listed).flat_map(|c| names_of(&c.label_key()));
     let media = desk.app.media_entries().into_iter().map(|e| e.name);
-    mended(words, commands.chain(media)).map(|words| fitting(desk, panel, &words)).unwrap_or_default()
+    let kept = desk.app.library.iter().map(|(_, k)| k.name());
+    mended(words, commands.chain(media).chain(kept)).map(|words| fitting(desk, panel, &words)).unwrap_or_default()
 }
 
 /// What this command does is done in this panel.
@@ -166,6 +196,7 @@ fn is_of(panel: Option<Panel>, command: &Command) -> bool {
         Some(Panel::Properties) => "properties.",
         Some(Panel::Viewer) => "view.",
         Some(Panel::Easing) => "ease.",
+        Some(Panel::Assets) => "asset.",
         None => return false,
     };
     command.id.starts_with(family)
@@ -179,6 +210,9 @@ fn fitting(desk: &Desk, panel: Option<Panel>, words: &str) -> Vec<Hit> {
     let habits = &desk.app.habits;
     let place = |list: &[String], id: &str| list.iter().position(|c| c == id);
     let mut found = if words.trim().is_empty() { Vec::new() } else { media_hits(desk, words) };
+    if !words.trim().is_empty() {
+        found.extend(asset_hits(desk, words));
+    }
     let in_graph = panel == Some(Panel::Nodes) && desk.app.shown_graph().is_some();
     // Over a graph an effect is a node: the row that would put it on the layer steps back.
     let is_node = |id: &str| {

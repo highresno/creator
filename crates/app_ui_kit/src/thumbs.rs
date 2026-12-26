@@ -4,6 +4,7 @@ use app_time::Frame;
 use egui::{Color32, ColorImage, Context, TextureHandle, TextureOptions};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 /// Small pictures of layers, squares, and of comps in their own shape. A panel takes the one it needs while it draws; the window has the missing ones made.
 #[derive(Default)]
@@ -12,6 +13,8 @@ pub struct Thumbs {
     made: BTreeMap<LayerId, Thumb>,
     wanted_comps: RefCell<BTreeMap<CompId, Frame>>,
     comps: BTreeMap<CompId, Thumb>,
+    wanted_assets: RefCell<BTreeMap<Arc<str>, Frame>>,
+    assets: BTreeMap<Arc<str>, Thumb>,
     wanted_tones: RefCell<BTreeSet<LayerId>>,
     tones: BTreeMap<LayerId, Tones>,
     nodes: RefCell<BTreeSet<Spot>>,
@@ -101,6 +104,25 @@ impl Thumbs {
     /// The last one that was made of a comp, without asking for another.
     pub fn last_of_comp(&self, comp: CompId) -> Option<&Thumb> {
         self.comps.get(&comp)
+    }
+
+    /// Something in his library, on a frame. The same as for `comp`.
+    pub fn asset(&self, number: &Arc<str>, frame: Frame) -> Option<&Thumb> {
+        self.wanted_assets.borrow_mut().insert(Arc::clone(number), frame);
+        self.assets.get(number)
+    }
+
+    pub fn take_wanted_assets(&self) -> BTreeMap<Arc<str>, Frame> {
+        self.wanted_assets.take()
+    }
+
+    pub fn put_asset(&mut self, number: Arc<str>, thumb: Thumb) {
+        self.assets.insert(number, thumb);
+    }
+
+    /// Only those that are still in the library.
+    pub fn keep_assets(&mut self, is_there: impl Fn(&str) -> bool) {
+        self.assets.retain(|number, _| is_there(number));
     }
 
     /// The comps that were drawn since last time.

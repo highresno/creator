@@ -2,6 +2,7 @@
 
 use super::adding::{can_change_inputs, use_graph};
 use super::{a_graph, not_in_render};
+use crate::assets::AssetKind;
 use crate::keys::Panel;
 use crate::needs::when;
 use crate::{ActsOn, App, Command, LayoutRequest, Need, Reason, ViewRequest};
@@ -175,17 +176,20 @@ impl App {
         is_group || of.is_none() && (view.in_render() || view.pinned.is_some() || self.session.active.is_none())
     }
 
-    /// From the library into this project: as it is there, or as his own to change.
-    pub fn choose_kept(&mut self, number: &str, linked: bool, of: Option<ItemId>) -> Result<(), EditError> {
-        let Some((number, kept)) = self.library.entry(number) else { return Ok(()) };
-        let (link, kept) = (kept.link(number, linked), kept.clone());
-        if self.only_opens(of, kept.home().is_some_and(|g| g.is_group())) {
-            let graph =
-                self.store.edit("step.use_graph", self.place(), |e| e.bring_asset(&kept.project, kept.graph, link))?;
+    /// From the library into this project: linked or his own, as he takes things now.
+    pub fn choose_kept(&mut self, number: &str, of: Option<ItemId>) -> Result<(), EditError> {
+        let Some((kept, link)) = self.taken_out(number) else { return Ok(()) };
+        let bring = |e: &mut Edit<'_>| match e.bring_asset(&kept.project, kept.thing, link)? {
+            Thing::Graph(graph) => Ok(graph),
+            _ => Err(EditError::Missing("the graph")),
+        };
+        let kind = kept.kind();
+        if self.only_opens(of, matches!(kind, AssetKind::Group | AssetKind::Workflow)) {
+            let graph = self.store.edit("step.use_graph", self.place(), bring)?;
             self.show_root(graph);
             return Ok(());
         }
-        self.use_nodes("step.use_graph", on_any, of, |e| e.bring_asset(&kept.project, kept.graph, link))
+        self.use_nodes("step.use_graph", on_any, of, bring)
     }
 
     /// A graph like the one of this effect, or like the open one, for the picked layers alone. Also what a click on the

@@ -414,14 +414,19 @@ impl Arrangement {
     }
 
     /// To the front if it is somewhere, else as a tab where the timeline is, or in the first area. Easing is of the keys
-    /// he picks in the timeline, so it comes where Properties is and both are seen.
+    /// he picks in the timeline, so it comes where Properties is and both are seen. Assets go into the timeline too, so
+    /// they come where Media is.
     pub fn bring(&mut self, panel: Panel) -> bool {
         if self.tree_of(panel).is_some() {
             return self.show(panel);
         }
         let first = self.root.areas().first().map(|a| a.panel());
-        let wanted = if panel == Panel::Easing { Panel::Properties } else { Panel::Timeline };
-        let beside = self.tree_of(wanted).map(|_| wanted).or(first);
+        let wanted = match panel {
+            Panel::Easing => Panel::Properties,
+            Panel::Assets => Panel::Media,
+            _ => Panel::Timeline,
+        };
+        let beside = [wanted, Panel::Timeline].into_iter().find(|p| self.tree_of(*p).is_some()).or(first);
         beside.is_some_and(|b| self.add_tab(b, panel))
     }
 

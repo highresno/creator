@@ -174,8 +174,8 @@ impl ExportPlan {
                 {
                     next.extend(self.project.comp(*inner).map(|c| &**c));
                 }
-                let item = layer.kind.media().and_then(|m| self.project.media_item(m));
-                used.extend(item.map(|m| m.path.as_str()));
+                let items = layer.files().into_iter().filter_map(|m| self.project.media_item(m));
+                used.extend(items.map(|m| m.path.as_str()));
             }
         }
         let missing: Vec<_> = used.iter().filter(|p| !is_there(p)).map(|p| (*p).to_owned()).collect();

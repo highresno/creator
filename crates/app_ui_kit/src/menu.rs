@@ -575,7 +575,13 @@ impl<'a> Menu<'a> {
         self.command_row(desk, id, &Row::default());
     }
 
-    /// The same with an icon, a caption or a warning colour. `words` in `look` say more exactly what it does now. A menu
+    /// The same with the icon of the command.
+    pub fn command_with_icon(&mut self, desk: &mut Desk, id: &str) {
+        let icon = format!("command.{id}");
+        self.command_row(desk, id, &Row { icon: Some(&icon), ..Row::default() });
+    }
+
+    /// The same with an icon of its own, a caption or a warning colour. `words` in `look` say more exactly what it does now. A menu
     /// about one thing need not name it again: the short words are `in_menu.<command>` in the labels.
     pub fn command_row(&mut self, desk: &mut Desk, id: &str, look: &Row<'_>) {
         let short = app_labels::get(&format!("in_menu.{id}")).map(|l| l.text.clone());

@@ -11,7 +11,7 @@ use app_ui_kit::whip::whip;
 use app_ui_kit::{Align2, Desk, Rect, Sense, Ui, pos2, rename, vec2};
 use app_ui_kit::{fields, keys};
 
-const LINE: f32 = 18.0;
+pub(super) const LINE: f32 = 18.0;
 
 /// A click on the picture of a plain or a drawn layer changes its colour, on all that are picked.
 fn color_of_layer(ui: &Ui, desk: &mut Desk, layer: &Layer, small: Rect) {
@@ -34,9 +34,10 @@ pub(super) fn frame_of(ui: &Ui, head: Rect) -> (Rect, Rect) {
     (small, words)
 }
 
-/// The name that can be changed, with a line under it.
-pub(super) fn name(ui: &mut Ui, desk: &mut Desk, thing: Thing, words: Rect) {
-    rename::name(ui, desk, thing, words.with_max_y(words.top() + LINE), Type::MenuStrong, tokens::TEXT);
+/// The name that can be changed, with a line under it. `right` = where the room for it ends.
+pub(super) fn name(ui: &mut Ui, desk: &mut Desk, thing: Thing, words: Rect, right: f32) {
+    let room = words.with_max_y(words.top() + LINE).with_max_x(right);
+    rename::name(ui, desk, thing, room, Type::MenuStrong, tokens::TEXT);
     let line = words.with_max_y(words.top() + 23.0).with_min_x(words.left() - 4.0);
     bottom_line(ui.painter(), line, tokens::border());
 }
@@ -54,7 +55,9 @@ pub fn show(ui: &mut Ui, desk: &mut Desk, layer: &Layer, head: Rect) {
     ui.painter().rect_filled(small, tokens::RADIUS, tokens::surface_raised());
     thumb(ui.painter(), desk, layer, small, true);
     color_of_layer(ui, desk, layer, small);
-    name(ui, desk, Thing::Layer(layer.id), words);
+    let first = words.with_max_y(words.top() + LINE);
+    let right = layer.shown_comp().map_or(words.right(), |c| crate::linked::show(ui, desk, first, Thing::Comp(c)));
+    name(ui, desk, Thing::Layer(layer.id), words, right);
     parent(ui, desk, layer, row(words, 0));
     let kind = format!("name.{}", layer.kind.code());
     let left = row(words, 1);

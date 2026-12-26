@@ -1,7 +1,8 @@
 //! Which graph: its name, how many use it, and the list of all graphs. In the head of the panel, and in Properties for
 //! an effect that is a graph.
 
-use app_commands::nodes::library::Kept;
+use crate::assets::kind_icon;
+use app_commands::assets::{AssetKind, AssetPlace, Kept};
 use app_project::{GraphId, ItemId, Thing};
 use app_ui_kit::buttons::{Button, Look, command_button, count, tip, word_button};
 use app_ui_kit::menu::{self, Pointed, Row};
@@ -16,7 +17,7 @@ pub(crate) fn show(ui: &mut Ui, desk: &mut Desk, room: Rect, chosen: Option<Grap
     let in_head = of.is_none();
     let in_render = desk.app.session.nodes.in_render();
     let new = if in_render { "render.new_setup" } else { "nodes.new_graph" };
-    let has_kept = !in_render && !desk.app.library.is_empty();
+    let has_kept = desk.app.library.iter().any(|(_, kept)| may_be_chosen(kept, in_render, of));
     let has_any = desk.app.store.project().graphs().any(|g| g.makes_files == in_render) || has_kept;
     if !has_any {
         let words = desk.name_of(new);
@@ -55,17 +56,15 @@ pub(crate) fn show(ui: &mut Ui, desk: &mut Desk, room: Rect, chosen: Option<Grap
         }
         right = rect.left() - tokens::SPACE_1;
     }
+    if let (Some(graph), false) = (chosen, in_head) {
+        right = crate::linked::show(ui, desk, room.with_max_x(right), Thing::Graph(graph));
+    }
     let field = Rect::from_min_max(
         pos2(room.left(), room.center().y - tokens::CONTROL / 2.0),
         pos2(right, room.center().y + tokens::CONTROL / 2.0),
     );
     name(ui, desk, id, (field, of), chosen);
     list(ui, desk, id, (chosen, of));
-}
-
-/// How something from the library comes into a project.
-pub(super) fn how(linked: bool) -> &'static str {
-    app_labels::text(if linked { "nodes.as_linked" } else { "nodes.as_own" })
 }
 
 fn name(ui: &mut Ui, desk: &mut Desk, id: Id, (field, of): (Rect, Option<ItemId>), chosen: Option<GraphId>) {
@@ -137,33 +136,33 @@ fn list(ui: &Ui, desk: &mut Desk, id: Id, (chosen, of): (Option<GraphId>, Option
             };
             desk.check(done);
         }
-        if in_render {
-            return;
-        }
-        let library = desk.app.library.clone();
-        let kept_here = |kept: &Kept| may_be(kept.home().is_some_and(|g| g.is_group())) && fits(&kept.name());
-        let mut rest = library.iter().filter(|(_, kept)| kept_here(kept)).peekable();
+        let linked = desk.app.session.assets.view.linked;
+        // What is linked here already stands among those of the project.
+        let is_here = |number: &str| linked && project.assets().any(|(_, l)| l.linked && *l.number == *number);
+        let kept = desk.app.assets_in(&AssetPlace::All).into_iter().filter(|n| !is_here(n));
+        let kept: Vec<_> = kept.filter_map(|n| desk.app.library.get(&n).cloned().map(|k| (n, k))).collect();
+        let mut rest = kept.iter().filter(|(_, k)| may_be_chosen(k, in_render, of) && fits(&k.name())).peekable();
         if rest.peek().is_some() {
             m.line();
-            m.heading(app_labels::text("nodes.library"));
+            m.heading(app_labels::text("editor.assets"));
         }
+        let about = app_labels::text(if linked { "assets.linked" } else { "assets.own_copy" });
         for (number, kept) in rest {
-            let words = kept.name();
-            for linked in [true, false] {
-                // What is linked here already stands among those of the project.
-                if linked && library.is_linked_in(&project, number) {
-                    continue;
-                }
-                let (icon, about) = (if linked { "link" } else { "bookmark" }, how(linked));
-                match m.row(&Row { words: &words, icon: Some(icon), about, cross: true, ..Row::default() }) {
-                    Pointed::Chosen => {
-                        let done = desk.app.choose_kept(number, linked, of);
-                        desk.check(done);
-                    }
-                    Pointed::Crossed => desk.app.library.remove(number),
-                    _ => {}
-                }
+            let (words, icon) = (kept.name(), kind_icon(kept.kind()));
+            if m.row(&Row { words: &words, icon: Some(icon), about, ..Row::default() }) == Pointed::Chosen {
+                let done = desk.app.choose_kept(number, of);
+                desk.check(done);
             }
         }
     });
+}
+
+/// Something from the library that can be the graph here.
+fn may_be_chosen(kept: &Kept, in_render: bool, of: Option<ItemId>) -> bool {
+    match kept.kind() {
+        AssetKind::Comp => false,
+        AssetKind::Effect => !in_render,
+        AssetKind::Group => !in_render && of.is_none(),
+        AssetKind::Workflow | AssetKind::Setup => in_render,
+    }
 }

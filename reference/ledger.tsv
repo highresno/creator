@@ -326,8 +326,8 @@ command.nodes.group	8	not_verified	app_commands/tests/nodes.rs::in_and_out_of_a_
 command.nodes.hide_unused	8	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.nodes.insert_group	8	not_verified	app_project/tests/graph/groups.rs::nodes_go_into_a_group_and_come_out_in_every_place
 command.nodes.label_colour	8	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
-command.nodes.library_remove	8	not_verified	app_commands/tests/nodes.rs::a_group_from_the_library_comes_into_another_project
-command.nodes.library_save	8	not_verified	app_commands/tests/nodes.rs::a_group_from_the_library_comes_into_another_project
+command.nodes.library_remove	8	dropped	replaced by command.asset.delete in the asset browser Magnus pressed Bygg on, 2026-12-26
+command.nodes.library_save	8	dropped	replaced by command.asset.save in the asset browser Magnus pressed Bygg on, 2026-12-26
 command.nodes.link_picked	8	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.nodes.menu_item	8	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 command.nodes.new_graph	8	not_verified	app_commands/tests/nodes.rs::a_new_graph_goes_to_every_picked_layer_and_a_copy_too
@@ -636,10 +636,6 @@ command.nodes.add_crop_frame	5	not_verified	app_render/tests/pictures/outputs.rs
 command.nodes.add_encode	5	not_verified	app_commands/tests/render.rs::an_encode_says_how_a_film_is_packed_and_hdr_is_never_chosen_for_him
 command.nodes.add_film_name	5	not_verified	app_commands/tests/render.rs::names_and_subfolders_are_worked_out_for_each_film
 command.nodes.add_media_source	5	not_verified	app_commands/tests/render.rs::a_file_goes_into_a_media_node_and_is_called_what_it_is_called
-command.nodes.library_update	5	not_verified	app_commands/tests/render.rs::a_workflow_is_kept_and_used_linked_or_as_his_own
-command.nodes.make_own	5	not_verified	app_commands/tests/render.rs::a_workflow_is_kept_and_used_linked_or_as_his_own
-command.nodes.update_all_linked	5	not_verified	app_commands/tests/render.rs::a_workflow_is_kept_and_used_linked_or_as_his_own
-command.nodes.update_linked	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
 rule.render_version_rule	5	not_verified	app_commands/tests/render.rs::a_version_rule_takes_the_lowest_number_that_is_free
 command.nodes.add_file_output	5	not_verified	app_render/tests/pictures/outputs.rs::a_comp_that_is_only_packed_is_the_comp
 command.nodes.add_resize	5	not_verified	app_render/tests/pictures/outputs.rs::a_resize_fits_fills_and_stretches
@@ -679,3 +675,25 @@ effect.denoise	7	not_verified	app_render/tests/pictures/denoise.rs::the_noise_go
 rule.denoise_only_on_films	7	not_verified	app_commands/tests/denoise.rs::it_goes_on_films_and_is_grey_without_one
 rule.denoise_comes_first	7	not_verified	app_commands/tests/denoise.rs::it_stands_before_all_that_changes_the_picture
 rule.clean_copies	7	not_verified	app_denoise/tests/copies.rs::clean_copies_are_made_and_seen_and_found_again
+command.asset.save	5	not_verified	app_commands/tests/assets.rs::picked_layers_become_a_comp_in_the_library_and_a_layer_in_another_project
+command.asset.insert	5	not_verified	app_commands/tests/assets.rs::picked_layers_become_a_comp_in_the_library_and_a_layer_in_another_project
+command.asset.make_own	5	not_verified	app_commands/tests/assets.rs::what_he_makes_his_own_is_only_his
+command.asset.update	5	not_verified	app_commands/tests/assets.rs::a_new_version_comes_only_when_he_asks_and_editing_the_asset_makes_one
+command.asset.update_all	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.asset.edit	5	not_verified	app_commands/tests/assets.rs::a_new_version_comes_only_when_he_asks_and_editing_the_asset_makes_one
+command.asset.open_panel	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.asset.linked	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.asset.new_folder	5	not_verified	app_commands/tests/assets.rs::folders_favorites_and_what_he_deletes
+command.asset.favorite	5	not_verified	app_commands/tests/assets.rs::folders_favorites_and_what_he_deletes
+command.asset.rename	5	not_verified	app_commands/tests/assets.rs::folders_favorites_and_what_he_deletes
+command.asset.delete	5	not_verified	app_commands/tests/assets.rs::folders_favorites_and_what_he_deletes
+command.asset.restore	5	not_verified	app_commands/tests/assets.rs::folders_favorites_and_what_he_deletes
+command.value.expose	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.value.unexpose	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.layer.expose_file	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.layer.unexpose_file	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.layer.push_exposed	5	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+command.nodes.library_update	5	dropped	replaced by command.asset.save in the asset browser Magnus pressed Bygg on, 2026-12-26
+command.nodes.make_own	5	dropped	replaced by command.asset.make_own in the asset browser Magnus pressed Bygg on, 2026-12-26
+command.nodes.update_all_linked	5	dropped	replaced by command.asset.update_all in the asset browser Magnus pressed Bygg on, 2026-12-26
+command.nodes.update_linked	5	dropped	replaced by command.asset.update in the asset browser Magnus pressed Bygg on, 2026-12-26

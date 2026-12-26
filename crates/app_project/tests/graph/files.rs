@@ -414,7 +414,9 @@ fn what_is_linked_is_locked_until_it_is_his_own_and_a_new_version_keeps_his_valu
     let link = |version: &str| AssetLink { number: "a".into(), linked: true, version: version.into() };
     // In another project, or this one: a copy that follows the library.
     let files = s.graph;
-    let linked = s.edit(|e| e.bring_asset(&kept, inner, link("1")));
+    let Thing::Graph(linked) = s.edit(|e| e.bring_asset(&kept, Thing::Graph(inner), link("1"))) else {
+        panic!("a graph")
+    };
     let user = s.edit(|e| {
         e.remove(&[Thing::Item(group)], Frame(0))?;
         e.add_group_node(files, linked, [0.0; 2])
@@ -427,14 +429,14 @@ fn what_is_linked_is_locked_until_it_is_his_own_and_a_new_version_keeps_his_valu
     // The original gets another node, and is kept again.
     s.edit(|e| e.add_node(inner, "gaussian_blur", [0.0; 2]));
     let newer = s.store.project().clone();
-    s.edit(|e| e.update_asset(linked, &newer, inner, link("2")));
+    s.edit(|e| e.update_asset(Thing::Graph(linked), &newer, Thing::Graph(inner), link("2")));
     let project = s.store.project();
     let home = project.graph(linked).unwrap();
     assert!(home.nodes().iter().any(|n| n.kind.as_str() == "gaussian_blur"));
     assert_eq!(home.asset, Some(link("2")));
     assert_eq!(project.params(Thing::Item(user)).unwrap().get(kind.as_str()).unwrap().base, Value::choice("hevc"));
     let node = home.nodes()[0].id;
-    s.edit(|e| e.link_asset(linked, false));
+    s.edit(|e| e.link_asset(Thing::Graph(linked), false));
     s.edit(|e| e.item(node).map(|i| i.enabled = false));
     s.store.undo();
     s.store.undo();

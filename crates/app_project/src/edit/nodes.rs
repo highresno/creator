@@ -8,7 +8,6 @@ use crate::schema::{self, GRAPH, KEEP_SHAPE};
 use crate::{EditError, Family, GraphId, Item, ItemId, Name, Project, Prop, Thing, Value};
 use app_time::Fps;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 
 /// How far apart the ends of a new graph lie, and of a new repeat.
 const APART: f64 = 320.0;
@@ -491,38 +490,6 @@ impl Edit<'_> {
         Ok(copy)
     }
 
-    /// A graph from another project, with the groups inside it. Layers and files of that project do not come along.
-    pub fn bring_graph(&mut self, from: &Project, graph: GraphId) -> Result<GraphId, EditError> {
-        // No number of the other project may mean something here.
-        self.project.next_id = self.project.next_id.max(from.next_id);
-        let mut source = from.clone();
-        let mut brought = Err(EditError::Missing("the graph"));
-        for inner in inside_first(from, graph) {
-            let own = source.graph(inner).ok_or(EditError::Missing("the graph"))?.name.clone();
-            let new = self.copy_graph(&source, inner, self.free_name(own))?;
-            for home in source.graphs.values_mut().map(Arc::make_mut) {
-                for node in home.items.of_mut(Family::Node) {
-                    let points =
-                        node.params.get(GRAPH).is_some_and(|p| p.base == Value::Ref(Some(Thing::Graph(inner))));
-                    if points {
-                        node.params.insert(GRAPH, Prop::fixed(Value::Ref(Some(Thing::Graph(new)))));
-                    }
-                }
-            }
-            brought = Ok(new);
-        }
-        brought
-    }
-
-    /// A numbered name gets the lowest free number when its own is taken.
-    fn free_name(&self, name: Name) -> Name {
-        let is_taken = self.project.graphs().any(|g| g.name == name);
-        match &name {
-            Name::Numbered { kind, .. } if is_taken => Name::next(kind, self.project.graphs().map(|g| &g.name)),
-            _ => name,
-        }
-    }
-
     // ---------- another kind in the same place ----------
 
     /// Makes a node another kind, or a group. Its place stays, and so do the wires and values that fit.
@@ -602,20 +569,4 @@ pub(super) fn retime(prop: &mut Prop, from: Fps, to: Fps) {
         key.frame = from.convert(key.frame, to);
     }
     prop.keys.dedup_by_key(|k| k.frame);
-}
-
-/// A graph and the groups in it, each after what it holds.
-pub(super) fn inside_first(project: &Project, graph: GraphId) -> Vec<GraphId> {
-    let (mut found, mut next) = (vec![graph], vec![graph]);
-    while let Some(id) = next.pop() {
-        let nodes = project.graph(id).into_iter().flat_map(|g| g.nodes());
-        for inner in nodes.filter_map(|n| project.graph_of(n)) {
-            // Once more, and later: it must come before everybody who holds it.
-            found.retain(|f| *f != inner);
-            found.push(inner);
-            next.push(inner);
-        }
-    }
-    found.reverse();
-    found
 }

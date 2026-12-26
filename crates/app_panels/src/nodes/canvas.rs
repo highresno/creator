@@ -178,6 +178,12 @@ impl Canvas {
                 let done = desk.app.add_media_nodes(&things, at);
                 desk.check(done);
             }
+            if carry::assets(ui.ctx()).is_some_and(|a| !desk.app.for_open_nodes(&a).is_empty())
+                && let Some((assets, at)) = carry::assets_dropped_on(ui, seen).zip(at)
+            {
+                let done = desk.app.drop_assets_in_nodes(&assets, at);
+                desk.check(done);
+            }
             if ground.double_clicked() {
                 press = ground.interact_pointer_pos().map(|at| Press { on: On::Outside, at: numbers(at) });
             } else if let Some(at) = keys::menu_wanted(&ground) {

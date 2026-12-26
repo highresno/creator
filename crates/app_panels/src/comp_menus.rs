@@ -1,5 +1,6 @@
 //! Menus about comps that are asked for from several places: the one on a comp's tab, and the list of all comps.
 
+use app_commands::ViewRequest;
 use app_labels::text as label;
 use app_project::{CompId, Thing};
 use app_ui_kit::menu::{self, Pointed, Row};
@@ -10,6 +11,10 @@ pub fn tab(ctx: &Context, desk: &mut Desk, id: Id, comp: CompId) {
     menu::show(ctx, id, |m| {
         if m.row(&Row { words: &desk.name_of("comp.rename"), ..Row::default() }) == Pointed::Chosen {
             rename::start(ctx, desk, Thing::Comp(comp));
+        }
+        let (words, grey) = (desk.name_of("asset.save"), desk.app.is_locked_comp(comp));
+        if m.row(&Row { words: &words, grey, ..Row::default() }) == Pointed::Chosen {
+            desk.app.requests.push(ViewRequest::SaveAsset(Some(Thing::Comp(comp))));
         }
         m.line();
         for (command, words) in [

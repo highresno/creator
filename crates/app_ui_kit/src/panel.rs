@@ -2,9 +2,9 @@
 
 use crate::buttons::{Button, Look, tip};
 use crate::icons::icon;
-use crate::keys;
 use crate::paint::{bottom_line, frame, text_in, width};
 use crate::tokens::{self, Type};
+use crate::{carry, keys};
 use app_commands::keys::Panel;
 use egui::{Align2, Context, CursorIcon, Id, PointerButton, Pos2, Rect, Response, Sense, Ui, UiBuilder, pos2, vec2};
 
@@ -58,6 +58,7 @@ pub fn name_of(panel: Panel) -> &'static str {
         Panel::Media => "editor.media",
         Panel::Render => "editor.render",
         Panel::Easing => "editor.easing",
+        Panel::Assets => "editor.assets",
     })
 }
 
@@ -70,6 +71,7 @@ pub fn sign_of(panel: Panel) -> &'static str {
         Panel::Media => "panel_media",
         Panel::Render => "panel_render",
         Panel::Easing => "panel_easing",
+        Panel::Assets => "panel_assets",
     }
 }
 
@@ -108,7 +110,7 @@ pub fn tab_row(ui: &Ui, row: Rect, tabs: &[Panel], shown: Panel) -> Option<TabAs
         icon(painter, sign_of(panel), inside.left_center() + vec2(tokens::ICON / 2.0, 0.0), tokens::ICON, color);
         let room = inside.with_min_x(inside.left() + tokens::ICON + tokens::SPACE_2).with_max_x(rect.right() - small);
         text_in(painter, room, Align2::LEFT_CENTER, words, Type::Label, color);
-        if response.clicked() {
+        if response.clicked() || !current && carry::rests_on(ui, rect) {
             ask = Some(TabAsk::Show(panel));
         } else if response.drag_started_by(PointerButton::Primary) {
             ask = Some(TabAsk::Drag(panel));

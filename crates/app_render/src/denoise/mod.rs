@@ -99,8 +99,8 @@ pub struct CleanAsk<'a> {
 impl Stage<'_> {
     /// The effect. `film` = the layer as it is without it.
     pub(crate) fn denoise(&mut self, layer: &Layer, item: &Item, moment: Moment, film: &Picture) -> Option<Picture> {
-        let LayerKind::Video { media } = &layer.kind else { return None };
-        let media = self.eval.project().media_item(*media)?.clone();
+        let LayerKind::Video { .. } = &layer.kind else { return None };
+        let media = self.eval.project().media_item(self.eval.media_of(layer)?)?.clone();
         // In a small picture for a list there is no noise to see.
         if media.scene.is_some() || media.facts.fps.is_none() || self.films.is_small() {
             return None;

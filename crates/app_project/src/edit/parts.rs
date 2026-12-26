@@ -84,6 +84,7 @@ impl Edit<'_> {
             }
         }
         self.settle_graphs(None);
+        self.settle_comps(None);
         self.settle_firsts(None);
         Ok(changed)
     }

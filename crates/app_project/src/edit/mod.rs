@@ -2,8 +2,10 @@
 //! makes it the same way.
 
 mod assets;
+mod bring;
 mod clips;
 mod copies;
+mod exposed;
 mod groups;
 mod inputs;
 mod layers;
@@ -44,8 +46,8 @@ pub struct Edit<'a> {
     pub(crate) project: &'a mut Project,
     /// Layers that changed only because something they pointed at went away. The one change a locked layer allows.
     pub(crate) freed: BTreeSet<LayerId>,
-    /// Linked graphs that get another version.
-    pub(crate) updated: BTreeSet<GraphId>,
+    /// Linked graphs and comps that get another version.
+    pub(crate) updated: BTreeSet<Thing>,
     /// To know where things are that move by code.
     pub(crate) runner: Runner,
 }
@@ -95,6 +97,8 @@ impl<'a> Edit<'a> {
                 filing,
                 color_view,
                 ruler_guides,
+                inputs: Vec::new(),
+                asset: None,
             }),
         );
         let _ = self.add_track(id, None);

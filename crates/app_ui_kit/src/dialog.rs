@@ -32,6 +32,10 @@ impl Opened {
         self.is_open = true;
     }
 
+    pub fn close(&mut self) {
+        self.is_open = false;
+    }
+
     pub fn is_open(&self) -> bool {
         self.is_open
     }

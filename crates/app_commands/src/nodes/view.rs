@@ -225,6 +225,16 @@ impl App {
         }
     }
 
+    /// Opens it by itself in this panel, also when nobody uses it.
+    pub(crate) fn show_graph_alone(&mut self, graph: GraphId, panel: Panel) {
+        let was = self.session.nodes.turn_to(Some(panel));
+        self.show_root(graph);
+        if panel == Panel::Nodes && self.session.active.is_some() {
+            self.session.nodes.pinned = Some(graph);
+        }
+        self.session.nodes.turn_to(Some(was));
+    }
+
     /// Opens a graph by its own, or a group.
     pub(crate) fn show_root(&mut self, graph: GraphId) {
         let is_group = self.store.project().graph(graph).is_some_and(|g| g.is_group());

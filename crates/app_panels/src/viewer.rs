@@ -22,7 +22,6 @@ use app_geom::Point;
 use app_geom::space::Spot;
 use app_project::{Comp, CompId, LayerId, LayerKind, Thing};
 use app_ui_kit::buttons::{Button, Look, command_button, text_tile, tip_of_command};
-use app_ui_kit::icons;
 use app_ui_kit::paint::{checker, frame, standing_line, text, width};
 use app_ui_kit::panel::small_button;
 use app_ui_kit::pointer::{self, Moved, moved};
@@ -32,6 +31,7 @@ use app_ui_kit::{
     Align2, Desk, Id, Painter, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, cursors, keys, menu, picker, pie,
     pos2, rename, vec2,
 };
+use app_ui_kit::{carry, icons};
 use cropping::{Cropping, Taken};
 use film::Film;
 use gizmo::Gizmo;
@@ -270,7 +270,17 @@ impl Viewer {
                 self.spent |= self.film.show(ui, desk, room, film, is_busy);
             }
         }
-        media_drop::over_picture(ui, desk, body);
+        let effects = carry::assets(ui.ctx())
+            .is_some_and(|a: std::sync::Arc<[std::sync::Arc<str>]>| !desk.app.for_layers(&a).is_empty());
+        let at = ui.ctx().pointer_latest_pos().filter(|at| effects && stage.open.contains(*at));
+        let under = at.and_then(|at| layer_under(&desk.app, &stage, at));
+        // The layers the effect would go on.
+        for layer in under.map(|l| desk.app.takes_effect(Some(l))).unwrap_or_default() {
+            if let Some(outline) = desk.app.layer_outline(layer) {
+                gizmo::outline(ui.painter(), &stage, &outline, tokens::accent(), true);
+            }
+        }
+        media_drop::over_picture(ui, desk, body, under);
         menus::show(ui, desk);
         self.stage = Some(stage);
     }

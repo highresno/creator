@@ -30,18 +30,25 @@ pub enum ChooseFor {
     ExportPlace,
     /// A folder: where he is, or one he has picked there.
     Folder,
+    /// A folder for his library.
+    Library,
     Font,
 }
 
 const FONTS: [&str; 4] = ["ttf", "otf", "ttc", "otc"];
 
 impl ChooseFor {
+    /// It is a folder he chooses, not files.
+    pub fn is_folder(self) -> bool {
+        matches!(self, Self::Folder | Self::Library)
+    }
+
     /// He gives something a name and a place. Then this is the ending it gets.
     pub fn ending(self) -> Option<&'static str> {
         match self {
             Self::SaveProjectAs => Some(app_format::EXTENSION),
             Self::ExportPlace => Some(crate::export::FILM),
-            Self::Files(_) | Self::OpenProject | Self::Font | Self::Folder => None,
+            Self::Files(_) | Self::OpenProject | Self::Font | Self::Folder | Self::Library => None,
         }
     }
 
@@ -54,7 +61,7 @@ impl ChooseFor {
         let ending = item.ending();
         match self {
             _ if item.is_folder => true,
-            Self::Folder => false,
+            Self::Folder | Self::Library => false,
             Self::Files(_) => kind_of_ending(ending).is_some() || crate::scenes::is_scene_file(&item.path),
             Self::Font => FONTS.contains(&ending),
             Self::OpenProject => ending == app_format::EXTENSION,
@@ -71,7 +78,7 @@ impl ChooseFor {
             Self::SaveProjectAs => "save_project_as",
             Self::ExportPlace => "film_place",
             Self::Font => "font",
-            Self::Folder => "folder",
+            Self::Folder | Self::Library => "folder",
         }
     }
 }
@@ -511,7 +518,7 @@ impl Browse {
     pub fn can_accept(&self) -> bool {
         let Some(open) = &self.open else { return false };
         match open.what.ending() {
-            _ if open.what == ChooseFor::Folder => self.chosen_folder().is_some(),
+            _ if open.what.is_folder() => self.chosen_folder().is_some(),
             Some(_) => matches!(self.name_state(), NameState::Free | NameState::Taken),
             None => !self.wanted().is_empty(),
         }
@@ -540,7 +547,7 @@ impl Browse {
     /// The button, or Enter (`clicked` = false). Only a click replaces a file.
     pub fn accept(&mut self, clicked: bool) {
         let Some(open) = &self.open else { return };
-        if open.what == ChooseFor::Folder {
+        if open.what.is_folder() {
             return self.chosen_folder().into_iter().for_each(|folder| self.finish(vec![folder]));
         }
         if open.what.ending().is_none() {
@@ -579,7 +586,7 @@ impl Browse {
     fn finish(&mut self, paths: Vec<PathBuf>) {
         let Some(open) = &self.open else { return };
         let what = open.what;
-        let within = |p: &PathBuf| if what == ChooseFor::Folder { Some(p.clone()) } else { Some(p.parent()?.into()) };
+        let within = |p: &PathBuf| if what.is_folder() { Some(p.clone()) } else { Some(p.parent()?.into()) };
         let folder = paths.first().and_then(within).unwrap_or_else(|| open.folder.clone());
         self.kept.used(&folder);
         self.chosen.push((what, paths));

@@ -17,6 +17,9 @@ pub fn show(ui: &mut Ui, desk: &mut Desk, head: Rect, searches: &mut Searches) {
     let button = small_button(head, head.left());
     crate::viewer::tool_button(ui, desk, button, desk.app.session.timeline.tool.command(), super::pie_id());
     let room = head.with_min_x(button.right() + tokens::SPACE_1).with_max_x(auto.left() - tokens::SPACE_2);
+    let comp = desk.app.session.comp.map(app_project::Thing::Comp);
+    let left = comp.map_or(room.right(), |comp| crate::linked::show(ui, desk, room, comp));
+    let room = room.with_max_x(left);
     if desk.app.mode() == Mode::Composite {
         searches.buttons(ui, desk, room);
     }

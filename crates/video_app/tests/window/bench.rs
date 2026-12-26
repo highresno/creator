@@ -250,7 +250,7 @@ impl Bench {
     pub fn show_media(&mut self, y: f32) {
         self.press(21.0, y);
         // The list opens upwards where there is no room under it.
-        self.press(42.0, if y < 450.0 { y + 144.0 } else { y - 323.0 });
+        self.press(42.0, if y < 450.0 { y + 144.0 } else { y - 351.0 });
         assert!(!app_ui_kit::menu::any_open(&self.harness.ctx), "a panel was chosen");
     }
 

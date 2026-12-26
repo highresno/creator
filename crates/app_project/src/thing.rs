@@ -56,6 +56,23 @@ impl Thing {
         }
     }
 
+    /// The same kind of thing with another number, for what is brought from another project.
+    pub(crate) fn with_number(self, number: u64) -> Self {
+        match self {
+            Self::Comp(_) => Self::Comp(AnyId::from_number(number)),
+            Self::Track(_) => Self::Track(AnyId::from_number(number)),
+            Self::Layer(_) => Self::Layer(AnyId::from_number(number)),
+            Self::Item(_) => Self::Item(AnyId::from_number(number)),
+            Self::Mask(_) => Self::Mask(AnyId::from_number(number)),
+            Self::Graph(_) => Self::Graph(AnyId::from_number(number)),
+            Self::Media(_) => Self::Media(AnyId::from_number(number)),
+            Self::Marker(_) => Self::Marker(AnyId::from_number(number)),
+            Self::Group(_) => Self::Group(AnyId::from_number(number)),
+            Self::Bin(_) => Self::Bin(AnyId::from_number(number)),
+            Self::SmartBin(_) => Self::SmartBin(AnyId::from_number(number)),
+        }
+    }
+
     pub fn kind(self) -> ThingKind {
         match self {
             Self::Comp(_) => ThingKind::Comp,

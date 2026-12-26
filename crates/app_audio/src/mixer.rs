@@ -105,11 +105,12 @@ impl Pass<'_> {
             let times = frames.map(|f| layer.source_time(f, comp.fps));
             let mut sound = Box::new([[0.0; 2]; BLOCK]);
             match &layer.kind {
-                LayerKind::Video { media } | LayerKind::Audio { media } => {
-                    let item = self.eval.project().media_item(*media).filter(|m| m.facts.has_sound);
+                LayerKind::Video { .. } | LayerKind::Audio { .. } => {
+                    let Some(media) = self.eval.media_of(layer) else { continue };
+                    let item = self.eval.project().media_item(media).filter(|m| m.facts.has_sound);
                     let Some(item) = item else { continue };
                     if let Err(fault) = self.read_file(item, &times, &mut sound) {
-                        self.faults.insert(*media, fault);
+                        self.faults.insert(media, fault);
                         continue;
                     }
                 }
@@ -119,7 +120,9 @@ impl Pass<'_> {
                     if !touches(&inside, inner.range) {
                         continue;
                     }
+                    let outside = self.eval.enter(layer.id);
                     self.add_comp(inner, None, &inside, &mut sound);
+                    self.eval.leave(outside);
                     for (sample, frame) in sound.iter_mut().zip(each(&inside)) {
                         if !inner.range.holds(frame) {
                             *sample = [0.0; 2];
@@ -147,7 +150,9 @@ impl Pass<'_> {
             let moment = Moment { comp: comp.id, frame };
             amplitude(self.eval.value(&at, moment).and_then(|v| v.number()).unwrap_or(0.0), silent)
         };
-        let still = prop.keys.is_empty() && prop.drivers.is_empty() && prop.expression.is_none();
+        // Who shows the comp may have keyframes for it.
+        let is_set_outside = comp.input_of(&at).is_some();
+        let still = !is_set_outside && prop.keys.is_empty() && prop.drivers.is_empty() && prop.expression.is_none();
         let volume = if still { [amount(frames[0]); POINTS] } else { frames.map(amount) };
         volume.iter().any(|v| *v > 0.0).then_some(volume)
     }

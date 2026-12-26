@@ -1,4 +1,4 @@
-//! Media, bins and layers on their way from one panel to another. A panel lets them be taken with [`take`], and asks each
+//! Media, bins, layers and assets on their way from one panel to another. A panel lets them be taken with [`take`], and asks each
 //! picture whether they are [`over`] a place of its own and whether they were [`dropped_on`] it. The right button or
 //! Esc puts them back.
 
@@ -11,6 +11,8 @@ use std::sync::Arc;
 #[derive(Debug, Clone)]
 struct Carried {
     things: Arc<[Thing]>,
+    /// From his library, by their numbers. They are not in the project yet.
+    assets: Arc<[Arc<str>]>,
     sign: String,
     words: String,
     /// No button is held: they go along until he clicks.
@@ -42,13 +44,32 @@ pub fn send(ctx: &Context, things: Vec<Thing>, sign: String, words: String) {
     put(ctx, (things, sign, words), false);
 }
 
+/// The same for what is in his library.
+pub fn take_assets(response: &Response, assets: impl FnOnce() -> (Vec<Arc<str>>, String, String)) {
+    if response.drag_started_by(PointerButton::Primary) {
+        let (assets, sign, words) = assets();
+        put_assets(&response.ctx, (assets, sign, words), false);
+    }
+}
+
+pub fn hang_assets(ctx: &Context, assets: Vec<Arc<str>>, sign: String, words: String) {
+    put_assets(ctx, (assets, sign, words), true);
+}
+
+fn put_assets(ctx: &Context, (assets, sign, words): (Vec<Arc<str>>, String, String), until_click: bool) {
+    let things = Arc::default();
+    let carried = Carried { things, assets: assets.into(), sign, words, until_click, let_go: false, welcome: false };
+    ctx.data_mut(|d| d.insert_temp(slot(), carried));
+}
+
 /// They hang at the pointer with no button held, and a click puts them down.
 pub fn hang(ctx: &Context, things: Vec<Thing>, sign: String, words: String) {
     put(ctx, (things, sign, words), true);
 }
 
 fn put(ctx: &Context, (things, sign, words): (Vec<Thing>, String, String), until_click: bool) {
-    let carried = Carried { things: things.into(), sign, words, until_click, let_go: false, welcome: false };
+    let (things, assets) = (things.into(), Arc::default());
+    let carried = Carried { things, assets, sign, words, until_click, let_go: false, welcome: false };
     ctx.data_mut(|d| d.insert_temp(slot(), carried));
 }
 
@@ -75,16 +96,47 @@ pub fn has_place_for_layers(ctx: &Context) -> bool {
 
 /// What is on its way, wherever the pointer is.
 pub fn carried(ctx: &Context) -> Option<Arc<[Thing]>> {
-    now(ctx).map(|c| c.things)
+    now(ctx).map(|c| c.things).filter(|t| !t.is_empty())
+}
+
+/// The assets on their way.
+pub fn assets(ctx: &Context) -> Option<Arc<[Arc<str>]>> {
+    now(ctx).map(|c| c.assets).filter(|a| !a.is_empty())
+}
+
+/// Something is on its way and rests here for a moment: a way in to what lies behind opens, but not when he only passes.
+pub fn rests_on(ui: &Ui, rect: Rect) -> bool {
+    now(ui.ctx()).is_some_and(|c| !c.let_go)
+        && ui.ctx().pointer_latest_pos().is_some_and(|at| rect.contains(at) && is_on_top(ui, at))
+        && ui.input(|i| i.pointer.time_since_last_movement()) > tokens::CARRY_REST
 }
 
 /// What is held over `rect` now. Ask only when the place would take it: the pointer shows that it does.
 pub fn over(ui: &Ui, rect: Rect) -> Option<Arc<[Thing]>> {
+    held_over(ui, rect).map(|c| c.things).filter(|t| !t.is_empty())
+}
+
+/// The same for assets.
+pub fn assets_over(ui: &Ui, rect: Rect) -> Option<Arc<[Arc<str>]>> {
+    held_over(ui, rect).map(|c| c.assets).filter(|a| !a.is_empty())
+}
+
+fn held_over(ui: &Ui, rect: Rect) -> Option<Carried> {
     let carried = now(ui.ctx())?;
     let at = ui.ctx().pointer_latest_pos().filter(|p| on_screen(ui, rect.intersect(ui.clip_rect())).contains(*p));
     at.filter(|p| is_on_top(ui, *p))?;
     ui.ctx().data_mut(|d| d.insert_temp(slot(), Carried { welcome: true, ..carried.clone() }));
-    Some(carried.things)
+    Some(carried)
+}
+
+/// The assets that were let go over `rect`. They are given once.
+pub fn assets_dropped_on(ui: &Ui, rect: Rect) -> Option<Arc<[Arc<str>]>> {
+    let assets = assets_over(ui, rect)?;
+    let let_go = now(ui.ctx()).is_some_and(|c| c.let_go);
+    let_go.then(|| {
+        stop(ui.ctx());
+        assets
+    })
 }
 
 /// What was let go over `rect`. It is given once.

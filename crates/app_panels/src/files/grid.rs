@@ -3,9 +3,11 @@
 use super::{FilesWindow, face};
 use crate::media::grid::{picture_in, scrub, time_along};
 use crate::media::thumbs;
+use crate::media::thumbs::has_time;
 use app_browse::Item;
 use app_commands::browse::Face;
 use app_commands::media::{places_of, short_time, split};
+use app_time::Fps;
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{Align2, Desk, Rect, Sense, Stroke, StrokeKind, Ui, icons, paint, pos2, vec2};
 use std::sync::Arc;
@@ -40,10 +42,13 @@ impl FilesWindow {
             }
             let known = desk.app.browse.faces.of(item);
             let entry = if let Face::Known(entry) = &known { Some(entry.clone()) } else { None };
-            let along = entry.as_ref().filter(|_| self.carried.is_none()).and_then(|e| scrub(ui, e, picture));
+            let along = entry.as_ref().filter(|_| self.carried.is_none()).and_then(|e| scrub(ui, has_time(e), picture));
             face::draw(ui.painter(), desk, item, &known, picture, along, false);
             if let Some(entry) = &entry {
-                let time = along.map_or_else(|| short_time(entry.seconds), |t| time_along(entry, t));
+                let time = along.map_or_else(
+                    || short_time(entry.seconds),
+                    |t| time_along(entry.seconds, entry.fps.unwrap_or(Fps::FPS_25), t),
+                );
                 thumbs::badges(ui.painter(), entry, picture, &time);
             }
             if is_picked {

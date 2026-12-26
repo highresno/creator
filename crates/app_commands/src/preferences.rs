@@ -3,6 +3,7 @@
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason, ViewRequest};
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -17,6 +18,8 @@ pub struct Preferences {
     pub new_layers_at_playhead: bool,
     /// An AI he has connected can work in the app.
     pub ai_may_work: bool,
+    /// Where his library is, when he has chosen a place for it.
+    pub library: Option<PathBuf>,
 }
 
 impl Default for Preferences {
@@ -27,6 +30,7 @@ impl Default for Preferences {
             media_row_colors: true,
             new_layers_at_playhead: false,
             ai_may_work: false,
+            library: None,
         }
     }
 }

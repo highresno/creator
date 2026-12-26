@@ -329,3 +329,11 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-26 | A group from the library comes as "Linked" or "Own copy". A linked one can not be changed in the project, and "Newer in library" over the canvas takes in the new version | He chose both, and to be told and update himself | yes |
 | 2026-12-26 | Films that wait go on when the app is opened again, and closing asks about it | They were lost before | yes |
 | 2026-12-26 | A new effect, Denoise. It stands before the other effects on a layer, wherever he puts it, and only goes on films | Noise is known in the numbers of the camera, before anything has changed them. He approved it on a card | yes |
+| 2026-12-26 | A panel "Assets" with what he keeps for all projects, and "Save as asset" for comps, layers, nodes, groups and export workflows. "Save to library" and its list are gone from Nodes. Reasons in `docs/decisions/0026-assets.md` | He asked for it, decided the points on cards and pressed Bygg | yes |
+| 2026-12-26 | "Expose" on a value or a file inside a comp: each layer that shows the comp sets it for itself, in "Exposed" in Properties | He wanted it in the same package | yes |
+| 2026-12-26 | Another file in an exposed place is fitted whole in the middle, and has no Roto brush of its own. The waveform and the search for scenes to make go by what the comp starts with | The strokes and the frames belong to the first file | yes |
+| 2026-12-26 | An effect let go on a layer that is not picked goes on that one alone; on a picked one it goes on all that are picked | As everywhere else, he works on what he points at | yes |
+| 2026-12-26 | Edit asset leaves the opened copy in the project. Renaming an asset or moving its files makes no new version | There is no other place to edit, and nothing in it looks different | yes |
+| 2026-12-26 | An asset made by a newer Create is named in a message, and not shown in the panel | What it is can not be read | yes |
+| 2026-12-26 | Assets has no keys of its own: Rename, Delete and the rest are in its menu and in search | No key without his yes | yes |
+| 2026-12-26 | Something carried that rests on a tab for a moment brings that panel forward | Assets and the timeline may lie behind each other | yes |

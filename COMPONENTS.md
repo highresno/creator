@@ -318,7 +318,16 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Every film there will be, where it goes and its next version | `App::planned`, `Planned` | `crates/app_commands/src/render/places.rs` |
 | A name made of rules, for files and for folders | `Flat::name_after` | `crates/app_project/src/graph/names.rs` |
 | Where a Crop node cuts, on the comp itself | `Flat::framing` works it out, `App::crop_seen` says which, `Cropping` draws and moves it | `crates/app_project/src/graph/framing.rs`, `crates/app_commands/src/render/framing.rs`, `crates/app_panels/src/viewer/cropping.rs` |
-| Something from the library in a project: linked or his own, and is there a newer one | `AssetLink`, `Edit::link_asset`, `App::{is_locked_graph, has_newer, update_linked}` | `crates/app_project/src/edit/assets.rs`, `crates/app_commands/src/nodes/assets.rs` |
+| Something from the library in a project: linked or his own, and is there a newer one | `AssetLink`, `Edit::{bring_asset, link_asset}`, `App::{is_locked_thing, has_newer, update_linked, make_own}` | `crates/app_project/src/edit/assets.rs`, `crates/app_commands/src/assets/` |
+| Something with all it is made of, from one project into another | `Edit::bring` | `crates/app_project/src/edit/bring.rs` |
+| The library: what is in it, keeping something, putting it in | `Library`, `Kept`, `App::{save_assets, insert_assets}` | `crates/app_commands/src/assets/` |
+| The library on the disk | `LibraryFiles` | `crates/video_app/src/library_files.rs` |
+| What an effect or a group looks like, on a picture that is always the same | `Kept::preview` | `crates/app_commands/src/assets/preview.rs` |
+| "Linked", which version, and the button that takes a newer one in | `linked::show` | `crates/app_panels/src/linked.rs` |
+| A panel with a column on both sides, and the rows in those: places to look in, what is known about something | `Flanked`, `beside::{place, keyed, line}` | `crates/app_panels/src/beside.rs` |
+| Picking pictures with a box | `Boxed` | `crates/app_panels/src/picking_box.rs` |
+| A small film with a line under it that can be played and pulled | `PlayThrough` | `crates/app_panels/src/play_through.rs` |
+| Values and files of a comp that are set by who shows it | `CompInput`, `Edit::expose`, `Project::input_spec_of` | `crates/app_project/src/exposed.rs`, `crates/app_project/src/edit/exposed.rs` |
 | Films that wait, kept for when the app opens again | `film_queue` | `crates/video_app/src/film_queue.rs` |
 | Is a finished film what was sent to it, picture by picture | `Signature` | `crates/app_media/src/signature.rs` |
 | Words on one line in a field, with undo as one step | `text_input::field` | `crates/app_ui_kit/src/text_input.rs` |

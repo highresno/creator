@@ -65,7 +65,9 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `source` (of films) | A node whose lines are comps or files: each line is a film of its own | `crates/app_project/src/graph/sources.rs` |
 | `rule` | A line of a Name node or an Output folder: a part of a name, or something done to it | `crates/app_project/src/graph/names.rs` |
 | `lead` | The comp or file a film is made of. It gives the length, the rate and the sound | `crates/app_project/src/graph/output.rs` |
-| `linked` | A graph as the library has it: it can not be changed in the project | `crates/app_project/src/edit/assets.rs` |
+| `asset` | Something he keeps for all his projects: a comp, Effect Nodes, a group or an export workflow | `crates/app_commands/src/assets/library.rs` |
+| `exposed` | A value inside a comp or a graph that is set by who uses it | `crates/app_project/src/exposed.rs` |
+| `linked` | A comp or a graph as the library has it: it can not be changed in the project | `crates/app_project/src/edit/assets.rs` |
 | `plug` | A socket with a place on a node | `crates/app_commands/src/nodes/shape.rs` |
 | `watched` | A node whose picture or time is asked for beside the picture of the comp | `crates/app_render/src/graph/watch.rs` |
 | `mate` | The other end of a repeat | `crates/app_project/src/graph/mod.rs` |

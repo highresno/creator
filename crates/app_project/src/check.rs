@@ -7,8 +7,8 @@ use crate::project::Homes;
 use crate::refs::Refs;
 use crate::schema;
 use crate::{
-    Address, AnyId, Comp, CompId, EditError, Family, Graph, GraphId, Home, ItemId, Items, Layer, LayerId, LayerKind,
-    Marker, ParamKey, ParamSet, Project, Thing, Value,
+    Address, AnyId, Comp, CompId, CompInput, EditError, Family, Graph, GraphId, Home, ItemId, Items, Layer, LayerId,
+    LayerKind, Marker, ParamKey, ParamSet, Project, Thing, Value,
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -40,6 +40,7 @@ pub fn check(project: &Project) -> Result<Homes, EditError> {
         same(id == &bin.id, || format!("smart bin {} is filed under another id", bin.id.number()))?;
     }
     check_library(project)?;
+    check_inputs(project)?;
     check_file_graphs(project)?;
     check_refs(project, &ids.homes)?;
     let mut fine = BTreeSet::new();
@@ -137,6 +138,9 @@ fn check_comp(comp: &Comp, ids: &mut Ids) -> Result<(), EditError> {
         ids.take_items(&mask.items, Thing::Mask(mask.id))?;
     }
     ids.take_markers(&comp.markers, home)?;
+    let mut seen = BTreeSet::new();
+    let fine = |i: &CompInput| key_number(i.key.as_str()).is_some_and(|n| n < ids.next) && seen.insert(i.key.clone());
+    same(comp.inputs.iter().all(fine), || format!("comp {name} has an input with a wrong key"))?;
     for group in &comp.groups {
         ids.take(group.id, home, "group")?;
         let there = group.layers.iter().all(|l| comp.layers.contains_key(l));
@@ -164,6 +168,26 @@ fn check_graph(graph: &Graph, ids: &mut Ids) -> Result<(), EditError> {
     check_order(graph)
 }
 
+/// What is set from outside is in the comp itself, and who shows the comp has a value for it.
+fn check_inputs(project: &Project) -> Result<(), EditError> {
+    for comp in project.comps.values() {
+        let name = comp.id.number();
+        for input in &comp.inputs {
+            let is_here = project.comp_of(input.of.owner).is_some_and(|c| c.id == comp.id);
+            let there = is_here && project.can_be_set_outside(&input.of);
+            same(there, || format!("comp {name} has an input for a value that is not in it"))?;
+        }
+        for layer in comp.layers.values().filter(|l| l.shown_comp().is_some()) {
+            let fits = |s: &schema::ParamSpec| {
+                layer.params.get(&s.key).is_some_and(|p| p.fault(|v| s.accept(v).as_ref() == Some(v)).is_none())
+            };
+            let name = layer.id.number();
+            same(project.comp_specs(layer).iter().all(fits), || format!("layer {name} lacks a value for its comp"))?;
+        }
+    }
+    Ok(())
+}
+
 /// Only what makes files has comps and files. When it is no group it stands alone: nothing uses it, and it asks nobody
 /// for anything. A group that makes files stands only in others that do.
 fn check_file_graphs(project: &Project) -> Result<(), EditError> {
@@ -172,7 +196,8 @@ fn check_file_graphs(project: &Project) -> Result<(), EditError> {
         let fits = graph.nodes().iter().all(|n| graph.may_hold(n.kind.as_str()));
         same(fits, || format!("graph {name} has a node that can not lie there"))?;
         if graph.makes_files && !graph.is_group() {
-            let alone = graph.inputs.is_empty() && graph.sections.is_empty() && graph.asset.is_none();
+            let alone = graph.inputs.is_empty() && graph.sections.is_empty();
+            let alone = alone && graph.asset.as_ref().is_none_or(|a| !a.linked);
             same(alone, || format!("graph {name} makes files and is something else too"))?;
             same(project.users(graph.id).is_empty(), || format!("graph {name} makes files and is used as a group"))?;
         } else if graph.makes_files {
@@ -294,6 +319,7 @@ fn check_refs(project: &Project, homes: &Homes) -> Result<(), EditError> {
     };
     project.graphs.values().for_each(|g| g.refs(&mut see));
     for comp in project.comps.values() {
+        comp.inputs.iter().for_each(|i| i.refs(&mut see));
         comp.layers.values().for_each(|l| l.refs(&mut see));
         comp.masks.values().for_each(|m| m.refs(&mut see));
     }

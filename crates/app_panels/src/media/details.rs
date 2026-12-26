@@ -1,14 +1,16 @@
 //! What is picked: a preview he can go through, and all that is known about it.
 
 use super::menus::Which;
-use super::{Media, quiet_icon, thumbs};
+use super::{Media, thumbs};
+use crate::beside::{keyed, line, path_line, quiet_icon, room, ruled};
+use crate::play_through::PlayThrough;
 use app_commands::Entry;
 use app_commands::media::{Column, bytes, profile_label, short_time};
 use app_labels::{of, text};
 use app_media::CopyState;
 use app_project::{EntryKind, Thing};
-use app_time::{Fps, Frame, format_timecode};
-use app_ui_kit::buttons::{self, Button, tip};
+use app_time::{Fps, format_timecode};
+use app_ui_kit::buttons;
 use app_ui_kit::tokens::Type;
 use app_ui_kit::{Align2, Color32, Desk, Rect, Sense, Ui, icons, paint, pos2, rename, scroll, tokens, vec2};
 use std::path::Path;
@@ -16,9 +18,7 @@ use std::path::Path;
 #[derive(Default)]
 pub struct Details {
     of: Option<Thing>,
-    /// How far through it he is, 0 to 1.
-    along: f32,
-    playing: bool,
+    preview: PlayThrough,
 }
 
 const NAME: f32 = 30.0;
@@ -41,7 +41,13 @@ impl Media {
         if self.details.of != Some(entry.thing) {
             self.details = Details { of: Some(entry.thing), ..Details::default() };
         }
-        self.preview(ui, desk, entry);
+        let time = thumbs::has_time(entry).then(|| (entry.seconds, entry.fps.unwrap_or(Fps::FPS_25)));
+        self.details.preview.show(ui, time, |ui, picture, along| {
+            thumbs::picture(ui.painter(), desk, entry, picture, along);
+            if entry.missing {
+                thumbs::missing_sign(ui.painter(), picture);
+            }
+        });
         let name = room(ui, NAME);
         let inside = name.shrink2(vec2(tokens::SPACE_3, 0.0)).with_max_y(name.bottom() - tokens::SPACE_1);
         let sign = pos2(inside.left() + tokens::ICON / 2.0, inside.center().y);
@@ -89,10 +95,7 @@ impl Media {
         let bin = entry.filing.bin.map(|b| app_labels::media::bin_path(&project, b));
         line(ui, label("bin"), &bin.unwrap_or_else(|| text("media_place.no_bin").to_owned()), Type::Label);
         if let Some(item) = &entry.item {
-            let (rect, value) = keyed(ui, label("file"), tokens::TEXT_MUTED);
-            let short = paint::end_of(ui.painter(), &item.path, value.width(), Type::Label);
-            paint::text_in(ui.painter(), value, Align2::RIGHT_CENTER, &short, Type::Label, tokens::TEXT);
-            tip(ui.interact(rect, ui.scope_id().with("file"), Sense::hover()), &item.path, None);
+            path_line(ui, label("file"), &item.path);
             light_copy(ui, desk, Path::new(&item.path));
         }
         if entry.missing {
@@ -115,48 +118,6 @@ impl Media {
                 desk.app.open_comp(*comp);
             }
         }
-    }
-
-    fn preview(&mut self, ui: &mut Ui, desk: &mut Desk, entry: &Entry) {
-        let wide = ui.available_width() - 2.0 * tokens::SPACE_2;
-        let height = (wide * 9.0 / 16.0).round();
-        let whole = room(ui, tokens::SPACE_2 + height);
-        let picture = Rect::from_min_size(whole.min + vec2(tokens::SPACE_2, tokens::SPACE_2), vec2(wide, height));
-        let has_time = thumbs::has_time(entry);
-        let state = &mut self.details;
-        let over = ui.interact(picture, ui.scope_id().with("preview"), Sense::click_and_drag());
-        let pointer = over.interact_pointer_pos().or(over.hover_pos()).filter(|_| has_time && !state.playing);
-        if let Some(at) = pointer {
-            state.along = ((at.x - picture.left()) / picture.width()).clamp(0.0, 1.0);
-        }
-        if state.playing {
-            let far = ui.input(|i| i.stable_dt) / entry.seconds as f32;
-            state.along = if state.along + far >= 1.0 { 0.0 } else { state.along + far };
-            ui.ctx().request_repaint();
-        }
-        let shown = has_time && (state.playing || state.along > 0.0);
-        thumbs::picture(ui.painter(), desk, entry, picture, shown.then_some(state.along));
-        if entry.missing {
-            thumbs::missing_sign(ui.painter(), picture);
-        }
-        paint::frame(ui.painter(), picture, tokens::RADIUS, tokens::border());
-        if !has_time {
-            return;
-        }
-        let bar = room(ui, tokens::CONTROL).shrink2(vec2(tokens::SPACE_2, 0.0));
-        let small = vec2(tokens::CONTROL_SMALL, tokens::CONTROL_SMALL);
-        let play = Align2::LEFT_CENTER.align_size_within_rect(small, bar);
-        let icon = if state.playing { "pause" } else { "play" };
-        if Button::new(icon).show(ui, ui.scope_id().with("play"), play).clicked() {
-            state.playing = !state.playing;
-        }
-        let fps = entry.fps.unwrap_or(Fps::FPS_25);
-        let end = fps.frame_at(entry.seconds);
-        let now = Frame((f64::from(state.along) * end.0 as f64).floor() as i64);
-        let at = pos2(play.right() + tokens::SPACE_2, bar.center().y);
-        paint::text(ui.painter(), at, Align2::LEFT_CENTER, format_timecode(now, fps), Type::Number, tokens::TEXT);
-        let (at, words) = (bar.right_center(), format_timecode(end, fps));
-        paint::text(ui.painter(), at, Align2::RIGHT_CENTER, words, Type::Number, tokens::TEXT_MUTED);
     }
 
     fn color(&mut self, ui: &mut Ui, desk: &mut Desk, entry: &Entry) {
@@ -231,35 +192,4 @@ fn sum(ui: &mut Ui, all: &[&Entry]) {
     line(ui, text("media_column.length"), &length, Type::Number);
     let size = all.iter().filter_map(|e| e.item.as_ref()).map(|i| i.about.bytes).sum();
     line(ui, text("media_column.bytes"), &bytes(size), Type::Number);
-}
-
-fn room(ui: &mut Ui, height: f32) -> Rect {
-    ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover()).0
-}
-
-/// A row with a line over it.
-fn ruled(ui: &mut Ui, height: f32) -> Rect {
-    let rect = room(ui, height);
-    paint::bottom_line(ui.painter(), rect.with_max_y(rect.top() + tokens::HAIRLINE), tokens::border());
-    rect
-}
-
-/// A row with a name to the left. Gives the row and the room for what it says.
-fn keyed(ui: &mut Ui, name: &str, color: Color32) -> (Rect, Rect) {
-    let rect = ruled(ui, tokens::MEDIA_ROW);
-    let inside = rect.shrink2(vec2(tokens::SPACE_3, 0.0));
-    let key = inside.with_max_x(inside.left() + tokens::MEDIA_KEYS);
-    paint::text_in(ui.painter(), key, Align2::LEFT_CENTER, name, Type::Label, color);
-    (rect, inside.with_min_x(key.right() + tokens::SPACE_2))
-}
-
-/// Nothing to say = no row.
-fn line(ui: &mut Ui, name: &str, words: &str, look: Type) {
-    if !words.is_empty() {
-        let (rect, value) = keyed(ui, name, tokens::TEXT_MUTED);
-        paint::text_in(ui.painter(), value, Align2::RIGHT_CENTER, words, look, tokens::TEXT);
-        if paint::width(ui.painter(), words, look) > value.width() {
-            tip(ui.interact(rect, ui.scope_id().with(("line", name)), Sense::hover()), words, None);
-        }
-    }
 }

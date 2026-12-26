@@ -437,7 +437,7 @@ impl Edit<'_> {
     }
 
     /// What followed a value that is gone stays as it is.
-    fn drop_drivers(&mut self, gone: &BTreeSet<crate::Address>) {
+    pub(super) fn drop_drivers(&mut self, gone: &BTreeSet<crate::Address>) {
         let follows = |d: &Driver| gone.contains(&d.source);
         for holder in self.project.holders() {
             for owner in self.project.owners_in(holder) {

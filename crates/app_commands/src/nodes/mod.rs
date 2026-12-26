@@ -2,13 +2,11 @@
 //! the graph; the panel only turns them into places on the screen.
 
 mod adding;
-mod assets;
 pub mod board;
 mod by_hand;
 mod editing;
 mod graphs;
 mod groups;
-pub mod library;
 mod lists;
 mod place;
 pub mod shape;
@@ -20,10 +18,10 @@ use crate::needs::when;
 use crate::{App, Command, Reason};
 
 pub use adding::first_graph;
+pub(crate) use adding::use_graph;
 pub use adding::{Offer, OfferFrom, OfferOf};
 pub use board::Board;
 pub use by_hand::{Cut, is_new, makes_loop, may_join};
-pub use library::Library;
 pub use lists::Line;
 pub use place::{Hand, Hanging, Placing, Pulled, Way, What};
 pub use view::{CopiedNodes, NodeViews, NodesView, ShownGraph};
@@ -37,8 +35,6 @@ pub enum NodesRequest {
     Palette,
     /// The same, to put in the place of the picked nodes.
     Swap,
-    /// The list of what is in the library, to take something out.
-    TakeFromLibrary,
     /// A label colour for the picked nodes.
     PickColor,
     FramePicked,
@@ -50,7 +46,7 @@ pub fn commands() -> Vec<Command> {
     let changing = changing.into_iter().flatten().map(|command| {
         if LEAVE_IT_AS_IT_IS.contains(&command.id.as_str()) { command } else { command.when_also(not_linked) }
     });
-    changing.chain(assets::commands()).collect()
+    changing.collect()
 }
 
 /// These change nothing in the graph that is open, so they are for a linked one too.

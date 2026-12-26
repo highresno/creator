@@ -134,6 +134,7 @@ impl App {
             return;
         }
         self.store.files_moved(|path| place_of_media(path, moves));
+        self.library.files_moved(|path| place_of_media(path, moves));
         self.browse.kept.follow(moves);
         let export = &mut self.export;
         let films = export.choice.folder.iter_mut().chain([&mut export.path]);

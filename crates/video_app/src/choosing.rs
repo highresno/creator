@@ -22,6 +22,7 @@ impl Window {
             ChooseFor::OpenProject => (self.project_folders(), String::new()),
             ChooseFor::SaveProjectAs => (self.project_folders(), self.project_name()),
             ChooseFor::ExportPlace => place_of(&self.desk.app.export.path),
+            ChooseFor::Library => (self.desk.app.library_folder.iter().cloned().collect(), String::new()),
             ChooseFor::Folder => (self.desk.app.folder_now().into_iter().collect(), String::new()),
         };
         folders.extend(self.project_folders());
@@ -77,6 +78,11 @@ impl Window {
             (ChooseFor::Folder, Some(folder)) => {
                 let done = self.desk.app.put_folder(folder);
                 self.desk.check(done);
+            }
+            (ChooseFor::Library, Some(folder)) => {
+                if let Some(library) = &mut self.library {
+                    library.move_to(folder, &self.desk.app.library);
+                }
             }
             (ChooseFor::Font, Some(file)) => self.open_font(file),
             (_, None) => {}

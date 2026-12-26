@@ -2,14 +2,13 @@
 
 use super::Media;
 use super::menus::Which;
+use crate::beside::{self, SMALL, head, lit, next, small_at, turn};
 use app_commands::MediaPlace;
 use app_labels::{of, text};
 use app_project::{BinId, Thing};
 use app_ui_kit::buttons::{Button, tip};
 use app_ui_kit::tokens::Type;
-use app_ui_kit::{
-    Align2, Desk, Rect, Response, Sense, Ui, carry, icons, keys, paint, pos2, rename, scroll, tokens, vec2,
-};
+use app_ui_kit::{Align2, Desk, Rect, Response, Sense, Ui, carry, keys, paint, pos2, rename, scroll, tokens, vec2};
 
 /// One row: a place to look in.
 struct Row<'a> {
@@ -18,8 +17,6 @@ struct Row<'a> {
     /// The left edge of the icon.
     from: f32,
 }
-
-const SMALL: f32 = 20.0;
 
 impl Media {
     pub(super) fn side(&mut self, ui: &mut Ui, desk: &mut Desk, room: Rect) {
@@ -129,16 +126,10 @@ impl Media {
             if response.clicked() && has_more && !keys::in_steps(ui.ctx()) {
                 desk.app.session.media.open_bins.insert(bin.id);
             }
-            if has_more {
-                let at = Rect::from_min_size(pos2(left, rect.top()), vec2(tokens::MEDIA_INDENT, rect.height()));
-                let turn = ui.interact(at.expand2(vec2(4.0, 0.0)), response.id.with("turn"), Sense::click());
-                let icon = if open { "chevron_down" } else { "chevron_right" };
-                icons::icon(ui.painter(), icon, at.center(), tokens::ICON_CLOSE, tokens::TEXT_MUTED);
-                if turn.clicked() {
-                    let bins = &mut desk.app.session.media.open_bins;
-                    if !bins.remove(&bin.id) {
-                        bins.insert(bin.id);
-                    }
+            if has_more && turn(ui, response.id.with("turn"), pos2(left, rect.top()), rect.height(), open) {
+                let bins = &mut desk.app.session.media.open_bins;
+                if !bins.remove(&bin.id) {
+                    bins.insert(bin.id);
                 }
             }
             if let Some(at) = keys::menu_wanted(&response) {
@@ -162,27 +153,15 @@ impl Media {
     fn place_row(&mut self, ui: &mut Ui, desk: &mut Desk, row: &Row<'_>, rect: Rect, right: f32) -> Response {
         let id = ui.scope_id().with(("place", row.place));
         let response = ui.interact(rect, id, Sense::click_and_drag());
-        let now = desk.app.media_places().contains(&row.place);
-        if now {
-            lit_with(ui, rect, tokens::TINT_EDGE);
-        } else if response.hovered() {
-            ui.painter().rect_filled(rect, tokens::RADIUS, tokens::surface_raised());
-        }
-        let missing = row.place == MediaPlace::Missing;
-        let (sign, words) = match (missing, now) {
-            (true, _) => (tokens::DANGER, tokens::DANGER),
-            (_, true) => (tokens::accent(), tokens::TEXT),
-            _ => (tokens::TEXT_MUTED, tokens::TEXT),
+        let look = beside::Place {
+            icon: row.icon,
+            from: row.from,
+            right,
+            count: self.seen.count(row.place),
+            now: desk.app.media_places().contains(&row.place),
+            is_wrong: row.place == MediaPlace::Missing,
         };
-        let icon = pos2(row.from + tokens::ICON / 2.0, rect.center().y);
-        icons::icon(ui.painter(), row.icon, icon, tokens::ICON, sign);
-        let count = self.seen.count(row.place).to_string();
-        let end = pos2(right - tokens::SPACE_2 - tokens::HAIRLINE, rect.center().y);
-        let count = paint::text(ui.painter(), end, Align2::RIGHT_CENTER, count, Type::Number, tokens::TEXT_MUTED);
-        let name = Rect::from_min_max(
-            pos2(row.from + tokens::ICON + tokens::SPACE_2, rect.top()),
-            pos2(count.left() - tokens::SPACE_2, rect.bottom()),
-        );
+        let (name, words) = beside::place(ui, rect, response.hovered(), &look);
         match row.place.thing() {
             Some(thing) => rename::name(ui, desk, thing, name, Type::Label, words),
             None => {
@@ -230,32 +209,4 @@ fn can_go(desk: &Desk, things: &[Thing], to: Option<BinId>) -> bool {
         Thing::Bin(bin) => to.is_some() && !above.contains(bin),
         _ => true,
     })
-}
-
-/// Room for a small button in a row, from `right` and to the left.
-fn small_at(right: f32, row: Rect) -> Rect {
-    Rect::from_center_size(pos2(right - SMALL / 2.0, row.center().y), vec2(SMALL, SMALL))
-}
-
-/// Room for the next row.
-fn next(ui: &mut Ui) -> Rect {
-    ui.allocate_exact_size(vec2(ui.available_width(), tokens::MEDIA_ROW), Sense::hover()).0
-}
-
-fn head(ui: &mut Ui, words: &str) -> Rect {
-    ui.add_space(tokens::SPACE_2);
-    let rect = next(ui);
-    let inside = rect.with_min_x(rect.left() + tokens::SPACE_2);
-    paint::text_in(ui.painter(), inside, Align2::LEFT_CENTER, words, Type::Small, tokens::TEXT_MUTED);
-    rect
-}
-
-/// It will land here.
-fn lit(ui: &Ui, rect: Rect) {
-    lit_with(ui, rect, 1.0);
-}
-
-fn lit_with(ui: &Ui, rect: Rect, edge: f32) {
-    ui.painter().rect_filled(rect, tokens::RADIUS, tokens::faded(tokens::accent(), tokens::TINT));
-    paint::frame(ui.painter(), rect, tokens::RADIUS, tokens::faded(tokens::accent(), edge));
 }

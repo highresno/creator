@@ -35,6 +35,10 @@ impl Stage<'_> {
         let comp = project.comp(moment.comp)?;
         let layer = comp.layer(*id).filter(|l| l.span.holds(moment.frame))?;
         let LayerKind::Video { media } = layer.kind else { return None };
+        // What he painted on is another film.
+        if self.eval.media_of(layer) != Some(media) {
+            return None;
+        }
         let film = project.media_item(media)?;
         let frame = film.frame_at(layer.source_time(moment.frame, comp.fps))?;
         let ask = CoverAsk { item: film, hints, edge, frame };

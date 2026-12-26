@@ -251,7 +251,15 @@ fn value_row(
     }
     ui.set_opacity(dimmed);
     text_in(ui.painter(), label, Align2::LEFT_CENTER, &name, Type::Label, ink);
+    if desk.app.is_exposed(at) {
+        exposed_mark(ui, pos2(row.left() + tokens::SPACE_3 / 2.0, row.center().y));
+    }
     ui.set_opacity(was);
+}
+
+/// Beside a value that is set by who shows the comp.
+pub fn exposed_mark(ui: &Ui, at: egui::Pos2) {
+    ui.painter().circle_filled(at, tokens::EXPOSED, tokens::accent());
 }
 
 /// How high [`one`] needs its row now, `usual` for a field like most.

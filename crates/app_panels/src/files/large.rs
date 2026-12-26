@@ -2,8 +2,10 @@
 
 use super::{FilesWindow, face};
 use crate::media::grid::{scrub, time_along};
+use crate::media::thumbs::has_time;
 use app_commands::browse::Face;
 use app_commands::media::{bytes, short_time};
+use app_time::Fps;
 use app_ui_kit::buttons::Button;
 use app_ui_kit::panel::small_button;
 use app_ui_kit::tokens::{self, Type};
@@ -22,12 +24,15 @@ impl FilesWindow {
         let most = rest.shrink(tokens::SPACE_3);
         let size = vec2(most.width().min(most.height() * shape), most.height().min(most.width() / shape));
         let picture = Rect::from_center_size(most.center(), size).round();
-        let along = entry.as_ref().and_then(|e| scrub(ui, e, picture));
+        let along = entry.as_ref().and_then(|e| scrub(ui, has_time(e), picture));
         face::draw(ui.painter(), desk, &item, &known, picture, along, true);
         let mut facts = vec![bytes(item.bytes)];
         if let Some(entry) = &entry {
             facts.push(entry.size_text());
-            facts.push(along.map_or_else(|| short_time(entry.seconds), |t| time_along(entry, t)));
+            facts.push(along.map_or_else(
+                || short_time(entry.seconds),
+                |t| time_along(entry.seconds, entry.fps.unwrap_or(Fps::FPS_25), t),
+            ));
         }
         facts.retain(|fact| !fact.is_empty());
         let mut right = line.right() - tokens::SPACE_1;

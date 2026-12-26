@@ -4,9 +4,9 @@ mod keys_page;
 
 use app_commands::{AiProgram, App, FileRequest, Preferences, SettingsPage};
 use app_labels::text as label;
-use app_ui_kit::buttons::{nav_row, switch, word_button};
+use app_ui_kit::buttons::{nav_row, switch, tip, word_button};
 use app_ui_kit::dialog::Dialog;
-use app_ui_kit::paint::{standing_line, text};
+use app_ui_kit::paint::{end_of, standing_line, text, width};
 use app_ui_kit::tokens::Type;
 use app_ui_kit::{Align2, Context, Desk, Rect, Ui, rows, slider, tokens, vec2};
 use keys_page::KeysPage;
@@ -63,7 +63,7 @@ impl Settings {
             let room = room.with_min_x(room.left() + tokens::HAIRLINE).shrink(tokens::SPACE_2);
             match page {
                 SettingsPage::Appearance => appearance(ui, &mut desk.app.preferences, room),
-                SettingsPage::Files => files(ui, &mut desk.app.preferences, room),
+                SettingsPage::Files => files(ui, &mut desk.app, room),
                 SettingsPage::Keys => keys.show(ui, desk, room),
                 SettingsPage::Ai => ai(ui, &mut desk.app, room),
             }
@@ -81,11 +81,26 @@ fn appearance(ui: &Ui, preferences: &mut Preferences, room: Rect) {
     text(ui.painter(), inside.right_center(), Align2::RIGHT_CENTER, &number, Type::Number, tokens::TEXT);
 }
 
-fn files(ui: &Ui, preferences: &mut Preferences, room: Rect) {
+fn files(ui: &Ui, app: &mut App, room: Rect) {
+    let preferences = &mut app.preferences;
     let colors = ("preference.auto_layer_colors", &mut preferences.auto_layer_colors);
     let row = switch_row(ui, room, colors);
     let row = switch_row(ui, row, ("preference.media_row_colors", &mut preferences.media_row_colors));
-    switch_row(ui, row, ("preference.new_layers_at_playhead", &mut preferences.new_layers_at_playhead));
+    let row = switch_row(ui, row, ("preference.new_layers_at_playhead", &mut preferences.new_layers_at_playhead));
+    let inside = rows::plain(ui, first_row(row), label("preference.library"));
+    let words = label("settings.choose");
+    let wide = width(ui.painter(), words, Type::LabelStrong) + 2.0 * tokens::SPACE_3;
+    let button = inside.with_min_x(inside.right() - wide).shrink2(vec2(0.0, 2.0));
+    if word_button(ui, ui.scope_id().with("library"), button, words, false).clicked() {
+        app.file_requests.push(FileRequest::ChooseLibrary);
+    }
+    if let Some(folder) = &app.library_folder {
+        let path = folder.display().to_string();
+        let room = inside.with_max_x(button.left() - tokens::SPACE_2);
+        let short = end_of(ui.painter(), &path, room.width(), Type::Label);
+        text(ui.painter(), room.right_center(), Align2::RIGHT_CENTER, &short, Type::Label, tokens::TEXT);
+        tip(ui.interact(room, ui.scope_id().with("library_path"), app_ui_kit::Sense::hover()), &path, None);
+    }
 }
 
 /// Whether an AI may work in the app, and the programs it is asked from.

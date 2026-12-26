@@ -173,9 +173,13 @@ fn a_panel_gets_tabs_and_they_are_dragged_out_again() {
     bench.press(menu.x + 40.0, menu.y + 4.0 + 4.5 * 28.0 + 2.0 * 9.0);
     let first = tab_width(&bench, "editor.viewer");
     bench.press(viewer.left() + 5.0 + first + 13.0, viewer.top() + 14.0);
-    bench.press(viewer.left() + 5.0 + first + 40.0, viewer.top() + 14.0 + 14.0 + 4.0 + 14.0 + 3.0 * 28.0);
+    bench.press(viewer.left() + 5.0 + first + 40.0, viewer.top() + 14.0 + 14.0 + 4.0 + 14.0 + 4.0 * 28.0);
     bench.picture("tabs");
-    assert_eq!(place(&mut bench, "nodes"), viewer, "Properties, Timeline, Media, Nodes, Render and Easing are offered");
+    assert_eq!(
+        place(&mut bench, "nodes"),
+        viewer,
+        "Properties, Timeline, Media, Assets, Nodes, Render and Easing are offered"
+    );
     bench.press(viewer.left() + 40.0, viewer.top() + 14.0);
     assert_eq!(place(&mut bench, "viewer"), viewer);
     let tab = [viewer.left() + 5.0 + first + 40.0, viewer.top() + 14.0];

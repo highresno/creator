@@ -141,7 +141,7 @@ fn group_rows(m: &mut Menu<'_>, desk: &mut Desk, node: ItemId, item: &app_projec
     }
     m.command(desk, "nodes.ungroup");
     m.command(desk, "nodes.insert_group");
-    for id in ["nodes.library_save", "nodes.library_update", "nodes.update_linked", "nodes.make_own"] {
+    for id in ["asset.save", "asset.make_own", "asset.update", "asset.edit"] {
         m.command(desk, id);
     }
     m.line();

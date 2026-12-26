@@ -3,6 +3,7 @@
 
 mod ai;
 mod anything;
+mod assets;
 mod bench;
 mod cancel;
 mod choosing;
@@ -18,6 +19,7 @@ mod drawing;
 mod easing;
 mod empty;
 mod export;
+mod exposed;
 mod fields;
 mod files;
 mod fonts;
