@@ -2,7 +2,7 @@
 
 #![cfg(test)]
 
-use app_commands::nodes::{Line, What, may_join, shape};
+use app_commands::nodes::{Line, Offer, OfferFrom, OfferOf, Pulled, What, may_join, shape};
 use app_commands::{App, Registry};
 use app_project::graph::{GraphInput, kind};
 use app_project::schema::Tie;
@@ -346,4 +346,47 @@ fn a_number_with_a_wire_is_not_taken_along_by_the_one_beside_it() {
     let (from, to) = (Socket::new(value, from.as_str()), Socket::part(tile, "tiles", 0));
     app.store.edit("wire", app.place(), |e| e.link(graph, &from, &to)).unwrap();
     assert_eq!(app.link_to_change(&tiles), None);
+}
+
+/// For each kind the socket a wire is most likely meant for; `None` for a kind that is not offered.
+fn natural(app: &App, from: &OfferFrom, kind: &str) -> Option<String> {
+    let offers = app.offers(Some(from));
+    let of_kind: Vec<&Offer> = offers.iter().filter(|o| matches!(o.of, OfferOf::Kind(k) if k == kind)).collect();
+    let mut natural = of_kind.iter().filter(|o| o.is_natural);
+    let one = natural.next();
+    assert_eq!(natural.count(), 0, "{kind} is there once");
+    assert_eq!(one.is_some(), !of_kind.is_empty(), "{kind} is there");
+    match one?.pulled.as_ref()? {
+        Pulled::From(_, way) | Pulled::To(_, way) => way.as_ref().map(|(key, _)| key.as_str().to_owned()),
+    }
+}
+
+#[test]
+fn a_wire_is_offered_each_node_once_on_the_socket_it_is_most_likely_meant_for() {
+    let mut app = start();
+    for kind in ["value", "color", "gaussian_blur", "reroute"] {
+        app.pick_nodes([]);
+        run(&mut app, &format!("nodes.add_{kind}"));
+    }
+    let out = |kind: &str| {
+        let wiring = app.store.project().wiring(app.open_graph().unwrap().id).unwrap();
+        let node = node(&app, kind);
+        OfferFrom::Output(Socket::new(node, wiring.ports_out(node)[0].key.as_str()))
+    };
+    let (picture, number, color) = (out("gaussian_blur"), out("value"), out("color"));
+    let of = |from: &OfferFrom, kind: &str| natural(&app, from, kind).unwrap_or_else(|| panic!("{kind} fits"));
+    assert_eq!(["gaussian_blur", "displace", "math"].map(|k| of(&picture, k)), ["in", "in", "in"]);
+    assert_eq!(of(&picture, "blend"), "a");
+    // Before the choice of what to do, which stands first in it.
+    assert_eq!(of(&picture, "compare"), of(&number, "compare"));
+    assert_eq!(of(&out("reroute"), "compare"), of(&number, "compare"));
+    assert_eq!(["gaussian_blur", "lens_blur"].map(|k| of(&number, k)), ["radius", "radius"]);
+    assert_eq!(of(&number, "switch"), "when_off");
+    assert_eq!(of(&color, "glow"), "glow_color");
+    let into = OfferFrom::Input(Socket::new(node(&app, "gaussian_blur"), "radius"));
+    let _ = of(&into, "separate_color");
+    // The others can still be found.
+    let others = app.offers(Some(&number));
+    let others = others.iter().filter(|o| o.of == OfferOf::Kind("gaussian_blur") && !o.is_natural);
+    assert!(others.clone().count() > 1 && others.clone().all(|o| o.socket.is_some()));
 }

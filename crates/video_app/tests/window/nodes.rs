@@ -220,6 +220,34 @@ fn a_wire_let_go_over_nothing_offers_what_fits_on_it() {
     assert!(has(&mut bench, "gaussian_blur", "invert.in"), "{:?}", wires(&mut bench));
 }
 
+#[test]
+fn a_wire_let_go_shows_each_node_once_and_finds_its_other_sockets_by_name() {
+    let mut bench = bench();
+    let from = socket(&mut bench, Side::Out, "gaussian_blur", "out");
+    let to = [from[0] + 20.0, from[1] + 40.0];
+    bench.carry(from, to);
+    bench.let_go(to);
+    bench.settle();
+    let filter = bench.find(app_labels::text("category.filter")).unwrap();
+    bench.point(filter.x, filter.y);
+    bench.settle();
+    let _ = bench.picture("nodes_offers_once");
+    assert!(sees(&bench, "effect.pixelate"));
+    assert!(!sees(&bench, "param.blades"), "its other sockets are not in the way");
+    // The node is also found by this word alone, but that is not all of it.
+    let (node, socket) = (app_labels::text("effect.transform"), app_labels::text("param.opacity"));
+    bench.write(&format!("{node} {socket}"));
+    bench.settle();
+    let _ = bench.picture("nodes_offers_socket");
+    for key in [Key::ArrowDown, Key::Enter] {
+        bench.key(Modifiers::NONE, key);
+        bench.settle();
+    }
+    bench.press(to[0], to[1]);
+    bench.settle();
+    assert!(has(&mut bench, "gaussian_blur", "transform.opacity"), "{:?}", wires(&mut bench));
+}
+
 /// The list of what can be added, opened with its key where nothing lies.
 fn add_node(bench: &mut Bench) -> egui::Pos2 {
     let room = panel(bench);

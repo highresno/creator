@@ -473,6 +473,18 @@ impl Flow {
         self == Self::Any || into == Self::Any || self == into || plain(self) && (plain(into) || into == Self::Picture)
     }
 
+    /// For choosing one of several it fits: the lowest is the most natural. A choice from a list is the last thing a
+    /// wire is meant for.
+    pub fn distance(self, into: Self) -> u8 {
+        match into {
+            _ if self == into => 0,
+            Self::Choice => 3,
+            _ if self == Self::Any || into == Self::Any => 0,
+            _ if self.is_near(into) => 1,
+            _ => 2,
+        }
+    }
+
     /// The nearest of the kinds a list of his can hold.
     pub fn for_list(self) -> Self {
         match self {

@@ -5,7 +5,7 @@ use super::place::{Placing, Pulled, What, layer_picture};
 use super::{NodesRequest, a_graph, a_node};
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason, ViewRequest};
-use app_project::graph::{Flow, GraphInput, Socket, kind};
+use app_project::graph::{Flow, GraphInput, IN, Socket, kind};
 use app_project::schema::{self, ParamSpec};
 use app_project::{Edit, EditError, Family, GraphId, ItemId, Name, Project, SwapTo, Thing, Value, ValueKind};
 use std::collections::BTreeSet;
@@ -119,10 +119,12 @@ pub struct Offer {
     pub what: What,
     pub pulled: Option<Pulled>,
     pub of: OfferOf,
-    /// The socket, when there is a choice between several.
+    /// The socket, when there is a choice between several. Not when it just goes in as the picture.
     pub socket: Option<Name>,
-    /// It fits as it is, without being turned into a number first. Those come first.
-    pub near: bool,
+    /// The socket the wire is most likely meant for. Each thing has one such offer; the rest are its other sockets.
+    pub is_natural: bool,
+    /// How far it is from what the wire wants, as `Flow::distance`. The nearest come first.
+    pub distance: u8,
 }
 
 /// What to call it, and where it comes from.
@@ -173,14 +175,14 @@ impl App {
         Ok(())
     }
 
-    /// Everything that can be added now; for a wire only what fits on it, with a row for each socket it fits.
+    /// Everything that can be added now; for a wire only what fits on it, with an offer for each socket it fits.
     pub fn offers(&self, from: Option<&OfferFrom>) -> Vec<Offer> {
         let (Some(shown), project) = (self.shown_graph(), self.store.project()) else { return Vec::new() };
         let mut out = Vec::new();
         if let Some(OfferFrom::Input(to)) = from {
             out.extend(offered_inputs(project, shown.graph, to));
         }
-        let plain = |what, of| Offer { what, pulled: None, of, socket: None, near: true };
+        let plain = |what, of| Offer { what, pulled: None, of, socket: None, is_natural: true, distance: 0 };
         let mut new = vec![(What::Repeat, OfferOf::Repeat)];
         new.extend(kinds().map(|k| (What::Kind(k.to_owned()), OfferOf::Kind(k))));
         let Some(open) = project.graph(shown.graph) else { return Vec::new() };
@@ -208,8 +210,8 @@ impl App {
         for (what, of) in new.into_iter().filter(|(what, _)| has_room(what)) {
             out.extend(self.on_wire(shown.graph, from, &what, &of));
         }
-        // What fits as it is comes first; the rest stays in its order.
-        out.sort_by_key(|o| !o.near);
+        // What fits best comes first; the rest stays in its order.
+        out.sort_by_key(|o| o.distance);
         out
     }
 
@@ -240,7 +242,7 @@ impl App {
                 OfferFrom::Output(from) => {
                     let flow = wiring.flow_out(from);
                     let ways = free_inputs(project, graph, first).into_iter();
-                    ways.map(|w| (flow.fits(w.flow), flow.is_near(w.flow), w)).collect::<Vec<_>>()
+                    ways.filter(|w| flow.fits(w.flow)).map(|w| (flow.distance(w.flow), w)).collect()
                 }
                 OfferFrom::Input(to) => {
                     let wanted = wiring.flow_in(to);
@@ -249,22 +251,26 @@ impl App {
                     let ports = ports.filter(|p| only.as_ref().is_none_or(|o| *o == p.key));
                     let ways =
                         ports.map(|p| Free { socket: Socket::new(last, p.key.as_str()), flow: p.flow, name: p.name });
-                    ways.map(|w| (w.flow.fits(wanted), w.flow.is_near(wanted), w)).collect()
+                    ways.filter(|w| w.flow.fits(wanted)).map(|w| (w.flow.distance(wanted), w)).collect()
                 }
             })
         });
-        let ways: Vec<_> = tried.unwrap_or_default().into_iter().filter(|(fits, ..)| *fits).collect();
+        let ways: Vec<(u8, Free)> = tried.unwrap_or_default();
         let several = ways.len() > 1;
-        let offer = |(_, near, way): (bool, bool, Free)| {
+        // `min_by_key` gives the first of those that are as near.
+        let natural = ways.iter().enumerate().min_by_key(|(_, (distance, _))| *distance).map(|(i, _)| i);
+        let offer = |(i, (distance, way)): (usize, (u8, Free))| {
+            let is_natural = natural == Some(i);
+            let is_plain = is_natural && way.socket.key.as_str() == IN;
             let on = Some((way.socket.key, way.socket.part));
             let pulled = match from {
                 OfferFrom::Output(from) => Pulled::From(from.clone(), on),
                 OfferFrom::Input(to) => Pulled::To(to.clone(), on),
             };
-            let socket = several.then_some(way.name);
-            Offer { what: what.clone(), pulled: Some(pulled), of: of.clone(), socket, near }
+            let socket = (several && !is_plain).then_some(way.name);
+            Offer { what: what.clone(), pulled: Some(pulled), of: of.clone(), socket, is_natural, distance }
         };
-        ways.into_iter().map(offer).collect()
+        ways.into_iter().enumerate().map(offer).collect()
     }
 
     /// The picked nodes become this; wires and values that fit stay.
@@ -300,13 +306,14 @@ fn offered_inputs(project: &Project, graph: GraphId, to: &Socket) -> Vec<Offer> 
         return Vec::new();
     }
     let wanted = wiring.flow_in(to);
-    let offer = |what, of, near| {
+    let offer = |what, of, distance| {
         let pulled = Some(Pulled::To(to.clone(), None));
-        Offer { what, pulled, of, socket: None, near }
+        Offer { what, pulled, of, socket: None, is_natural: true, distance }
     };
-    let new = offer(What::NewInput, OfferOf::NewInput, true);
+    let new = offer(What::NewInput, OfferOf::NewInput, 0);
     let fits = wiring.graph.inputs.iter().filter(|i| i.flow().fits(wanted));
-    let old = fits.map(|i| offer(What::Input(i.key.clone()), OfferOf::Input(i.name.clone()), i.flow() == wanted));
+    let old =
+        fits.map(|i| offer(What::Input(i.key.clone()), OfferOf::Input(i.name.clone()), i.flow().distance(wanted)));
     std::iter::once(new).chain(old).collect()
 }
 
