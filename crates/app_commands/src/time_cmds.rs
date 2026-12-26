@@ -9,6 +9,16 @@ pub fn commands() -> Vec<Command> {
     vec![
         Command::new("time.play", Need::Comp, ActsOn::NotLayers, |app| {
             app.session.playing = !app.session.playing;
+            if app.session.playing {
+                app.session.played_from = app.session.comp.map(|c| (c, app.session.frame));
+            }
+            Ok(())
+        }),
+        Command::new("time.replay", Need::Check(can_replay), ActsOn::NotLayers, |app| {
+            if let Some(from) = played_from(app) {
+                app.go_to(from);
+                app.session.playing = true;
+            }
             Ok(())
         }),
         Command::new("time.auto_key", Need::Comp, ActsOn::NotLayers, |app| {
@@ -30,6 +40,16 @@ pub fn commands() -> Vec<Command> {
             set_range(app, "time.set_end", end_here)
         }),
     ]
+}
+
+/// Where he last began to play this comp.
+fn played_from(app: &App) -> Option<Frame> {
+    app.session.played_from.filter(|(comp, _)| Some(*comp) == app.session.comp).map(|(_, frame)| frame)
+}
+
+pub(crate) fn can_replay(app: &App) -> Result<(), Reason> {
+    Need::Comp.check(app)?;
+    when(played_from(app).is_some(), "not_played")
 }
 
 type Goal = fn(&App) -> Frame;

@@ -208,6 +208,26 @@ fn the_playhead_steps_and_jumps() {
 }
 
 #[test]
+fn it_plays_again_from_where_he_began() {
+    let mut b = Bench::new();
+    assert!(b.registry.why_not("time.replay", &b.app).is_some(), "it has not played");
+    b.at(30).run("time.play").at(90).run("time.play");
+    assert_eq!(b.app.session.frame, Frame(90), "the first press only stops");
+    b.run("time.replay");
+    assert!(b.app.session.playing && b.app.session.frame == Frame(30));
+    // Round the end of the comp and stopped by something else: still where he began.
+    b.at(5);
+    b.app.session.playing = false;
+    b.run("time.replay");
+    assert!(b.app.session.playing && b.app.session.frame == Frame(30));
+    // Another start is another place.
+    b.run("time.play").at(60).run("time.play").run("time.play").at(70).run("time.replay");
+    assert_eq!(b.app.session.frame, Frame(60));
+    b.run("comp.new");
+    assert!(b.registry.why_not("time.replay", &b.app).is_some(), "another comp");
+}
+
+#[test]
 fn keys_are_set_and_taken_away_on_all_picked_layers() {
     let mut b = Bench::new();
     b.pick(&[0, 2]).at(10);

@@ -67,6 +67,8 @@ pub struct Session {
     /// Something hangs on the pointer until he clicks, perhaps before the project knows of it. No command runs meanwhile.
     pub hangs: bool,
     pub playing: bool,
+    /// Where he last began to play, for `time.replay`. A jump or the end of the comp does not change it.
+    pub played_from: Option<(CompId, Frame)>,
     /// What the pointer does in the viewer.
     pub view_tool: ViewTool,
     /// What the viewer draws over the picture.

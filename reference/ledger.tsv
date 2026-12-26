@@ -166,6 +166,7 @@ command.time.next_frame	5	not_verified	app_commands/tests/timeline.rs::the_playh
 command.time.play	5	not_verified	app_commands/tests/timeline.rs::the_playhead_steps_and_jumps
 command.time.prev_edge	5	not_verified	app_commands/tests/timeline.rs::the_playhead_steps_and_jumps
 command.time.prev_frame	5	not_verified	app_commands/tests/timeline.rs::the_playhead_steps_and_jumps
+command.time.replay	5	not_verified	app_commands/tests/timeline.rs::it_plays_again_from_where_he_began
 command.time.set_end	5	not_verified	app_commands/tests/timeline.rs::the_playhead_steps_and_jumps
 command.time.set_start	5	not_verified	app_commands/tests/timeline.rs::the_playhead_steps_and_jumps
 command.time.start	5	not_verified	app_commands/tests/timeline.rs::the_playhead_steps_and_jumps
