@@ -7,9 +7,6 @@ use app_path::{PointAt, ShapeValues, VectorPicture, shapes, vector_picture};
 use app_project::{Expressions, Family, Item, ItemId, LayerId, LayerKind, MaskId, Thing};
 use std::collections::BTreeSet;
 
-/// The value of an effect that points at its mask.
-pub const MASK: &str = "mask";
-
 /// A shape as the tools see it.
 #[derive(Debug, Clone)]
 pub struct ToolShape {
@@ -43,6 +40,12 @@ impl App {
     pub fn mask_of(&self, effect: ItemId) -> Option<MaskId> {
         let project = self.store.project();
         Some(project.mask_of(project.item(effect)?)?.id)
+    }
+
+    /// The painting a Paint effect shows.
+    pub fn painting_of(&self, effect: ItemId) -> Option<MaskId> {
+        let project = self.store.project();
+        Some(project.painting_of(project.item(effect)?)?.id)
     }
 
     /// The mask that is open in the viewer: that of the picked effect.

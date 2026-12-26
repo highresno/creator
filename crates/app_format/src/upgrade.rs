@@ -4,12 +4,12 @@ use crate::FileError;
 use serde_json::Value;
 
 /// The format this version writes.
-pub const FORMAT: u64 = 3;
+pub const FORMAT: u64 = 4;
 
 type Step = fn(&mut Value) -> Result<(), FileError>;
 
 /// `STEPS[0]` turns format 1 into 2, and so on.
-const STEPS: &[Step] = &[handles_in_shares, crate::chains::one_node_for_each_part];
+const STEPS: &[Step] = &[handles_in_shares, crate::chains::one_node_for_each_part, paint_is_an_effect];
 
 /// Brings the `project` part of a file up to `FORMAT`.
 pub fn upgrade(project: &mut Value, from: u64) -> Result<(), FileError> {
@@ -68,6 +68,21 @@ fn share(handles: Option<&mut Value>, mine: Option<&Vec<f64>>, next: Option<&Vec
     }
 }
 
+/// 3 -> 4. A paint layer held its own drawing. Now a Paint effect shows one. What was painted before is let go: Magnus
+/// had only tried the app out by then, and asked that nothing be done for old projects.
+fn paint_is_an_effect(project: &mut Value) -> Result<(), FileError> {
+    let comps = project.get_mut("comps").and_then(Value::as_object_mut);
+    let layers = comps.into_iter().flat_map(|c| c.values_mut()).filter_map(|c| c.get_mut("layers")?.as_object_mut());
+    for layer in layers.flat_map(|l| l.values_mut()) {
+        if layer.pointer("/kind/type").is_some_and(|k| k == "paint")
+            && let Some(params) = layer.get_mut("params").and_then(Value::as_object_mut)
+        {
+            ["start", "end", "drawing"].iter().for_each(|key| drop(params.remove(*key)));
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -96,6 +111,18 @@ mod tests {
         handles_in_shares(&mut path).unwrap();
         assert_eq!(path["keys"][0]["after"][0]["value"], json!(0.2));
         assert_eq!(path["keys"][0]["before"][0]["value"], json!(0.3));
+    }
+
+    #[test]
+    fn a_paint_layer_lets_go_of_what_it_held_itself() {
+        let one = json!({ "base": { "number": 1.0 } });
+        let layer =
+            |kind: &str| json!({ "kind": { "type": kind }, "params": { "start": one, "drawing": one, "scale": one } });
+        let mut file = json!({ "comps": { "1": { "layers": { "2": layer("paint"), "3": layer("solid") } } } });
+        paint_is_an_effect(&mut file).unwrap();
+        let layers = &file["comps"]["1"]["layers"];
+        assert_eq!(layers["2"]["params"], json!({ "scale": one }));
+        assert_eq!(layers["3"], layer("solid"));
     }
 
     #[test]

@@ -1,4 +1,5 @@
 use super::Edit;
+use super::layers::shift_keys;
 use super::nest::change_values;
 use super::sources::sources_of;
 use super::stack::Lands;
@@ -107,7 +108,11 @@ impl Edit<'_> {
                 *self.layer(id)? = new;
                 self.freed.insert(id);
             }
-            if let (Thing::Mask(id), Some(new)) = (holder, mask) {
+            if let (Thing::Mask(id), Some(mut new)) = (holder, mask) {
+                // It follows a layer that is back at another time.
+                if let Some(copy) = back.iter().find(|c| Some(c.layer) == new.follows) {
+                    new.param_sets_mut().for_each(|params| shift_keys(params, copy.by));
+                }
                 *self.mask(id)? = new;
             }
             if let (Thing::Graph(id), Some(new)) = (holder, graph) {
@@ -205,6 +210,8 @@ impl Edit<'_> {
                 mask.id = self.new_id();
                 new_ids.insert(Thing::Mask(original.id), Thing::Mask(mask.id));
                 self.renew(&mut mask.params, &mut mask.items, &mut new_ids);
+                let followed = copies.iter().find(|c| Some(c.layer) == original.follows).unwrap_or(copy);
+                mask.param_sets_mut().for_each(|params| shift_keys(params, followed.by));
                 masks.push(mask);
             }
             (layer.id, layer.track) = (id, copy.track);

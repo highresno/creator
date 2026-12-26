@@ -1,12 +1,13 @@
-//! Drawings in time, on paint layers and in the mask he paints in.
+//! Drawings in time, in paintings and in the mask he paints in.
 
-use crate::drawing::PaintTarget;
+use crate::drawing::first_frame;
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason};
 use app_paint::{drawing_at, new_drawing};
 use app_project::content::Drawing;
-use app_project::{Address, EditError, Layer, LayerKind, Prop, Thing, Value};
+use app_project::{Address, Comp, EditError, Family, LayerId, Prop, Thing, Value};
 use app_time::Frame;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 const DRAWING: &str = "drawing";
@@ -28,11 +29,11 @@ pub fn commands() -> Vec<Command> {
 
 fn some_drawings(app: &App) -> Result<(), Reason> {
     Need::Comp.check(app)?;
-    let has = app.comp().is_some_and(|c| c.layers().any(|l| l.kind == LayerKind::Paint));
-    when(has || painted_mask(app).is_some(), "no_drawing_layer")
+    let has = |c: &Comp| c.masks().any(|m| m.items.of(Family::Shape).iter().any(|i| i.params.get(DRAWING).is_some()));
+    when(app.comp().is_some_and(|c| has(c)), "no_drawing_layer")
 }
 
-/// What is painted in time: a paint layer that is picked, or the mask he paints in.
+/// What is painted in time: in a painting, or in the mask he paints in.
 struct Painted<'a> {
     at: Address,
     prop: &'a Prop,
@@ -41,26 +42,19 @@ struct Painted<'a> {
     is_shown: bool,
 }
 
-fn painted_mask(app: &App) -> Option<Painted<'_>> {
-    let Ok(PaintTarget::Mask(_, Some(part))) = app.paint_target() else { return None };
-    let at = Address::new(Thing::Item(part), DRAWING);
-    let prop = app.store.project().prop(&at)?;
-    Some(Painted { at, prop, start: Frame(0), is_shown: true })
-}
-
+/// What the brush would paint in, on each picked layer. Two that share one have it once.
 fn painted(app: &App) -> Vec<Painted<'_>> {
-    if let Some(mask) = painted_mask(app) {
-        return vec![mask];
-    }
-    let layers = app.targets().into_iter().filter_map(|id| app.store.project().layer(id));
-    let paint = layers.filter(|l| l.kind == LayerKind::Paint);
-    paint.filter_map(|l| of_layer(app, l)).collect()
-}
-
-fn of_layer<'a>(app: &App, layer: &'a Layer) -> Option<Painted<'a>> {
-    let is_shown = layer.span.holds(app.session.frame.0 as f64);
-    let (at, prop) = (Address::layer(layer.id, DRAWING), layer.params.get(DRAWING)?);
-    Some(Painted { at, prop, start: layer.span.start, is_shown })
+    let project = app.store.project();
+    let of_layer = |layer: LayerId| {
+        let layer = project.layer(layer)?;
+        let part = Thing::Item(app.painted_part(layer)?);
+        let Some(Thing::Mask(drawn)) = project.holder(app.painted_part(layer)?) else { return None };
+        let start = first_frame(project, project.mask(drawn)?);
+        let (at, is_shown) = (Address::new(part, DRAWING), layer.span.holds(app.session.frame.0 as f64));
+        Some(Painted { prop: project.prop(&at)?, at, start, is_shown })
+    };
+    let mut seen = BTreeSet::new();
+    app.targets().into_iter().filter_map(of_layer).filter(|one| seen.insert(one.at.clone())).collect()
 }
 
 /// The drawing it starts with is there from its first frame.

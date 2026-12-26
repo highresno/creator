@@ -290,3 +290,45 @@ fn what_follows_across_the_border_keeps_its_time() {
     assert_eq!(at(&s), before);
     assert_eq!(s.store.project().comp(inner).unwrap().range, Span { start: Frame(10), end: Frame(60) });
 }
+
+/// A layer with a mask that follows it, one that lies in the comp, and a key on frame 20 in each.
+#[test]
+fn a_mask_goes_in_time_with_the_layer_it_follows() {
+    let mut s = scene();
+    let (home, clip) = (s.comp, s.clip);
+    let parts = s.edit(|e| {
+        let mut add = |follows, paints| {
+            let name = Name::own("M");
+            let mask = if paints { e.add_painting(home, name, follows)? } else { e.add_mask(home, name, follows)? };
+            let part = e.add_item(Thing::Mask(mask), app_project::Family::Shape, "strokes")?;
+            e.set_key(&Address::new(Thing::Item(part), "rotation"), Frame(20), &Value::Number(5.0))?;
+            Ok((mask, part))
+        };
+        Ok([add(Some(clip), false)?, add(Some(clip), true)?, add(None, false)?])
+    });
+    let parts = parts.unwrap();
+    let frames = |s: &Scene, part| {
+        let prop = s.store.project().prop(&Address::new(Thing::Item(part), "rotation")).unwrap();
+        prop.keys.iter().map(|k| k.frame.0).collect::<Vec<_>>()
+    };
+    s.edit(|e| e.move_layer(clip, Frame(5))).unwrap();
+    assert_eq!(parts.map(|(_, part)| frames(&s, part)), [[25], [25], [20]]);
+    // A copy that lands later has its own masks, as much later, and the first ones stay.
+    let track = s.store.project().layer(clip).unwrap().track;
+    let new = s.edit(|e| {
+        let use_it = e.add_item(Thing::Layer(clip), app_project::Family::Effect, "paint")?;
+        let to = Value::Ref(Some(Thing::Mask(parts[1].0)));
+        e.change_value(&Address::new(Thing::Item(use_it), "painting"), Frame(0), &to, false)?;
+        e.copy_layers(home, &[CopyTo { layer: clip, track, by: Frame(100) }])
+    });
+    let new = new.unwrap()[0];
+    assert_eq!(parts.map(|(_, part)| frames(&s, part)), [[25], [25], [20]]);
+    let project = s.store.project();
+    let copies: Vec<_> = project.comp(home).unwrap().masks().filter(|m| m.follows == Some(new)).collect();
+    assert_eq!(copies.iter().map(|m| m.paints).collect::<Vec<_>>(), [false, true]);
+    for mask in &copies {
+        assert_eq!(frames(&s, mask.items.of(app_project::Family::Shape)[0].id), [125]);
+    }
+    let user = &project.layer(new).unwrap().items.of(app_project::Family::Effect)[0];
+    assert_eq!(project.painting_of(user).unwrap().id, copies[1].id, "it shows its own");
+}

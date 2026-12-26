@@ -3,8 +3,9 @@
 #![cfg(test)]
 
 use app_commands::{App, BrushPart, HeldKeys, Pointer, Pressed, Registry, ViewTool};
+use app_geom::Mat3;
 use app_project::content::Drawing;
-use app_project::{Address, LayerId, LayerKind, Prop, Thing, Value};
+use app_project::{Address, Family, ItemId, LayerId, LayerKind, Prop, Thing, Value};
 use app_time::Frame;
 use std::sync::Arc;
 
@@ -55,8 +56,29 @@ fn active(app: &App) -> LayerId {
     app.session.active.unwrap()
 }
 
+/// What was painted in last is picked.
+fn painted(app: &App) -> Thing {
+    let is_strokes = |id: &&ItemId| app.store.project().item(**id).is_some_and(|i| i.kind.as_str() == "strokes");
+    Thing::Item(*app.session.parts.iter().find(is_strokes).expect("no strokes are picked"))
+}
+
+fn paint_effects(app: &App, layer: LayerId) -> Vec<ItemId> {
+    let effects = app.store.project().layer(layer).unwrap().items.of(Family::Effect);
+    effects.iter().filter(|e| e.kind.as_str() == "paint").map(|e| e.id).collect()
+}
+
+fn place(app: &App, strokes: Thing) -> Mat3 {
+    let now = app.now().unwrap();
+    let Some(Thing::Mask(holder)) = app.store.project().holder(if let Thing::Item(i) = strokes { i } else { panic!() })
+    else {
+        panic!("not in a painting")
+    };
+    let follows = app.store.project().mask(holder).unwrap().follows.unwrap();
+    app.eval().layer_matrix(follows, now).after(&Mat3::moved(app.eval().pair(strokes, "position", now)))
+}
+
 #[test]
-fn the_first_stroke_makes_a_layer_above_the_picked_one_that_follows_it() {
+fn the_first_stroke_gives_the_picked_layer_a_painting_that_follows_it() {
     let mut a = app(&["layer.new_solid"], ViewTool::Brush);
     let below = active(&a);
     let at = Address::layer(below, "position");
@@ -67,29 +89,118 @@ fn the_first_stroke_makes_a_layer_above_the_picked_one_that_follows_it() {
         })
         .unwrap();
     assert_eq!(stroke(&mut a, LINE, NONE), None);
-    let layer = a.store.project().layer(active(&a)).unwrap().clone();
-    assert_eq!((&layer.kind, layer.parent), (&LayerKind::Paint, Some(below)));
-    let order: Vec<_> = a.comp().unwrap().draw_order().iter().map(|l| l.id).collect();
-    assert_eq!(order, [below, layer.id]);
+    assert_eq!((active(&a), a.comp().unwrap().layers().count()), (below, 1), "on the layer itself");
+    let [effect] = paint_effects(&a, below)[..] else { panic!("one effect") };
+    let painting = a.painting_of(effect).unwrap();
+    assert_eq!(a.store.project().mask(painting).unwrap().follows, Some(below));
+    assert!(a.session.parts.contains(&effect));
     // It is painted where the pointer was, as thick as the brush is on the screen.
-    let painted = Arc::clone(&shown(&a, Thing::Layer(layer.id)).strokes[0]);
-    let matrix = a.eval().layer_matrix(layer.id, a.now().unwrap());
-    let first = matrix.point([painted.points[0][0], painted.points[0][1]]);
-    assert!((first[0] - 100.0).abs() < 1e-6 && (first[1] - 100.0).abs() < 1e-6, "{first:?}");
-    assert!((matrix.moves([0.0; 2], [painted.size, 0.0])[0] - 24.0).abs() < 1e-6);
+    let first = Arc::clone(&shown(&a, painted(&a)).strokes[0]);
+    let matrix = place(&a, painted(&a));
+    let at = matrix.point([first.points[0][0], first.points[0][1]]);
+    assert!((at[0] - 100.0).abs() < 1e-6 && (at[1] - 100.0).abs() < 1e-6, "{at:?}");
+    assert!((matrix.moves([0.0; 2], [first.size, 0.0])[0] - 24.0).abs() < 1e-6);
     a.store.undo().unwrap();
-    assert!(a.store.project().layer(layer.id).is_none(), "one step");
+    assert!(paint_effects(&a, below).is_empty(), "one step");
+}
+
+#[test]
+fn the_brush_paints_in_the_picked_effect_else_in_the_topmost_that_is_on() {
+    let mut a = app(&["layer.new_solid", "paint.new", "paint.new"], ViewTool::Brush);
+    let layer = active(&a);
+    let [low, high] = paint_effects(&a, layer)[..] else { panic!("two effects") };
+    let count = |a: &App, effect| a.shape_items(Thing::Mask(a.painting_of(effect).unwrap())).len();
+    a.session.parts.clear();
+    assert_eq!(stroke(&mut a, LINE, NONE), None);
+    assert_eq!([low, high].map(|e| count(&a, e)), [0, 1]);
+    a.session.parts = [low].into();
+    assert_eq!(stroke(&mut a, LINE, NONE), None);
+    assert_eq!([low, high].map(|e| count(&a, e)), [1, 1]);
+    // Muted: it can not be painted in, and nothing goes there by itself.
+    a.session.parts = [high].into();
+    run(&mut a, "part.mute");
+    assert_eq!(stroke(&mut a, LINE, NONE), Some("effect_off"));
+    a.session.parts.clear();
+    assert_eq!(stroke(&mut a, LINE, NONE), None);
+    assert_eq!(shown(&a, painted(&a)).strokes.len(), 2, "in the one that is seen");
+    assert_eq!(paint_effects(&a, layer).len(), 2);
+}
+
+#[test]
+fn an_empty_paint_effect_gets_its_painting_from_the_first_stroke() {
+    let mut a = app(&["layer.new_solid", "effect.paint"], ViewTool::Brush);
+    let [effect] = paint_effects(&a, active(&a))[..] else { panic!("one effect") };
+    assert!(a.painting_of(effect).is_none());
+    assert_eq!(stroke(&mut a, LINE, NONE), None);
+    assert!(a.painting_of(effect).is_some() && paint_effects(&a, active(&a)) == [effect]);
+}
+
+#[test]
+fn with_nothing_picked_he_paints_on_a_new_layer() {
+    let mut a = app(&["layer.new_solid", "edit.deselect"], ViewTool::Brush);
+    assert_eq!(stroke(&mut a, LINE, NONE), None);
+    let layer = active(&a);
+    assert_eq!(a.store.project().layer(layer).unwrap().kind, LayerKind::Paint);
+    assert_eq!(paint_effects(&a, layer).len(), 1);
+    assert_eq!(shown(&a, painted(&a)).strokes.len(), 1);
+}
+
+#[test]
+fn layers_share_a_drawing_and_one_can_get_its_own() {
+    let mut a = app(&["layer.new_solid", "layer.new_solid", "layer.new_solid"], ViewTool::Brush);
+    let all: Vec<_> = a.comp().unwrap().draw_order().iter().map(|l| l.id).collect();
+    assert_eq!(stroke(&mut a, LINE, NONE), None);
+    let first = a.painting_of(paint_effects(&a, all[2])[0]).unwrap();
+    a.pick([all[0], all[1]]);
+    a.link_drawn(first).unwrap();
+    assert_eq!(a.mask_users(first), 3);
+    // Painted on one of them, it is on all.
+    a.pick([all[0]]);
+    assert_eq!(stroke(&mut a, LINE, NONE), None);
+    assert_eq!(shown(&a, painted(&a)).strokes.len(), 2);
+    let field = Address::new(Thing::Item(paint_effects(&a, all[0])[0]), "painting");
+    assert_eq!(a.may_point_at(&field), [Thing::Mask(first)]);
+    run(&mut a, "mask.new");
+    assert_eq!(a.may_point_at(&field), [Thing::Mask(first)], "a mask is no drawing");
+    a.give_own_drawn(&field).unwrap();
+    let own = a.painting_of(paint_effects(&a, all[0])[0]).unwrap();
+    assert!(own != first && a.mask_users(first) == 2);
+    a.give_new_drawn(&field).unwrap();
+    assert!(a.shape_items(Thing::Mask(a.painting_of(paint_effects(&a, all[0])[0]).unwrap())).is_empty());
+    let before = a.comp().unwrap().masks().count();
+    run(&mut a, "paint.purge");
+    assert_eq!(a.comp().unwrap().masks().count(), before - 1, "the copy nobody uses");
+}
+
+#[test]
+fn a_copied_layer_has_a_drawing_of_its_own_and_a_moved_one_takes_its_drawings_along() {
+    let mut a = app(&["layer.new_solid"], ViewTool::Brush);
+    assert_eq!(stroke(&mut a, LINE, NONE), None);
+    let first = active(&a);
+    a.go_to(Frame(10));
+    run(&mut a, "paint.new_drawing");
+    let frames = |a: &App, layer| {
+        let painting = a.painting_of(paint_effects(a, layer)[0]).unwrap();
+        let part = Thing::Item(a.shape_items(Thing::Mask(painting))[0].id);
+        (painting, drawing(a, part).keys.iter().map(|k| k.frame.0).collect::<Vec<_>>())
+    };
+    run(&mut a, "layer.duplicate");
+    let copy = active(&a);
+    assert!(copy != first && frames(&a, copy).0 != frames(&a, first).0);
+    a.store.edit("t", a.place(), |e| e.move_layer(copy, Frame(7))).unwrap();
+    assert_eq!((frames(&a, first).1, frames(&a, copy).1), (vec![0, 10], vec![7, 17]));
 }
 
 #[test]
 fn the_next_stroke_goes_on_the_same_layer_and_shift_goes_on_from_the_last() {
     let mut a = app(&["comp.new"], ViewTool::Brush);
     stroke(&mut a, LINE, NONE);
-    let layer = Thing::Layer(active(&a));
+    let layer = painted(&a);
     stroke(&mut a, &[[300.0, 300.0]], SHIFT);
     let all = shown(&a, layer);
     assert_eq!(all.strokes.len(), 2);
-    let line: Vec<_> = all.strokes[1].points.iter().map(|p| [p[0], p[1]]).collect();
+    let on = place(&a, layer);
+    let line: Vec<_> = all.strokes[1].points.iter().map(|p| on.point([p[0], p[1]])).collect();
     assert_eq!(line, [[200.0, 100.0], [300.0, 300.0]]);
     // Dragged with Shift: a line of its own.
     stroke(&mut a, &[[10.0, 10.0], [60.0, 90.0], [50.0, 10.0]], SHIFT);
@@ -100,7 +211,7 @@ fn the_next_stroke_goes_on_the_same_layer_and_shift_goes_on_from_the_last() {
 fn auto_key_starts_a_new_drawing_and_the_eraser_a_copy() {
     let mut a = app(&["comp.new"], ViewTool::Brush);
     stroke(&mut a, LINE, NONE);
-    let layer = Thing::Layer(active(&a));
+    let layer = painted(&a);
     a.session.auto_key = true;
     a.go_to(Frame(10));
     stroke(&mut a, LINE, NONE);
@@ -145,7 +256,7 @@ fn a_mask_that_is_open_is_painted_in_white_and_the_eraser_takes_away() {
 #[test]
 fn the_eraser_needs_something_to_erase() {
     let mut a = app(&["layer.new_solid"], ViewTool::Eraser);
-    assert_eq!(stroke(&mut a, LINE, NONE), Some("no_paint_layer"));
+    assert_eq!(stroke(&mut a, LINE, NONE), Some("nothing_to_erase"));
     a.session.view_tool = ViewTool::Brush;
     stroke(&mut a, LINE, NONE);
     let track = a.store.project().layer(active(&a)).unwrap().track;
@@ -177,13 +288,12 @@ fn over_a_layer_in_space_the_paint_lies_in_its_plane() {
     let turned = Address::layer(below, "rotation_y");
     a.store.edit("t", a.place(), |e| e.change_value(&turned, Frame(0), &Value::Number(40.0), false)).unwrap();
     assert_eq!(stroke(&mut a, LINE, NONE), None);
-    let layer = a.store.project().layer(active(&a)).unwrap().clone();
-    assert!(layer.is_in_space() && layer.parent == Some(below));
-    let painted = Arc::clone(&shown(&a, Thing::Layer(layer.id)).strokes[0]);
+    assert_eq!(active(&a), below);
+    let painted_on = place(&a, painted(&a));
+    let painted = Arc::clone(&shown(&a, painted(&a)).strokes[0]);
     // On the same place of the plane as the pointer saw, through the perspective.
     for (point, seen) in [(painted.points[0], LINE[0]), (*painted.points.last().unwrap(), LINE[2])] {
-        let matrix = a.eval().layer_matrix(below, a.now().unwrap());
-        let at = matrix.point([point[0], point[1]]);
+        let at = painted_on.point([point[0], point[1]]);
         assert!((at[0] - seen[0]).abs() < 1e-3 && (at[1] - seen[1]).abs() < 1e-3, "{at:?} {seen:?}");
     }
 }
@@ -213,28 +323,22 @@ fn a_mask_is_painted_frame_by_frame_once_it_has_two_drawings() {
 }
 
 #[test]
-fn a_first_stroke_is_there_as_long_as_the_picked_clips_and_never_where_it_is_not_seen() {
-    let painted = |at: i64| {
-        let mut a = app(&["layer.new_solid", "layer.new_solid"], ViewTool::Brush);
-        let all: Vec<_> = a.comp().unwrap().layers().map(|l| l.id).collect();
-        a.store
-            .edit("t", a.place(), |e| {
-                for (layer, (start, end)) in all.iter().zip([(20, 60), (100, 150)]) {
-                    e.layer(*layer)?.span = app_project::Span { start: Frame(start), end: Frame(end) };
-                }
-                Ok(())
-            })
-            .unwrap();
-        a.pick(all);
-        a.go_to(Frame(at));
-        assert_eq!(stroke(&mut a, LINE, NONE), None);
-        let layer = a.store.project().layer(active(&a)).unwrap().clone();
-        assert_eq!(shown(&a, Thing::Layer(layer.id)).strokes.len(), 1);
-        (layer.kind == LayerKind::Paint).then_some((layer.span.start.0, layer.span.end.0))
-    };
-    assert_eq!(painted(110), Some((20, 150)), "over the active one");
-    assert_eq!(painted(80), Some((20, 150)), "in the hole between them");
-    assert_eq!(painted(200), Some((0, 250)));
+fn he_never_paints_where_it_is_not_seen() {
+    let mut a = app(&["layer.new_solid"], ViewTool::Brush);
+    let layer = active(&a);
+    let span = app_project::Span { start: Frame(20), end: Frame(60) };
+    a.store
+        .edit("t", a.place(), |e| {
+            e.layer(layer)?.span = span;
+            Ok(())
+        })
+        .unwrap();
+    a.go_to(Frame(80));
+    assert_eq!(stroke(&mut a, LINE, NONE), Some("playhead_outside"));
+    a.go_to(Frame(30));
+    assert_eq!(stroke(&mut a, LINE, NONE), None);
+    run(&mut a, "km.mute");
+    assert!(stroke(&mut a, LINE, NONE).is_some());
 }
 
 #[test]
@@ -244,7 +348,7 @@ fn a_picked_drawing_is_the_one_that_is_copied() {
     a.go_to(Frame(10));
     run(&mut a, "paint.new_drawing");
     a.go_to(Frame(20));
-    let own = Thing::Layer(active(&a));
+    let own = painted(&a);
     let strokes = |app: &App| (shown(app, own).strokes.len(), drawing(app, own).keys.len());
     assert_eq!(strokes(&a), (0, 2));
     let first = drawing(&a, own).keys[0].id;

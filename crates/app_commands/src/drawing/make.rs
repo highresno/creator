@@ -1,15 +1,12 @@
 //! Where a new drawing lands. The picked layer decides (Magnus 2026-12-22): in a vector layer or an open mask it is one
 //! more shape, on any other layer that has a picture it is a new mask, and with nothing picked a new vector layer.
 
-use super::holder::MASK;
+use super::kinds::{DrawnKind, add_drawn_on};
 use crate::App;
 use crate::add_cmds::{NewLayer, add_new_layer};
 use app_geom::Mat3;
 use app_path::{NewShape, add_shape};
-use app_project::{
-    Address, CompId, Edit, EditError, Family, Item, ItemId, LayerId, LayerKind, MaskId, Name, Project, Span, Thing,
-    Value,
-};
+use app_project::{Address, CompId, Edit, EditError, Item, ItemId, LayerId, LayerKind, Span, Thing, Value};
 use app_time::Frame;
 
 /// What a new shape has from the last one he made or changed.
@@ -63,14 +60,6 @@ impl App {
         LOOK.into_iter().filter_map(value).collect()
     }
 
-    /// The picked Mask effect of a layer that has no mask yet: a drawing goes into that one.
-    pub(crate) fn empty_mask_effect(&self, layer: LayerId) -> Option<ItemId> {
-        let project = self.store.project();
-        let effects = project.items(Thing::Layer(layer)).map_or(&[][..], |i| i.of(Family::Effect));
-        let mut picked = effects.iter().filter(|e| self.session.parts.contains(&e.id) && e.kind.as_str() == MASK);
-        picked.find(|e| self.mask_of(e.id).is_none()).map(|e| e.id)
-    }
-
     /// Picks what was made.
     pub(crate) fn land(&mut self, landed: Landed) {
         if let Some(comp) = landed.comp.filter(|c| self.session.comp != Some(*c)) {
@@ -105,34 +94,6 @@ impl App {
     }
 }
 
-/// A new mask on a layer, which it follows, and an effect there that uses it: `effect` if it has none yet, else a new
-/// Mask effect at the end.
-pub(crate) fn add_mask_on(
-    e: &mut Edit<'_>,
-    layer: LayerId,
-    effect: Option<ItemId>,
-) -> Result<(MaskId, ItemId), EditError> {
-    let comp = e.project().comp_of(Thing::Layer(layer)).ok_or(EditError::Missing("the comp"))?;
-    let (id, name) = (comp.id, next_mask_name(e.project(), comp.id));
-    let mask = e.add_mask(id, name, Some(layer))?;
-    let effect = match effect {
-        Some(effect) => effect,
-        None => e.add_item(Thing::Layer(layer), Family::Effect, MASK)?,
-    };
-    use_mask(e, effect, Some(mask))?;
-    Ok((mask, effect))
-}
-
-pub(crate) fn next_mask_name(project: &Project, comp: CompId) -> Name {
-    let masks = project.comp(comp).into_iter().flat_map(|c| c.masks());
-    Name::next(MASK, masks.map(|m| &m.name))
-}
-
-pub(crate) fn use_mask(e: &mut Edit<'_>, effect: ItemId, mask: Option<MaskId>) -> Result<(), EditError> {
-    let at = Address::new(Thing::Item(effect), MASK);
-    e.change_value(&at, Frame(0), &Value::Ref(mask.map(Thing::Mask)), false)
-}
-
 /// What `draw` needs to know from the app, so it can run inside an edit.
 pub(crate) struct Drawing {
     pub target: Target,
@@ -142,7 +103,8 @@ pub(crate) struct Drawing {
 
 impl App {
     pub(crate) fn drawing_on(&self, target: Target) -> Drawing {
-        let empty_effect = if let Target::NewMask(layer) = target { self.empty_mask_effect(layer) } else { None };
+        let empty_effect =
+            if let Target::NewMask(layer) = target { self.empty_effect(DrawnKind::Mask, layer) } else { None };
         Drawing { target, place: self.drawn_layer_place(), empty_effect }
     }
 }
@@ -158,7 +120,7 @@ impl Drawing {
         match self.target {
             Target::In(holder) => Ok(Landed { shape: Some(add(e, holder)?), ..Landed::default() }),
             Target::NewMask(layer) => {
-                let (mask, effect) = add_mask_on(e, layer, self.empty_effect)?;
+                let (mask, effect) = add_drawn_on(e, DrawnKind::Mask, layer, self.empty_effect)?;
                 let shape = Some(add(e, Thing::Mask(mask))?);
                 Ok(Landed { layer: Some(layer), effect: Some(effect), shape, comp: None })
             }
@@ -179,7 +141,7 @@ impl Drawing {
     }
 }
 
-/// Drawn from numbers or points; not brush strokes, a gradient or a layer in a mask.
+/// DrawnKind from numbers or points; not brush strokes, a gradient or a layer in a mask.
 pub(crate) fn is_outline(shape: &Item) -> bool {
     shape.kind.as_str() == "outline"
 }

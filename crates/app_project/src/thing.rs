@@ -31,6 +31,8 @@ pub enum ThingKind {
     Layer,
     Item,
     Mask,
+    /// A `Thing::Mask` that is painted in, see `Mask::paints`.
+    Painting,
     Graph,
     Media,
     Marker,

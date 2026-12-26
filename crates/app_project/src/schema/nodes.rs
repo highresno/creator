@@ -304,7 +304,7 @@ pub(super) fn extra(kind: &str) -> &'static [ParamSpec] {
 
 /// The effect that puts a graph on a layer. It is not a node: a graph inside a graph is a group.
 pub const GRAPH_EFFECT: &str = "effect_nodes";
-const NOT_NODES: &[&str] = &[GRAPH_EFFECT, "mask", DENOISE];
+const NOT_NODES: &[&str] = &[GRAPH_EFFECT, "mask", "paint", DENOISE];
 
 /// Effects that make a picture from nothing, so as nodes they have no picture in.
 const FROM_NOTHING: &[&str] = &["gradient", "shape", "checker", "voronoi"];

@@ -38,11 +38,11 @@ fn a_comp_and_paint_fill_the_square_from_the_middle() {
     let mut scene = Scene::new();
     let inner = scene.comp;
     scene.solid(RED);
-    let paint = scene.add(LayerKind::Paint);
+    let (paint, part) = scene.paint_layer();
     let color = [0.0, 0.0, 1.0, 1.0];
     let points = vec![[32.0, 0.0, 1.0], [32.0, 32.0, 1.0]];
     let stroke = BrushStroke { erase: false, size: 8.0, hardness: 1.0, opacity: 1.0, flow: 1.0, color, points };
-    scene.stroke(Thing::Layer(paint), stroke);
+    scene.stroke(part, stroke);
     let picture = small(&mut scene, paint).unwrap();
     assert_eq!((at(&picture, 32, 32), at(&picture, 10, 32)), ([0, 0, 255, 255], [0; 4]));
     let outer = scene.edit(|e| {

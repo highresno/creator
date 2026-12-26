@@ -51,7 +51,12 @@ fn files_text_shapes_and_paint_are_seen() {
         let points = points.map(|t| [1800.0 + 1600.0 * t, 1800.0 - 120.0 * (t * 9.0).sin(), 0.4 + 0.6 * t]).collect();
         let color = [0.2, 0.9, 0.5, 1.0];
         let stroke = BrushStroke { erase: false, size: 120.0, hardness: 0.6, opacity: 1.0, flow: 1.0, color, points };
-        app_paint::paint(e, &Address::new(Thing::Layer(paint), "drawing"), Frame(0), Frame(0), stroke, false)
+        let comp = e.project().comp_of(Thing::Layer(paint)).unwrap().id;
+        let painting = e.add_painting(comp, app_project::Name::own("P"), Some(paint))?;
+        let part = e.add_item(Thing::Mask(painting), Family::Shape, "strokes")?;
+        let user = e.add_item(Thing::Layer(paint), Family::Effect, "paint")?;
+        set(e, Thing::Item(user), &[("painting", Value::Ref(Some(Thing::Mask(painting))))])?;
+        app_paint::paint(e, &Address::new(Thing::Item(part), "drawing"), Frame(0), Frame(0), stroke, false)
     });
     made.unwrap();
     // It is read on another thread: a busy machine needs a moment for it.

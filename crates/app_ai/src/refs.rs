@@ -29,7 +29,7 @@ fn made(kind: ThingKind, number: u64) -> Thing {
         ThingKind::Track => Thing::Track(AnyId::from_number(number)),
         ThingKind::Layer => Thing::Layer(AnyId::from_number(number)),
         ThingKind::Item => Thing::Item(AnyId::from_number(number)),
-        ThingKind::Mask => Thing::Mask(AnyId::from_number(number)),
+        ThingKind::Mask | ThingKind::Painting => Thing::Mask(AnyId::from_number(number)),
         ThingKind::Graph => Thing::Graph(AnyId::from_number(number)),
         ThingKind::Media => Thing::Media(AnyId::from_number(number)),
         ThingKind::Marker => Thing::Marker(AnyId::from_number(number)),

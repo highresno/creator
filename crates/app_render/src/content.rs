@@ -45,16 +45,17 @@ pub(crate) struct Outlines {
     pub own: Rect,
 }
 
-enum Pieces {
+pub(crate) enum Pieces {
     Drawn(Vec<Drawn>),
-    Strokes(Vec<PaintedStroke>),
+    /// Each with its place on the layer.
+    Strokes(Vec<(PaintedStroke, Affine)>),
 }
 
 impl Outlines {
     pub fn draw(&self, marks: &mut Marks, to_texels: Affine) {
         match &self.pieces {
             Pieces::Drawn(all) => all.iter().for_each(|d| marks.draw(d, to_texels)),
-            Pieces::Strokes(all) => all.iter().for_each(|s| marks.stroke(s, to_texels)),
+            Pieces::Strokes(all) => all.iter().for_each(|(s, place)| marks.stroke(s, to_texels * *place)),
         }
     }
 
@@ -62,7 +63,7 @@ impl Outlines {
     pub fn only_adds(&self) -> bool {
         match &self.pieces {
             Pieces::Drawn(_) => true,
-            Pieces::Strokes(all) => !all.iter().any(|s| s.erase),
+            Pieces::Strokes(all) => !all.iter().any(|(s, _)| s.erase),
         }
     }
 }
@@ -119,18 +120,14 @@ impl Stage<'_> {
                 Some(Content::Outlines(Outlines { ink, own: whole(size), pieces: Pieces::Drawn(vector.drawn()) }))
             }
             LayerKind::Paint => {
-                let owner = Thing::Layer(layer.id);
-                let drawing = self.drawing(owner, moment)?;
-                let part = if self.at_work == Some(layer.id) { 0.0..1.0 } else { self.painted_part(owner, moment) };
-                let strokes = self.strokes(&drawing, part, scale);
-                let ink = bounds(&strokes)?;
-                Some(Content::Outlines(Outlines { ink, own: whole(size), pieces: Pieces::Strokes(strokes) }))
+                let (pieces, ink) = self.lowest_strokes(layer, moment, scale)?;
+                Some(Content::Outlines(Outlines { ink, own: whole(size), pieces }))
             }
             LayerKind::Empty | LayerKind::Adjustment | LayerKind::Camera | LayerKind::Audio { .. } => None,
         }
     }
 
-    /// The drawing that shows, on a paint layer or in a mask. `None` = nothing is painted.
+    /// The drawing that shows, in a part of a painting or of a mask. `None` = nothing is painted.
     pub(crate) fn drawing(&self, owner: Thing, moment: Moment) -> Option<Arc<Drawing>> {
         let at = Address::new(owner, "drawing");
         let frame = self.eval.own_frame(owner, moment)?;
@@ -138,13 +135,9 @@ impl Stage<'_> {
         (!drawing.strokes.is_empty()).then_some(drawing)
     }
 
-    /// The drawings before and after the one of this paint layer that shows, faintly over everything.
+    /// The drawings before and after the one of this part that shows, faintly over everything.
     pub(crate) fn drawings_around(&mut self, owner: Thing, moment: Moment, board: &Board<'_>) {
-        let place = match owner {
-            Thing::Layer(layer) => self.eval.layer_matrix(layer, moment),
-            _ => self.painted_place(owner, moment),
-        };
-        let to_texels = board.from_comp.after(&place);
+        let to_texels = board.from_comp.after(&self.painted_place(owner, moment));
         let (Some(prop), Some(frame)) =
             (self.eval.project().prop(&Address::new(owner, "drawing")), self.eval.own_frame(owner, moment))
         else {
@@ -156,7 +149,8 @@ impl Stage<'_> {
             let Some(drawing) = drawing else { continue };
             let mut strokes = self.strokes(&drawing, 0.0..1.0, 1.0);
             strokes.iter_mut().for_each(|stroke| put_tint(stroke, tint));
-            if let Some(ink) = bounds(&strokes) {
+            let strokes: Vec<_> = strokes.into_iter().map(|s| (s, Affine::IDENTITY)).collect();
+            if let Some(ink) = bounds(strokes.iter().map(|(s, place)| (s, *place))) {
                 let outlines = Outlines { ink, own: whole, pieces: Pieces::Strokes(strokes) };
                 self.outlines(&outlines, &laying, board.target);
             }
@@ -164,6 +158,9 @@ impl Stage<'_> {
     }
 
     pub(crate) fn painted_part(&self, owner: Thing, moment: Moment) -> Range<f64> {
+        if self.is_at_work_on(owner) {
+            return 0.0..1.0;
+        }
         let values = self.eval.values(owner, moment);
         let (a, b) = (values.share("start"), values.share("end"));
         a.min(b)..a.max(b)
@@ -216,8 +213,9 @@ fn whole([w, h]: [f64; 2]) -> Rect {
     Rect::new(0.0, 0.0, w, h)
 }
 
-fn bounds(strokes: &[PaintedStroke]) -> Option<Rect> {
-    strokes.iter().filter(|s| !s.erase).map(|s| s.bounds).reduce(|a, b| a.union(b))
+pub(crate) fn bounds<'s>(strokes: impl Iterator<Item = (&'s PaintedStroke, Affine)>) -> Option<Rect> {
+    let inked = strokes.filter(|(s, _)| !s.erase);
+    inked.map(|(s, place)| place.transform_rect_bbox(s.bounds)).reduce(|a, b| a.union(b))
 }
 
 /// How finely something with pixels of its own is drawn: never more than those. In halves, so it does not change on every

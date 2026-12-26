@@ -22,7 +22,7 @@ Values
 Parts of layers
 - add_part {on: layer or mask, kind: an effect such as gaussian_blur, or on a vector layer or mask rectangle|ellipse|polygon|star|path, values?, place? 0 = first, as?}
 - animate_text {layer, what: opacity|position|scale|..., part? an animator that is there, at?, values?, as?} – letters one after the other. The animator's own values decide how; key its values to move it
-- add_mask {layers[], mask? one to share, as?} – then add_part on the mask for its shape
+- add_mask {layers[], mask? one to share, as?} – then add_part on the mask for its shape. What he has painted is a mask too, with "paints": shared the same way
 - set_part {part, enabled}; copy_part {part, as?}; order {parts[] all of one list, first = worked out first}
 
 Graphs (node effects, and films in Render)

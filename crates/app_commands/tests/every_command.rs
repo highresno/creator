@@ -6,8 +6,8 @@
 use app_commands::keys::Panel;
 use app_commands::{ActsOn, App, LayoutFacts, MediaPlace, Refused, Registry, Typed};
 use app_path::{Form, NewShape, add_shape};
-use app_project::content::{BrushStroke, Contour, Drawing, Font, Path, PathPoint};
-use app_project::{Address, Edit, Family, LayerKind, MediaKind, Name, Project, Span, Thing, Value};
+use app_project::content::{Contour, Font, Path, PathPoint};
+use app_project::{Address, Edit, Family, MediaKind, Name, Project, Thing, Value};
 use app_time::Frame;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -16,7 +16,10 @@ use std::sync::Arc;
 mod alone;
 #[path = "every_command/files.rs"]
 mod files;
+#[path = "every_command/paint.rs"]
+mod paint;
 use files::{add_cutout, add_files, add_film, add_films, add_scenes, add_sounds, add_these};
+use paint::{add_paint, with_paintings};
 
 fn scene(registry: &Registry, commands: &[&str], then: impl Fn(&mut App)) -> App {
     let mut app = App::default();
@@ -417,6 +420,8 @@ const SCENES: &[Scene] = &[
     ("range", &["layer.new_solid", "time.set_end"], |a| a.go_to(Frame(15))),
     ("paint, playhead outside", &["comp.new"], |a| add_paint(a, 1, 400)),
     ("a mask is open", &["layer.new_solid", "mask.new"], |_| {}),
+    ("a painting is open", &["layer.new_solid", "paint.new"], |_| {}),
+    ("a painting nobody uses", &["layer.new_solid", "paint.new", "part.delete"], |_| {}),
     ("a mask nobody uses", &["layer.new_solid", "mask.new", "part.delete"], |_| {}),
     ("a comp in a comp", &["layer.new_solid", "layer.precompose"], |_| {}),
     ("a program that updates itself", &[], handed_out),
@@ -552,23 +557,6 @@ fn add_shapes(app: &mut App) {
 fn add_and_pick_the_lowest(app: &mut App) {
     add_shapes(app);
     app.session.parts = app.selected().iter().map(|l| l.items.of(Family::Shape)[0].id).collect();
-}
-
-/// A picked paint layer with so many strokes.
-fn add_paint(app: &mut App, strokes: usize, playhead: i64) {
-    let (comp, place) = (app.session.comp.unwrap(), app.place());
-    let points = vec![[0.0, 0.0, 1.0], [50.0, 50.0, 1.0]];
-    let stroke =
-        BrushStroke { erase: false, size: 10.0, hardness: 1.0, opacity: 1.0, flow: 1.0, color: [1.0; 4], points };
-    let drawing = Drawing { strokes: std::iter::repeat_n(Arc::new(stroke), strokes).collect() };
-    let made = app.store.edit("paint", place, |e| {
-        let track = e.add_track(comp, None)?;
-        let span = Span { start: Frame(0), end: Frame(250) };
-        e.add_layer(comp, track, span, LayerKind::Paint, Name::next("paint", std::iter::empty()))
-    });
-    app.pick([made.unwrap()]);
-    set(app, "drawing", &Value::Drawing(Arc::new(drawing)));
-    app.go_to(Frame(playhead));
 }
 
 fn pick_all(app: &mut App) {
@@ -730,7 +718,6 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
         let mut tried = false;
         for (first, make, extra, then) in setups {
             let mut app = scene(&registry, first, make);
-            let comp = app.session.comp.unwrap();
             let layers: Vec<_> = app.comp().unwrap().layers().map(|l| l.id).collect();
             let (left_alone, picked) = layers.split_first().unwrap();
             app.pick(picked.iter().copied());
@@ -744,11 +731,12 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
             tried = true;
             let before = Arc::clone(app.store.project());
             registry.run(&command.id, &mut app).unwrap();
-            let (old, new) = (before.comp(comp).unwrap(), app.store.project().comp(comp).unwrap().clone());
+            let after = Arc::clone(app.store.project());
+            let (old, new) = (|layer| with_paintings(&before, layer), |layer| with_paintings(&after, layer));
             for layer in picked {
-                assert_ne!(old.layer(*layer), new.layer(*layer), "{} skipped a picked layer", command.id);
+                assert_ne!(old(*layer), new(*layer), "{} skipped a picked layer", command.id);
             }
-            assert_eq!(old.layer(*left_alone), new.layer(*left_alone), "{} touched another layer", command.id);
+            assert_eq!(old(*left_alone), new(*left_alone), "{} touched another layer", command.id);
             app.store.undo().unwrap();
             assert!(app.store.project().same_content(&before), "{} is more than one step", command.id);
         }

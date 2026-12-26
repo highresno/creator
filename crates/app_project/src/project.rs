@@ -3,8 +3,8 @@ use crate::graph::AssetLink;
 use crate::schema::{self, AXIS, ParamSpec, Sizes, axis_spec};
 use crate::{
     Address, AnyId, Bin, BinId, ColorChoice, CompId, CompInput, FileAbout, Filing, Graph, GraphId, GroupId, Home, Item,
-    ItemId, Items, Layer, LayerGroup, LayerId, LayerKind, Marker, MarkerId, MaskId, MediaId, Name, ParamSet, Prop,
-    RulerGuide, SceneSource, SmartBin, SmartBinId, Span, Thing, TrackId, Value,
+    ItemId, Items, Layer, LayerGroup, LayerId, LayerKind, Marker, MarkerId, Mask, MaskId, MediaId, Name, ParamSet,
+    Prop, RulerGuide, SceneSource, SmartBin, SmartBinId, Span, Thing, TrackId, Value,
 };
 use app_time::{Fps, Frame};
 use serde::{Deserialize, Serialize};
@@ -132,23 +132,6 @@ pub struct Track {
     /// As on a layer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Arc<str>>,
-}
-
-/// A shape in the comp's own space that cuts or limits things. It is shared: effects point at it with a
-/// `Value::Ref`, and feather, invert and the like belong to who uses it, not to the mask.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Mask {
-    pub id: MaskId,
-    pub name: Name,
-    /// Moves with this layer.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub follows: Option<LayerId>,
-    #[serde(default)]
-    pub params: ParamSet,
-    /// Its shapes, from the bottom up.
-    #[serde(default)]
-    pub items: Items,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -281,14 +264,6 @@ impl Project {
 
     pub fn layer(&self, id: LayerId) -> Option<&Arc<Layer>> {
         self.comp_of(Thing::Layer(id))?.layers.get(&id)
-    }
-
-    /// The mask an effect uses.
-    pub fn mask_of(&self, item: &Item) -> Option<&Arc<Mask>> {
-        match item.params.get("mask").map(|p| &p.base) {
-            Some(crate::Value::Ref(Some(Thing::Mask(id)))) => self.mask(*id),
-            _ => None,
-        }
     }
 
     pub fn mask(&self, id: MaskId) -> Option<&Arc<Mask>> {

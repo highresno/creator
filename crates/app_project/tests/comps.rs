@@ -85,7 +85,12 @@ fn what_is_in_the_middle_stays_there_when_the_comp_gets_another_size() {
     let camera = scene.add(comp, LayerKind::Camera, &[("focal", Value::Number(35.0))]);
     let adjustment = scene.add(comp, LayerKind::Adjustment, &[]);
     let hangs = scene.add(comp, LayerKind::Solid, &half);
-    let paint = scene.add(comp, LayerKind::Paint, &[("drawing", stroke())]);
+    let painting = scene.edit(|e| {
+        let painting = e.add_painting(comp, Name::own("P"), None)?;
+        let part = e.add_item(Thing::Mask(painting), Family::Shape, "strokes")?;
+        e.change_value(&Address::new(Thing::Item(part), "drawing"), Frame(0), &stroke(), false)?;
+        Ok(part)
+    });
     let vector = scene.add(comp, LayerKind::Vector, &[]);
     let outer = scene.edit(|e| Ok(e.add_comp(Name::own("O"), [1920, 1080], Fps::FPS_25, Frame(100))));
     let shows = scene.add(outer, LayerKind::Comp { comp }, &[("scale", at(50.0, 50.0))]);
@@ -123,9 +128,7 @@ fn what_is_in_the_middle_stays_there_when_the_comp_gets_another_size() {
     near(scene.seen(vector, [0.0, 0.0]), [0.0, 0.0]);
     near(shape_of(&scene, free), by(free_at));
     near(shape_of(&scene, tied), tied_at);
-    let drawn = scene.store.project().prop(&Address::layer(paint, "drawing")).unwrap().base.clone();
-    let Value::Drawing(drawn) = drawn else { panic!() };
-    assert_eq!(drawn.strokes[0].points, [[-320.0, 620.0, 1.0]]);
+    near(scene.pair(Thing::Item(painting), "position"), by([0.0; 2]));
     near(scene.seen(shows, by([100.0, 200.0])), shown);
     let guides = &scene.store.project().comp(comp).unwrap().ruler_guides;
     assert_eq!(guides.iter().map(|g| g.at).collect::<Vec<_>>(), [540, 960]);

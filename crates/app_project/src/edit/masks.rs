@@ -31,7 +31,7 @@ impl Edit<'_> {
         let home = Arc::clone(self.project.comp(comp).ok_or(missing.clone())?);
         let mut mask = Mask::clone(home.masks.get(&id).ok_or(missing)?);
         mask.id = self.new_id();
-        mask.name = Name::next("mask", home.masks().map(|m| &m.name));
+        mask.name = Name::next(mask.code(), home.masks().map(|m| &m.name));
         let mut ids = BTreeMap::from([(Thing::Mask(id), Thing::Mask(mask.id))]);
         self.renew(&mut mask.params, &mut mask.items, &mut ids);
         mask.change_refs(&|t| Some(ids.get(&t).copied().unwrap_or(t)));

@@ -15,6 +15,7 @@ pub(crate) use kept::{Kept, key_of};
 pub use watch::{SeenNode, Watched, WatchedNode};
 
 use crate::compose::Stage;
+use crate::paintings::is_paint;
 use crate::passes::to_open_light;
 use crate::picture::Picture;
 use crate::stack::Around;
@@ -41,7 +42,10 @@ impl Look {
     pub(crate) fn effects<'l>(&self, layer: &'l Layer) -> impl Iterator<Item = &'l Item> + Clone + use<'l> {
         let all = layer.items.of(Family::Effect).iter();
         let alone: Vec<_> = all.clone().map(|i| i.id).filter(|id| self.solo.contains(id)).collect();
-        all.filter(move |i| i.enabled && (alone.is_empty() || alone.contains(&i.id)))
+        // On a paint layer the paint is the layer: another effect alone still has it to work on.
+        let is_picture = |i: &Item| layer.kind == LayerKind::Paint && is_paint(i);
+        let keeps_paint = !all.clone().any(|i| alone.contains(&i.id) && is_paint(i));
+        all.filter(move |i| i.enabled && (alone.is_empty() || alone.contains(&i.id) || keeps_paint && is_picture(i)))
     }
 }
 

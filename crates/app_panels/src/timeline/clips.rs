@@ -3,7 +3,7 @@
 use super::markers;
 use super::rows::Holds;
 use super::ruler::ticks;
-use super::sight::{Clip, Sight, drawings};
+use super::sight::{Clip, Sight};
 use super::waves::{self, Look};
 use crate::thumb::thumb;
 use app_commands::cuts::End;
@@ -245,9 +245,8 @@ fn contents(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, shade: imp
 /// Where a layer has keys, whatever they are for: along the bottom, over the name and the small picture. Only to look at: open its rows to move them.
 fn sum_keys(painter: &Painter, desk: &Desk, sight: &Sight, clip: &Clip) {
     let layer = &clip.layer;
-    let own: BTreeSet<_> = drawings(layer).iter().map(|k| k.id).collect();
     let props = layer.param_sets().flat_map(|set| set.iter()).flat_map(|(_, prop)| &prop.keys);
-    let frames: BTreeSet<Frame> = props.filter(|k| !own.contains(&k.id)).map(|k| k.frame).collect();
+    let frames: BTreeSet<Frame> = props.map(|k| k.frame).collect();
     let low = clip.rect.bottom() - clip.low - tokens::KEY_SIZE_SUM / 2.0 - 2.0 * tokens::HAIRLINE;
     for frame in frames.into_iter().filter(|f| *f >= layer.span.start && *f <= layer.span.end) {
         let at = pos2(sight.at(frame), low.max(clip.rect.center().y));

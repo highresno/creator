@@ -157,6 +157,8 @@ pub static EFFECTS: &[ItemSpec] = &[
             MASK_OPACITY.when(MASKED),
         ],
     },
+    // What he has painted, laid over the layer where it stands in the list.
+    ItemSpec { key: "paint", category: "generate", params: &[ParamSpec::picker("painting", ThingKind::Painting)] },
     // The panel and Properties draw the picker of the graph themselves, with its name and its users.
     ItemSpec { key: GRAPH_EFFECT, category: "utility", params: &[ParamSpec::picker(GRAPH, ThingKind::Graph).hidden()] },
     // Works on what the camera wrote, so it is always the first and only on a film: see `FIRST`.

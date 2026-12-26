@@ -63,11 +63,11 @@ fn apart(a: &Pixels, b: &Pixels) -> (f32, f32) {
 }
 
 pub fn kinds() -> impl Iterator<Item = &'static str> {
-    // A mask and a graph do nothing before one is picked, and Denoise nothing without a film. They have their own tests.
+    // A mask, a painting and a graph do nothing before one is picked, and Denoise nothing without a film. They have their own tests.
     schema::items(Family::Effect)
         .iter()
         .map(|i| i.key)
-        .filter(|kind| !["mask", "effect_nodes", "denoise"].contains(kind))
+        .filter(|kind| !["mask", "paint", "effect_nodes", "denoise"].contains(kind))
 }
 
 #[test]

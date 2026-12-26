@@ -1,4 +1,4 @@
-//! Text, vector and paint layers: which values they have, and which are shown when.
+//! Text and vector layers, and paintings: which values they have, and which are shown when.
 
 #![cfg(test)]
 
@@ -85,7 +85,13 @@ fn parts_only_go_where_they_belong() {
 #[test]
 fn a_drawing_holds_until_the_next_one() {
     let (mut store, layer) = with_layer(LayerKind::Paint);
-    let at = Address::layer(layer, "drawing");
+    let comp = store.project().comp_of(Thing::Layer(layer)).unwrap().id;
+    let made = store.edit("painting", Place::default(), |e| {
+        let painting = Thing::Mask(e.add_painting(comp, Name::own("P"), Some(layer))?);
+        assert!(e.add_item(painting, Family::Shape, "outline").is_err(), "an outline has no colour to paint with");
+        e.add_item(painting, Family::Shape, "strokes")
+    });
+    let at = Address::new(Thing::Item(made.unwrap()), "drawing");
     let stroke = |x| {
         let points = vec![[x, 0.0, 1.0]];
         Arc::new(BrushStroke {

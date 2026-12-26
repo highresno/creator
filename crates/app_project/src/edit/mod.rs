@@ -31,7 +31,8 @@ pub(crate) use library::check_library;
 pub use nodes::SwapTo;
 pub use stack::{Between, Laid, Lands};
 
-use crate::project::{Comp, Mask, MediaFacts, MediaItem, Project, Track};
+use crate::Mask;
+use crate::project::{Comp, MediaFacts, MediaItem, Project, Track};
 use crate::{
     AnyId, Axis, CompId, EditError, Graph, GraphId, Home, LayerId, MaskId, MediaId, Name, RulerGuide, RulerGuideId,
     Runner, Span, Thing, TrackId,
@@ -156,8 +157,23 @@ impl<'a> Edit<'a> {
     }
 
     pub fn add_mask(&mut self, comp: CompId, name: Name, follows: Option<LayerId>) -> Result<MaskId, EditError> {
+        self.new_mask(comp, name, follows, false)
+    }
+
+    /// For what is painted in colour. It is shared, moved and copied as a mask is.
+    pub fn add_painting(&mut self, comp: CompId, name: Name, follows: Option<LayerId>) -> Result<MaskId, EditError> {
+        self.new_mask(comp, name, follows, true)
+    }
+
+    fn new_mask(
+        &mut self,
+        comp: CompId,
+        name: Name,
+        follows: Option<LayerId>,
+        paints: bool,
+    ) -> Result<MaskId, EditError> {
         let id = self.new_id();
-        let mask = Mask { id, name, follows, params: Default::default(), items: Default::default() };
+        let mask = Mask { id, name, follows, params: Default::default(), items: Default::default(), paints };
         self.comp(comp)?.masks.insert(id, Arc::new(mask));
         self.file(id, Home::Comp(comp));
         Ok(id)

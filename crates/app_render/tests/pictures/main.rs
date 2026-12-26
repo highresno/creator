@@ -16,6 +16,7 @@ mod layers;
 mod masks;
 mod outlines;
 mod outputs;
+mod paintings;
 mod scene;
 mod shapes;
 mod smalls;

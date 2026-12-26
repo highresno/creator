@@ -1,4 +1,4 @@
-//! The values of a text layer, of a paint layer, and what moves letters. The logic is in `app_text` and `app_paint`.
+//! The values of a text layer, and what moves letters. The logic is in `app_text`.
 
 use super::shapes::JOINS;
 use super::{DefaultValue, ItemSpec, ParamSpec, Shown, Unit};
@@ -50,14 +50,6 @@ pub static TEXT: &[ParamSpec] = &[
     ParamSpec::switch("kerning", true).per_letter(),
     ParamSpec::switch("ligatures", true).per_letter(),
     ParamSpec::new("features", DefaultValue::NoTags).not_keyable().per_letter(),
-];
-
-/// How much of the drawing is there, strokes in the order they were painted. The drawing's own keys are the drawings in
-/// time; each holds until the next.
-pub static PAINT: &[ParamSpec] = &[
-    percent("start", 0.0).range(0.0, 100.0).feel(0.5, 5.0, 0),
-    percent("end", 100.0).range(0.0, 100.0).feel(0.5, 5.0, 0),
-    ParamSpec::new("drawing", DefaultValue::NoDrawing).hidden(),
 ];
 
 const STAGGER: Shown = Is("timing", &["stagger"]);

@@ -146,7 +146,7 @@ fn text_is_drawn_and_stands_still_while_he_types() {
 fn a_brush_stroke_counts_once_and_the_eraser_takes_away_from_its_own_layer_only() {
     let mut scene = Scene::new();
     scene.solid([1.0; 4]);
-    let layer = Thing::Layer(scene.add(LayerKind::Paint));
+    let (on, layer) = scene.paint_layer();
     // There and back again.
     scene.stroke(layer, BrushStroke { opacity: 0.5, ..stroke(&[[10.0, 16.0], [50.0, 16.0], [10.0, 16.0]]) });
     near(scene.light().at(30, 16), [1.0, 0.5, 0.5, 1.0]);
@@ -156,14 +156,14 @@ fn a_brush_stroke_counts_once_and_the_eraser_takes_away_from_its_own_layer_only(
     near(scene.light().at(20, 16), [1.0, 0.5, 0.5, 1.0]);
     scene.set(layer, "end", Value::Number(10.0));
     near(scene.light().at(40, 16), [1.0; 4]);
-    let shot = Shot { at_work: layer_of(layer), ..scene.shot() };
+    let shot = Shot { at_work: Some(on), ..scene.shot() };
     assert!(scene.shown_as(&shot).at(40, 16)[1] < 0.9, "all of it is seen while he paints");
 }
 
 #[test]
 fn the_drawings_before_and_after_are_faint_and_only_when_he_asks() {
     let mut scene = Scene::new();
-    let layer = Thing::Layer(scene.add(LayerKind::Paint));
+    let (_, layer) = scene.paint_layer();
     let at = app_project::Address::new(layer, "drawing");
     for (frame, x) in [(0, 10.0), (10, 30.0), (20, 50.0)] {
         // The first one goes there and back again: it is no less faint for that.
@@ -186,7 +186,7 @@ fn the_drawings_before_and_after_are_faint_and_only_when_he_asks() {
 #[test]
 fn a_soft_brush_fades_from_its_middle() {
     let mut scene = Scene::new();
-    let layer = Thing::Layer(scene.add(LayerKind::Paint));
+    let (_, layer) = scene.paint_layer();
     scene.stroke(layer, BrushStroke { hardness: 0.0, size: 20.0, ..stroke(&[[32.0, 16.0], [32.0, 16.0]]) });
     let is = scene.light();
     let at = |x: u32| is.at(x, 16)[3];
@@ -206,7 +206,7 @@ fn only_the_soloed_layers_are_seen() {
 #[test]
 fn a_stroke_with_pressure_has_a_clean_edge() {
     let mut scene = Scene::new();
-    let layer = Thing::Layer(scene.add(LayerKind::Paint));
+    let (_, layer) = scene.paint_layer();
     let points = vec![[8.0, 16.5, 1.0], [30.0, 16.5, 0.995], [56.0, 16.5, 1.0]];
     scene.stroke(layer, BrushStroke { points, ..stroke(&[]) });
     let is = scene.light();
@@ -215,8 +215,4 @@ fn a_stroke_with_pressure_has_a_clean_edge() {
         assert!((0.44..0.53).contains(&above) && (0.44..0.53).contains(&below), "at {x}: {above} {below}");
         near(is.at(x, 16), [1.0, 0.0, 0.0, 1.0]);
     }
-}
-
-fn layer_of(thing: Thing) -> Option<LayerId> {
-    if let Thing::Layer(id) = thing { Some(id) } else { None }
 }

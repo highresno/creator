@@ -61,7 +61,7 @@ fn graphs_in(project: &Project, item: &Item) -> Vec<GraphId> {
     found
 }
 
-/// What moves in the mask or the graph an effect uses. It belongs to those, so it stands under every effect that uses
+/// What moves in the mask, the painting or the graph an effect uses. It belongs to those, so it stands under every effect that uses
 /// them, and can be changed in any of them. The path of a mask always has its row.
 pub fn shared_values(project: &Project, effect: &Item) -> Vec<Address> {
     let mut out = Vec::new();
@@ -89,10 +89,10 @@ enum Shared {
     Node,
 }
 
-/// The shapes of the mask and the nodes of the graphs an effect uses.
+/// The shapes of the mask, the parts of the painting and the nodes of the graphs an effect uses.
 fn shared_items<'a>(project: &'a Project, effect: &Item) -> Vec<(&'a Item, Shared)> {
-    let shapes =
-        project.mask_of(effect).into_iter().flat_map(|m| m.items.all()).map(|(_, shape)| (shape, Shared::Shape));
+    let drawn = project.painting_of(effect).into_iter().chain(project.mask_of(effect));
+    let shapes = drawn.flat_map(|m| m.items.all()).map(|(_, shape)| (shape, Shared::Shape));
     let fps = project.fps_of(Thing::Item(effect.id));
     let graphs = graphs_in(project, effect).into_iter().filter_map(|g| project.graph(g));
     // Frames of another rate would stand at the wrong place here.
@@ -100,7 +100,7 @@ fn shared_items<'a>(project: &'a Project, effect: &Item) -> Vec<(&'a Item, Share
     shapes.chain(nodes).collect()
 }
 
-/// All that has values of its own on a layer, and in the masks and graphs its effects use.
+/// All that has values of its own on a layer, and in the masks, paintings and graphs its effects use.
 pub(crate) fn owners_on(project: &Project, layer: &Layer) -> BTreeSet<Thing> {
     let parts = layer.items.all().flat_map(|(_, item)| {
         let shared = shared_items(project, item).into_iter().map(|(item, _)| Thing::Item(item.id));
@@ -451,7 +451,7 @@ mod tests {
         let shape = app.store.project().mask(mask).unwrap().items.all().next().unwrap().1.id;
         let commands = Registry::default();
         commands.run("layer.new_solid", &mut app).unwrap();
-        app.link_mask(mask).unwrap();
+        app.link_drawn(mask).unwrap();
         let size = Address::new(Thing::Item(shape), "size");
         app.toggle_key(&size).unwrap();
         let second = app.session.active.unwrap();

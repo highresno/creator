@@ -1,7 +1,7 @@
 //! What a mask covers, as one user of it wants it: its shapes put together, then grown, softened and turned inside out.
 //!
 //! The shapes, how they are put together and their movement belong to the mask. Feather, expand, invert and opacity belong to
-//! the effect that points at it. A mask is a picture whose alpha counts.
+//! the effect that points at it. A mask is a picture whose alpha counts. A painting is one whose colours count too.
 
 use crate::compose::{Board, Stage, matrix_rows};
 use crate::content::flat;
@@ -42,6 +42,8 @@ struct Part<'a> {
 struct Sheet {
     texture: Arc<Texture>,
     marks: Marks,
+    /// Its colours count, not only its alpha.
+    in_color: bool,
 }
 
 /// In texels along its longest side: so large the sheet of a mask may always be.
@@ -105,7 +107,13 @@ impl Stage<'_> {
     }
 
     /// All parts put together, from the bottom up.
-    fn parts(&mut self, mask: &Mask, moment: Moment, from_comp: Mat3, size: [u32; 2]) -> Option<Arc<Texture>> {
+    pub(crate) fn parts(
+        &mut self,
+        mask: &Mask,
+        moment: Moment,
+        from_comp: Mat3,
+        size: [u32; 2],
+    ) -> Option<Arc<Texture>> {
         let to_comp = mask.follows.map_or(Mat3::IDENTITY, |layer| self.eval.layer_matrix(layer, moment));
         let place = from_comp.after(&to_comp);
         if let Some(place) = flat(&place) {
@@ -142,11 +150,11 @@ impl Stage<'_> {
         let vector = vector_picture(self.eval, Thing::Mask(mask.id), moment, 0.1 / scale);
         let items = mask.items.of(Family::Shape).iter().filter(|i| i.enabled);
         let parts: Vec<_> = items.filter_map(|item| self.part(item, moment, &vector, scale)).collect();
-        // One that takes away has something to take from.
-        let is_full = matches!(parts.first()?.combine, Combine::Subtract | Combine::Intersect);
+        // One that takes away has something to take from. A painting begins with nothing.
+        let is_full = !mask.paints && matches!(parts.first()?.combine, Combine::Subtract | Combine::Intersect);
         let texture = self.passes.room(size);
         self.passes.fill(&texture, if is_full { FULL } else { [0.0; 4] });
-        let mut sheet = Sheet { texture, marks: Marks::new(size) };
+        let mut sheet = Sheet { texture, marks: Marks::new(size), in_color: mask.paints };
         for part in &parts {
             self.put(&mut sheet, part, place, (from_comp, moment));
         }
@@ -258,7 +266,7 @@ impl Stage<'_> {
             Combine::Intersect => 2.0,
             Combine::Exclude => 3.0,
         };
-        let rows = [how, part.opacity, f64::from(u8::from(by_brightness)), 0.0];
+        let rows = [how, part.opacity, f64::from(u8::from(by_brightness)), f64::from(u8::from(sheet.in_color))];
         self.join(sheet, &own, shader!("mask_join"), rows);
     }
 
@@ -353,7 +361,7 @@ fn gradient(values: &Values<'_>) -> Source<'static> {
 }
 
 /// From a part's own pixels, around its middle, to the mask.
-fn placed(values: &Values<'_>) -> Affine {
+pub(crate) fn placed(values: &Values<'_>) -> Affine {
     let ([x, y], [across, down]) = (values.pair("position"), values.pair("scale"));
     Affine::translate(Vec2::new(x, y))
         * Affine::rotate(values.number("rotation").to_radians())

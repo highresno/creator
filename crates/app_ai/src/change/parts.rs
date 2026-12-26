@@ -2,7 +2,7 @@
 
 use super::{Done, Given, When, Work, said};
 use crate::refs::written;
-use app_commands::MASK;
+use app_commands::DrawnKind;
 use app_path::{Form, NewShape, add_part, add_shape};
 use app_project::{Address, Family, ItemId, LayerId, LayerKind, Name, Thing, Value, schema};
 use app_time::Frame;
@@ -193,9 +193,11 @@ impl AddMask {
                 work.edit.add_mask(comp.id, name, Some(first)).map_err(said)?
             }
         };
+        // A painting is a mask that is laid on in its colours: it is shared the same way.
+        let kind = work.edit.project().mask(mask).map_or(DrawnKind::Mask, |m| DrawnKind::of(m));
         for layer in layers {
-            let effect = work.edit.add_item(Thing::Layer(layer), Family::Effect, MASK).map_err(said)?;
-            let (at, to) = (Address::new(Thing::Item(effect), MASK), Value::Ref(Some(Thing::Mask(mask))));
+            let effect = work.edit.add_item(Thing::Layer(layer), Family::Effect, kind.effect()).map_err(said)?;
+            let (at, to) = (Address::new(Thing::Item(effect), kind.param()), Value::Ref(Some(Thing::Mask(mask))));
             work.edit.change_value(&at, Frame(0), &to, false).map_err(said)?;
             work.made(None, Thing::Item(effect))?;
         }

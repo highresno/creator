@@ -7,7 +7,7 @@ use app_project::content::{BrushStroke, Contour, Curves, Drawing, Font, Gradient
 use app_project::graph::{AssetLink, Clock, Flat, Flow, IN, NameFacts, OUT, Socket};
 use app_project::{
     Address, AnyId, CompId, Driver, Edit, EditError, EntryKind, Expression, Family, FileAbout, Filing, Filter, Handle,
-    LayerKind, MediaFacts, MediaKind, Name, NewMedia, Place, Prop, Resolution, Rule, ScenePass, SceneSource,
+    LayerId, LayerKind, MediaFacts, MediaKind, Name, NewMedia, Place, Prop, Resolution, Rule, ScenePass, SceneSource,
     SoundAbout, Span, Store, Swing, SwingKind, Thing, Value,
 };
 use app_time::{Fps, Frame};
@@ -54,6 +54,19 @@ fn a_film_setup(e: &mut Edit<'_>, comp: CompId) -> Result<(), EditError> {
         last = if kind == "media_source" { last } else { Some(node) };
     }
     Ok(())
+}
+
+fn a_painting(e: &mut Edit<'_>, comp: CompId, on: LayerId) -> Result<(), EditError> {
+    let painting = e.add_painting(comp, Name::next("painting", std::iter::empty()), Some(on))?;
+    let strokes = e.add_item(Thing::Mask(painting), Family::Shape, "strokes")?;
+    let points = vec![[1.0, 2.0, 0.5], [30.0, 40.0, 1.0]];
+    let stroke =
+        BrushStroke { erase: false, size: 8.0, hardness: 0.5, opacity: 1.0, flow: 1.0, color: [0.5; 4], points };
+    let drawing = Value::Drawing(Drawing { strokes: vec![stroke.into()] }.into());
+    e.set_key(&Address::new(Thing::Item(strokes), "drawing"), Frame(0), &drawing)?;
+    let paint = e.add_item(Thing::Layer(on), Family::Effect, "paint")?;
+    let shows = Address::new(Thing::Item(paint), "painting");
+    e.change_value(&shows, Frame(0), &Value::Ref(Some(Thing::Mask(painting))), false)
 }
 
 fn fill(e: &mut Edit<'_>) -> Result<(), EditError> {
@@ -111,6 +124,7 @@ fn fill(e: &mut Edit<'_>) -> Result<(), EditError> {
     e.prop(&Address::layer(video, "rotation"))?.expression = Some(code);
     let blur = e.add_item(Thing::Layer(solid), Family::Effect, "gaussian_blur")?;
     let mask = e.add_mask(comp, Name::next("mask", std::iter::empty()), Some(solid))?;
+    a_painting(e, comp, solid)?;
     let glow = e.add_graph(Name::own("Glow"), Fps::FPS_25);
     e.graph(glow)?.asset = Some(AssetLink { number: "0f".into(), linked: true, version: "7".into() });
     a_film_setup(e, comp)?;

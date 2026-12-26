@@ -1,5 +1,6 @@
 //! New comps, layers and effects.
 
+use crate::drawing::fill_new_layer;
 use crate::mask_cmds::some_picture;
 use crate::needs::when;
 use crate::value_rows::RowGroup;
@@ -100,7 +101,9 @@ pub fn add_new_layer(e: &mut Edit<'_>, place: NewLayer, kind: &LayerKind) -> Res
         LayerKind::Text => Name::Source,
         _ => Name::next(kind.code(), home.layers().map(|l| &l.name)),
     };
-    Ok((comp, e.add_layer(comp, track, place.span(&home, kind), kind.clone(), name)?))
+    let layer = e.add_layer(comp, track, place.span(&home, kind), kind.clone(), name)?;
+    fill_new_layer(e, layer, kind)?;
+    Ok((comp, layer))
 }
 
 /// Above the picked layers, and then the picked one itself. `then` gives it what its kind starts with, in the same step.

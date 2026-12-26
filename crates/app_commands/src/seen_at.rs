@@ -2,6 +2,7 @@
 //! something: effects are not worked out, and a picture that is not read yet is not waited for.
 
 use crate::App;
+use crate::drawing::place_of_strokes;
 use crate::places::TOLERANCE;
 use app_geom::Point;
 use app_media::SmallWant;
@@ -36,20 +37,22 @@ impl App {
         if is_gone || self.is_masked_away(eval, layer, spot.at, now) {
             return false;
         }
-        match layer.kind {
-            LayerKind::Adjustment => false,
-            LayerKind::Vector => vector_picture(eval, owner, now, TOLERANCE).ink_at(spot.at, spot.reach).is_some(),
-            LayerKind::Paint => self.has_paint(layer, spot, now),
-            LayerKind::Image { media } | LayerKind::Video { media } => {
-                // Another file in its place is not looked into.
-                eval.media_of(layer) != Some(media) || self.has_picture(layer, media, spot.at, now)
+        self.has_paint(eval, layer, spot, now)
+            || match layer.kind {
+                LayerKind::Adjustment | LayerKind::Paint => false,
+                LayerKind::Vector => vector_picture(eval, owner, now, TOLERANCE).ink_at(spot.at, spot.reach).is_some(),
+                LayerKind::Image { media } | LayerKind::Video { media } => {
+                    // Another file in its place is not looked into.
+                    eval.media_of(layer) != Some(media) || self.has_picture(layer, media, spot.at, now)
+                }
+                LayerKind::Comp { comp } => {
+                    let Some(inner) = self.store.project().comp(comp).filter(|_| depth < DEEPEST) else { return true };
+                    eval.inside(layer.id, || self.has_ink_inside(eval, (inner, layer), spot, (now, depth + 1)))
+                }
+                LayerKind::Solid | LayerKind::Text | LayerKind::Empty | LayerKind::Camera | LayerKind::Audio { .. } => {
+                    true
+                }
             }
-            LayerKind::Comp { comp } => {
-                let Some(inner) = self.store.project().comp(comp).filter(|_| depth < DEEPEST) else { return true };
-                eval.inside(layer.id, || self.has_ink_inside(eval, (inner, layer), spot, (now, depth + 1)))
-            }
-            LayerKind::Solid | LayerKind::Text | LayerKind::Empty | LayerKind::Camera | LayerKind::Audio { .. } => true,
-        }
     }
 
     /// The layers of a comp are asked, one by one.
@@ -83,13 +86,22 @@ impl App {
         })
     }
 
-    fn has_paint(&self, layer: &Layer, spot: Spot, now: Moment) -> bool {
-        let owner = Thing::Layer(layer.id);
-        let frame = self.eval().own_frame(owner, now).map(|f| Frame((f + 1e-6).floor() as i64));
-        let prop = self.store.project().prop(&Address::new(owner, "drawing"));
-        let drawing = prop.zip(frame).and_then(|(prop, frame)| app_paint::drawing_at(prop, frame));
-        let mut shapes = self.stroke_shapes.borrow_mut();
-        drawing.is_some_and(|d| app_paint::is_painted(&d, spot.at, spot.reach, &mut shapes))
+    /// Something is painted there, by one of its Paint effects.
+    fn has_paint(&self, eval: &Eval<'_>, layer: &Layer, spot: Spot, now: Moment) -> bool {
+        let project = self.store.project();
+        let in_comp = eval.layer_matrix(layer.id, now);
+        let effects = layer.items.of(Family::Effect).iter().filter(|e| e.enabled);
+        let parts = effects.filter_map(|e| project.painting_of(e)).flat_map(|p| p.items.of(Family::Shape));
+        parts.filter(|part| part.enabled).any(|part| {
+            let owner = Thing::Item(part.id);
+            let frame = eval.own_frame(owner, now).map(|f| Frame((f + 1e-6).floor() as i64));
+            let prop = project.prop(&Address::new(owner, "drawing"));
+            let drawing = prop.zip(frame).and_then(|(prop, frame)| app_paint::drawing_at(prop, frame));
+            let to_part = place_of_strokes(eval, part.id, now).inverse().map(|m| m.after(&in_comp));
+            let Some((drawing, to_part)) = drawing.zip(to_part) else { return false };
+            let reach = spot.reach * to_part.grows_at(spot.at);
+            app_paint::is_painted(&drawing, to_part.point(spot.at), reach, &mut self.stroke_shapes.borrow_mut())
+        })
     }
 
     /// Its small picture is looked in; the first time it is asked for it is not made yet.

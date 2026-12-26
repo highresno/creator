@@ -419,6 +419,8 @@ impl ParamSpec {
     pub fn accept(&self, value: &Value) -> Option<Value> {
         let kind_fits = match (self.kind(), value.kind()) {
             (ValueKind::Ref(_), ValueKind::Ref(None)) => true,
+            // Both are kept as masks. Which of them it is only the project knows.
+            (ValueKind::Ref(Some(ThingKind::Painting)), ValueKind::Ref(Some(ThingKind::Mask))) => true,
             (wanted, is) => wanted == is,
         };
         if !kind_fits || !value.is_finite() {

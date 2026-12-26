@@ -66,7 +66,7 @@ enum Look {
 /// The values of the layer itself come in one or two sections.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Section {
-    /// What it is made of: the letters of a text, the strokes of a painting.
+    /// What it is made of: the letters of a text.
     Own,
     /// What it says about the comp it shows.
     Exposed,
@@ -89,7 +89,7 @@ impl Section {
     fn of(desk: &Desk, layer: &Layer) -> &'static [Self] {
         match &layer.kind {
             LayerKind::Comp { comp } if has_exposed(desk, *comp) => &[Self::Transform, Self::Exposed],
-            LayerKind::Text | LayerKind::Paint => &[Self::Transform, Self::Own],
+            LayerKind::Text => &[Self::Transform, Self::Own],
             LayerKind::Audio { .. } => &[Self::Own],
             _ => &[Self::Transform],
         }
@@ -99,7 +99,6 @@ impl Section {
         match (self, kind) {
             (Self::Transform, _) => app_labels::text("section.transform"),
             (Self::Exposed, _) => app_labels::text("section.exposed"),
-            (Self::Own, LayerKind::Paint) => app_labels::text("name.paint"),
             (Self::Own, LayerKind::Audio { .. }) => app_labels::text("name.audio"),
             (Self::Own, _) => app_labels::text("name.text"),
         }
@@ -109,7 +108,7 @@ impl Section {
         // The others have only one section.
         let is_own = !TRANSFORM.iter().any(|s| s.key == spec.key);
         match kind {
-            LayerKind::Text | LayerKind::Paint => is_own == (self == Self::Own),
+            LayerKind::Text => is_own == (self == Self::Own),
             LayerKind::Comp { .. } => spec.key.starts_with("input.") == (self == Self::Exposed),
             _ => true,
         }

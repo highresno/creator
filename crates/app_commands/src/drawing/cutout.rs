@@ -1,8 +1,8 @@
 //! Painting roughly on what is to be cut out of a film. The stroke itself is only a hint, so nothing of it goes into the
 //! project before he lets go: then the cutout is found anew, once.
 
-use super::holder::MASK;
-use super::make::{Landed, add_mask_on};
+use super::kinds::{DrawnKind, add_drawn_on};
+use super::make::Landed;
 use super::{Pointer, ToolDrag};
 use crate::needs::when;
 use crate::{App, Reason, ViewTool};
@@ -83,11 +83,13 @@ impl App {
             let own = items.iter().rev().find(|i| is_it(i) && self.cutout_film(i).is_some_and(|film| film.id == layer));
             return picked.or(own).or(items.iter().rev().find(is_it));
         }
-        if self.empty_mask_effect(layer).is_some() {
+        if self.empty_effect(DrawnKind::Mask, layer).is_some() {
             return None;
         }
         let effects = project.items(Thing::Layer(layer))?.of(Family::Effect).iter();
-        let masks = effects.filter(|e| e.kind.as_str() == MASK && e.enabled).filter_map(|e| self.mask_of(e.id));
+        let masks = effects
+            .filter(|e| e.kind.as_str() == DrawnKind::Mask.effect() && e.enabled)
+            .filter_map(|e| self.mask_of(e.id));
         let mut parts = masks.flat_map(|mask| self.shape_items(Thing::Mask(mask)));
         parts.find(|i| is_it(i) && self.cutout_film(i).is_some_and(|film| film.id == layer))
     }
@@ -109,7 +111,7 @@ impl App {
         let film = project.layer(layer).filter(|l| is_film(project, l)).ok_or(Reason("no_film_picked"))?;
         let target = match self.active_mask() {
             Some(mask) => Target::Mask(layer, mask),
-            None => Target::NewMask(layer, self.empty_mask_effect(layer)),
+            None => Target::NewMask(layer, self.empty_effect(DrawnKind::Mask, layer)),
         };
         Ok((target, film))
     }
@@ -185,7 +187,7 @@ impl CutoutDrag {
                 Target::Part(part) => Landed { shape: Some(part), ..Landed::default() },
                 Target::Mask(layer, mask) => Landed { shape: Some(new_part(e, layer, mask)?), ..Landed::default() },
                 Target::NewMask(layer, effect) => {
-                    let (mask, effect) = add_mask_on(e, layer, effect)?;
+                    let (mask, effect) = add_drawn_on(e, DrawnKind::Mask, layer, effect)?;
                     let shape = Some(new_part(e, layer, mask)?);
                     Landed { layer: Some(layer), effect: Some(effect), shape, comp: None }
                 }

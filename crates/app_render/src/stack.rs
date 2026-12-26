@@ -2,6 +2,7 @@
 
 use crate::compose::Stage;
 use crate::effects::{self, Setting};
+use crate::paintings::is_paint;
 use crate::passes::{Onto, shader};
 use crate::picture::Picture;
 use crate::recorded::Texture;
@@ -51,6 +52,8 @@ impl Stage<'_> {
             let setting = setting(seen);
             let after = if item.kind.as_str() == GRAPH_EFFECT {
                 self.graph((layer, item), moment, &picture, around)
+            } else if is_paint(item) {
+                self.painting(item, moment, (&picture, &around.to_comp), setting)
             } else if item.kind.as_str() == DENOISE {
                 self.denoise(layer, item, moment, &picture)
             } else {
@@ -78,7 +81,8 @@ impl Stage<'_> {
         setting: Setting,
     ) -> Vec<(&'l Item, Option<[f64; 4]>)> {
         let (mut all, mut seen): (Vec<_>, _) = (Vec::new(), setting.seen);
-        let items: Vec<_> = self.look.effects(layer).take_while(|i| Some(i.id) != until).collect();
+        let items: Vec<_> =
+            self.effects_on(layer, setting.moment).into_iter().take_while(|i| Some(i.id) != until).collect();
         for item in items.into_iter().rev() {
             all.push((item, seen));
             if !is_mask(item) {

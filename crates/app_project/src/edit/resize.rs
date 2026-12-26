@@ -4,7 +4,7 @@
 use super::Edit;
 use super::loose::put_in_front;
 use crate::guide::Axis;
-use crate::{CompId, EditError, Family, Layer, LayerId, LayerKind, Prop, Value};
+use crate::{CompId, EditError, Family, Layer, LayerId, LayerKind, Value};
 use app_geom::Mat3;
 use std::sync::Arc;
 
@@ -100,10 +100,5 @@ fn move_inside(layer: &mut Layer, shift: &Mat3) {
     }
     for shape in layer.items.of_mut(Family::Shape) {
         put_in_front(&mut shape.params, shift);
-    }
-    for value in layer.params.get_mut("drawing").into_iter().flat_map(Prop::values_mut) {
-        if let Value::Drawing(drawing) = value {
-            *value = Value::Drawing(Arc::new(drawing.moved(shift)));
-        }
     }
 }

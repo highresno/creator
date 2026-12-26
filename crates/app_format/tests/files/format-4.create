@@ -1,0 +1,2733 @@
+{
+  "format": 4,
+  "app_version": "0.1.0",
+  "project": {
+    "next_id": 53,
+    "comps": {
+      "1": {
+        "id": 1,
+        "name": {
+          "own": "Inner"
+        },
+        "size": [
+          640,
+          360
+        ],
+        "fps": [
+          24000,
+          1001
+        ],
+        "range": {
+          "start": 0,
+          "end": 48
+        },
+        "tracks": [
+          {
+            "id": 2,
+            "locked": false,
+            "muted": false
+          }
+        ],
+        "layers": {}
+      },
+      "3": {
+        "id": 3,
+        "name": {
+          "own": "Main"
+        },
+        "size": [
+          1920,
+          1080
+        ],
+        "fps": [
+          25,
+          1
+        ],
+        "range": {
+          "start": 0,
+          "end": 250
+        },
+        "tracks": [
+          {
+            "id": 4,
+            "locked": false,
+            "muted": false,
+            "color": "violet"
+          },
+          {
+            "id": 5,
+            "name": {
+              "own": "Titles"
+            },
+            "locked": false,
+            "muted": false
+          },
+          {
+            "id": 39,
+            "locked": false,
+            "muted": false
+          },
+          {
+            "id": 42,
+            "locked": false,
+            "muted": false
+          },
+          {
+            "id": 45,
+            "locked": false,
+            "muted": false
+          },
+          {
+            "id": 47,
+            "locked": false,
+            "muted": false
+          }
+        ],
+        "layers": {
+          "12": {
+            "id": 12,
+            "kind": {
+              "type": "solid"
+            },
+            "name": {
+              "numbered": {
+                "kind": "solid",
+                "number": 1
+              }
+            },
+            "track": 4,
+            "span": {
+              "start": 0,
+              "end": 100
+            },
+            "source_start": 0.0,
+            "muted": false,
+            "sound_off": false,
+            "params": {
+              "anchor": {
+                "base": {
+                  "pair": [
+                    960.0,
+                    540.0
+                  ]
+                }
+              },
+              "anchor_linked": {
+                "base": {
+                  "bool": false
+                }
+              },
+              "anchor_z": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "blend": {
+                "base": {
+                  "choice": "normal"
+                }
+              },
+              "opacity": {
+                "base": {
+                  "number": 100.0
+                }
+              },
+              "position": {
+                "base": {
+                  "pair": [
+                    960.0,
+                    540.0
+                  ]
+                },
+                "keys": [
+                  {
+                    "id": 15,
+                    "frame": 0,
+                    "value": {
+                      "pair": [
+                        960.0,
+                        540.0
+                      ]
+                    },
+                    "after": [
+                      {
+                        "time": 0.3,
+                        "value": 0.0
+                      },
+                      {
+                        "time": 0.3,
+                        "value": 0.0
+                      }
+                    ]
+                  },
+                  {
+                    "id": 16,
+                    "frame": 50,
+                    "value": {
+                      "pair": [
+                        0.1,
+                        -3.5
+                      ]
+                    },
+                    "swings": [
+                      null,
+                      {
+                        "kind": "bounce",
+                        "size": 0.4,
+                        "times": 2,
+                        "reversed": true
+                      }
+                    ]
+                  },
+                  {
+                    "id": 17,
+                    "frame": 80,
+                    "value": {
+                      "pair": [
+                        10.0,
+                        20.0
+                      ]
+                    }
+                  }
+                ]
+              },
+              "position_linked": {
+                "base": {
+                  "bool": false
+                }
+              },
+              "position_z": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation_x": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation_y": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "scale": {
+                "base": {
+                  "pair": [
+                    100.0,
+                    100.0
+                  ]
+                }
+              },
+              "scale_linked": {
+                "base": {
+                  "bool": true
+                }
+              },
+              "scale_z": {
+                "base": {
+                  "number": 100.0
+                }
+              },
+              "solid_color": {
+                "base": {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ]
+                }
+              },
+              "solid_size": {
+                "base": {
+                  "pair": [
+                    1920.0,
+                    1080.0
+                  ]
+                }
+              },
+              "three_d": {
+                "base": {
+                  "bool": true
+                }
+              }
+            },
+            "items": {
+              "effect": [
+                {
+                  "id": 18,
+                  "kind": "gaussian_blur",
+                  "enabled": true,
+                  "params": {
+                    "a": {
+                      "base": {
+                        "ref": {
+                          "mask": 19
+                        }
+                      }
+                    },
+                    "amount": {
+                      "base": {
+                        "number": 100.0
+                      }
+                    },
+                    "b": {
+                      "base": {
+                        "path": {
+                          "contours": [
+                            {
+                              "closed": true,
+                              "points": [
+                                {
+                                  "at": [
+                                    1.0,
+                                    2.0
+                                  ],
+                                  "before": [
+                                    0.0,
+                                    0.0
+                                  ],
+                                  "after": [
+                                    0.0,
+                                    0.0
+                                  ],
+                                  "feather": 0.0
+                                },
+                                {
+                                  "at": [
+                                    1.0,
+                                    2.0
+                                  ],
+                                  "before": [
+                                    0.0,
+                                    0.0
+                                  ],
+                                  "after": [
+                                    0.0,
+                                    0.0
+                                  ],
+                                  "feather": 0.0
+                                },
+                                {
+                                  "at": [
+                                    1.0,
+                                    2.0
+                                  ],
+                                  "before": [
+                                    0.0,
+                                    0.0
+                                  ],
+                                  "after": [
+                                    0.0,
+                                    0.0
+                                  ],
+                                  "feather": 0.0
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "blend": {
+                      "base": {
+                        "choice": "normal"
+                      }
+                    },
+                    "blur_alpha": {
+                      "base": {
+                        "bool": true
+                      }
+                    },
+                    "c": {
+                      "base": {
+                        "gradient": {
+                          "stops": [
+                            {
+                              "at": 0.0,
+                              "color": [
+                                0.0,
+                                0.0,
+                                0.0,
+                                1.0
+                              ]
+                            },
+                            {
+                              "at": 1.0,
+                              "color": [
+                                1.0,
+                                1.0,
+                                1.0,
+                                1.0
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "clip": {
+                      "base": {
+                        "bool": true
+                      }
+                    },
+                    "d": {
+                      "base": {
+                        "curves": {
+                          "channels": [
+                            [
+                              [
+                                0.0,
+                                0.0
+                              ],
+                              [
+                                1.0,
+                                1.0
+                              ]
+                            ],
+                            [
+                              [
+                                0.0,
+                                0.0
+                              ],
+                              [
+                                1.0,
+                                1.0
+                              ]
+                            ],
+                            [
+                              [
+                                0.0,
+                                0.0
+                              ],
+                              [
+                                1.0,
+                                1.0
+                              ]
+                            ],
+                            [
+                              [
+                                0.0,
+                                0.0
+                              ],
+                              [
+                                1.0,
+                                1.0
+                              ]
+                            ]
+                          ]
+                        }
+                      }
+                    },
+                    "dimensions": {
+                      "base": {
+                        "choice": "both"
+                      }
+                    },
+                    "e": {
+                      "base": {
+                        "styled_text": {
+                          "text": "Title"
+                        }
+                      }
+                    },
+                    "edges": {
+                      "base": {
+                        "choice": "extend"
+                      }
+                    },
+                    "f": {
+                      "base": {
+                        "font": {
+                          "family": "Google Sans Flex",
+                          "style": "Regular",
+                          "key": "GoogleSansFlex-Regular",
+                          "axes": [
+                            {
+                              "tag": "opsz",
+                              "name": "Optical Size",
+                              "min": 1.0,
+                              "default": 18.0,
+                              "max": 144.0
+                            },
+                            {
+                              "tag": "wdth",
+                              "name": "Width",
+                              "min": 25.0,
+                              "default": 100.0,
+                              "max": 151.0
+                            },
+                            {
+                              "tag": "wght",
+                              "name": "Weight",
+                              "min": 1.0,
+                              "default": 400.0,
+                              "max": 1000.0
+                            },
+                            {
+                              "tag": "ROND",
+                              "name": "Roundness",
+                              "min": 0.0,
+                              "default": 0.0,
+                              "max": 100.0
+                            },
+                            {
+                              "tag": "slnt",
+                              "name": "Slant",
+                              "min": -10.0,
+                              "default": 0.0,
+                              "max": 0.0
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "g": {
+                      "base": {
+                        "tags": [
+                          "ss01",
+                          "tnum"
+                        ]
+                      }
+                    },
+                    "h": {
+                      "base": {
+                        "drawing": {
+                          "strokes": [
+                            {
+                              "erase": true,
+                              "size": 9.0,
+                              "hardness": 0.5,
+                              "opacity": 1.0,
+                              "flow": 0.2,
+                              "color": [
+                                1.0,
+                                1.0,
+                                1.0,
+                                1.0
+                              ],
+                              "points": [
+                                [
+                                  1.0,
+                                  2.0,
+                                  0.5
+                                ]
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "linear_light": {
+                      "base": {
+                        "bool": true
+                      }
+                    },
+                    "mask": {
+                      "base": {
+                        "ref": null
+                      }
+                    },
+                    "mask_expand": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "mask_feather": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "mask_invert": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "mask_opacity": {
+                      "base": {
+                        "number": 100.0
+                      }
+                    },
+                    "radius": {
+                      "base": {
+                        "number": 10.0
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": 23,
+                  "kind": "paint",
+                  "enabled": true,
+                  "params": {
+                    "amount": {
+                      "base": {
+                        "number": 100.0
+                      }
+                    },
+                    "blend": {
+                      "base": {
+                        "choice": "normal"
+                      }
+                    },
+                    "mask": {
+                      "base": {
+                        "ref": null
+                      }
+                    },
+                    "mask_expand": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "mask_feather": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "mask_invert": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "mask_opacity": {
+                      "base": {
+                        "number": 100.0
+                      }
+                    },
+                    "painting": {
+                      "base": {
+                        "ref": {
+                          "mask": 20
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "13": {
+            "id": 13,
+            "kind": {
+              "type": "video",
+              "media": 6
+            },
+            "name": "source",
+            "track": 5,
+            "span": {
+              "start": 0,
+              "end": 100
+            },
+            "source_start": 0.0,
+            "parent": 12,
+            "muted": false,
+            "sound_off": false,
+            "params": {
+              "anchor": {
+                "base": {
+                  "pair": [
+                    1920.0,
+                    1080.0
+                  ]
+                }
+              },
+              "anchor_linked": {
+                "base": {
+                  "bool": false
+                }
+              },
+              "anchor_z": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "blend": {
+                "base": {
+                  "choice": "normal"
+                }
+              },
+              "opacity": {
+                "base": {
+                  "number": 100.0
+                }
+              },
+              "position": {
+                "base": {
+                  "pair": [
+                    960.0,
+                    540.0
+                  ]
+                }
+              },
+              "position_linked": {
+                "base": {
+                  "bool": false
+                }
+              },
+              "position_z": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation": {
+                "base": {
+                  "number": 0.0
+                },
+                "expression": {
+                  "source": "@0 * 2",
+                  "refs": [
+                    {
+                      "layer": 12
+                    }
+                  ],
+                  "enabled": true
+                }
+              },
+              "rotation_x": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation_y": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "scale": {
+                "base": {
+                  "pair": [
+                    100.0,
+                    100.0
+                  ]
+                },
+                "drivers": [
+                  {
+                    "component": 1,
+                    "source": {
+                      "owner": {
+                        "layer": 12
+                      },
+                      "param": "position"
+                    },
+                    "source_component": 0
+                  }
+                ]
+              },
+              "scale_linked": {
+                "base": {
+                  "bool": true
+                }
+              },
+              "scale_z": {
+                "base": {
+                  "number": 100.0
+                }
+              },
+              "three_d": {
+                "base": {
+                  "bool": false
+                }
+              },
+              "volume": {
+                "base": {
+                  "number": 0.0
+                }
+              }
+            }
+          },
+          "14": {
+            "id": 14,
+            "kind": {
+              "type": "comp",
+              "comp": 1
+            },
+            "name": {
+              "own": "Mine"
+            },
+            "track": 5,
+            "place": 1,
+            "span": {
+              "start": 100,
+              "end": 120
+            },
+            "source_start": 0.5,
+            "muted": false,
+            "sound_off": false,
+            "params": {
+              "anchor": {
+                "base": {
+                  "pair": [
+                    320.0,
+                    180.0
+                  ]
+                }
+              },
+              "anchor_linked": {
+                "base": {
+                  "bool": false
+                }
+              },
+              "anchor_z": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "blend": {
+                "base": {
+                  "choice": "normal"
+                }
+              },
+              "opacity": {
+                "base": {
+                  "number": 100.0
+                }
+              },
+              "position": {
+                "base": {
+                  "pair": [
+                    960.0,
+                    540.0
+                  ]
+                }
+              },
+              "position_linked": {
+                "base": {
+                  "bool": false
+                }
+              },
+              "position_z": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation_x": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation_y": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "scale": {
+                "base": {
+                  "pair": [
+                    100.0,
+                    100.0
+                  ]
+                }
+              },
+              "scale_linked": {
+                "base": {
+                  "bool": true
+                }
+              },
+              "scale_z": {
+                "base": {
+                  "number": 100.0
+                }
+              },
+              "three_d": {
+                "base": {
+                  "bool": false
+                }
+              },
+              "volume": {
+                "base": {
+                  "number": 0.0
+                }
+              }
+            }
+          },
+          "40": {
+            "id": 40,
+            "kind": {
+              "type": "text"
+            },
+            "name": "source",
+            "track": 39,
+            "span": {
+              "start": 0,
+              "end": 50
+            },
+            "source_start": 0.0,
+            "muted": false,
+            "sound_off": false,
+            "params": {
+              "align": {
+                "base": {
+                  "choice": "left"
+                }
+              },
+              "anchor": {
+                "base": {
+                  "pair": [
+                    0.0,
+                    0.0
+                  ]
+                }
+              },
+              "anchor_linked": {
+                "base": {
+                  "bool": false
+                }
+              },
+              "anchor_z": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "axis_ROND": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "axis_opsz": {
+                "base": {
+                  "number": 144.0
+                }
+              },
+              "axis_slnt": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "axis_wdth": {
+                "base": {
+                  "number": 100.0
+                }
+              },
+              "axis_wght": {
+                "base": {
+                  "number": 400.0
+                }
+              },
+              "baseline": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "blend": {
+                "base": {
+                  "choice": "normal"
+                }
+              },
+              "box": {
+                "base": {
+                  "choice": "point"
+                }
+              },
+              "box_align": {
+                "base": {
+                  "choice": "top"
+                }
+              },
+              "box_height": {
+                "base": {
+                  "number": 400.0
+                }
+              },
+              "box_width": {
+                "base": {
+                  "number": 1000.0
+                }
+              },
+              "features": {
+                "base": {
+                  "tags": []
+                }
+              },
+              "font": {
+                "base": {
+                  "font": {
+                    "family": "Google Sans Flex",
+                    "style": "Regular",
+                    "key": "GoogleSansFlex-Regular",
+                    "axes": [
+                      {
+                        "tag": "opsz",
+                        "name": "Optical Size",
+                        "min": 1.0,
+                        "default": 18.0,
+                        "max": 144.0
+                      },
+                      {
+                        "tag": "wdth",
+                        "name": "Width",
+                        "min": 25.0,
+                        "default": 100.0,
+                        "max": 151.0
+                      },
+                      {
+                        "tag": "wght",
+                        "name": "Weight",
+                        "min": 1.0,
+                        "default": 400.0,
+                        "max": 1000.0
+                      },
+                      {
+                        "tag": "ROND",
+                        "name": "Roundness",
+                        "min": 0.0,
+                        "default": 0.0,
+                        "max": 100.0
+                      },
+                      {
+                        "tag": "slnt",
+                        "name": "Slant",
+                        "min": -10.0,
+                        "default": 0.0,
+                        "max": 0.0
+                      }
+                    ]
+                  }
+                }
+              },
+              "font_size": {
+                "base": {
+                  "number": 200.0
+                }
+              },
+              "indent": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "kerning": {
+                "base": {
+                  "bool": true
+                }
+              },
+              "letter_case": {
+                "base": {
+                  "choice": "normal"
+                }
+              },
+              "ligatures": {
+                "base": {
+                  "bool": true
+                }
+              },
+              "line_height": {
+                "base": {
+                  "number": 110.0
+                }
+              },
+              "opacity": {
+                "base": {
+                  "number": 100.0
+                }
+              },
+              "paragraph_spacing": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "position": {
+                "base": {
+                  "pair": [
+                    960.0,
+                    540.0
+                  ]
+                }
+              },
+              "position_linked": {
+                "base": {
+                  "bool": false
+                }
+              },
+              "position_z": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation_x": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation_y": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "scale": {
+                "base": {
+                  "pair": [
+                    100.0,
+                    100.0
+                  ]
+                }
+              },
+              "scale_linked": {
+                "base": {
+                  "bool": true
+                }
+              },
+              "scale_z": {
+                "base": {
+                  "number": 100.0
+                }
+              },
+              "script": {
+                "base": {
+                  "choice": "normal"
+                }
+              },
+              "stroke_join": {
+                "base": {
+                  "choice": "round"
+                }
+              },
+              "stroke_side": {
+                "base": {
+                  "choice": "outside"
+                }
+              },
+              "stroke_width": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "text": {
+                "base": {
+                  "styled_text": {
+                    "text": ""
+                  }
+                }
+              },
+              "text_color": {
+                "base": {
+                  "color": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ]
+                }
+              },
+              "text_stroke": {
+                "base": {
+                  "color": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                }
+              },
+              "three_d": {
+                "base": {
+                  "bool": false
+                }
+              },
+              "tracking": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "word_spacing": {
+                "base": {
+                  "number": 0.0
+                }
+              }
+            },
+            "items": {
+              "animator": [
+                {
+                  "id": 41,
+                  "kind": "letters",
+                  "enabled": true,
+                  "params": {
+                    "amount": {
+                      "base": {
+                        "number": 100.0
+                      }
+                    },
+                    "anchor": {
+                      "base": {
+                        "pair": [
+                          50.0,
+                          50.0
+                        ]
+                      }
+                    },
+                    "anchor_linked": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "blur": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "blur_on": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "clip_to_box": {
+                      "base": {
+                        "bool": true
+                      }
+                    },
+                    "clip_to_box_on": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "delay": {
+                      "base": {
+                        "number": 2.0
+                      }
+                    },
+                    "delay_is": {
+                      "base": {
+                        "choice": "each"
+                      }
+                    },
+                    "direction": {
+                      "base": {
+                        "choice": "in"
+                      }
+                    },
+                    "duration": {
+                      "base": {
+                        "number": 15.0
+                      }
+                    },
+                    "ease": {
+                      "base": {
+                        "choice": "out"
+                      }
+                    },
+                    "ease_strength": {
+                      "base": {
+                        "number": 50.0
+                      }
+                    },
+                    "end": {
+                      "base": {
+                        "number": 100.0
+                      }
+                    },
+                    "fill_color": {
+                      "base": {
+                        "color": [
+                          0.7254901960784313,
+                          0.6470588235294118,
+                          0.9647058823529412,
+                          1.0
+                        ]
+                      }
+                    },
+                    "fill_color_on": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "keep_spacing": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "line_height": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "line_height_on": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "opacity": {
+                      "base": {
+                        "number": 100.0
+                      }
+                    },
+                    "opacity_on": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "order": {
+                      "base": {
+                        "choice": "forward"
+                      }
+                    },
+                    "phase": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "position": {
+                      "base": {
+                        "pair": [
+                          0.0,
+                          0.0
+                        ]
+                      }
+                    },
+                    "position_linked": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "position_on": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "range_shift": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "rotation": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "rotation_on": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "scale": {
+                      "base": {
+                        "pair": [
+                          100.0,
+                          100.0
+                        ]
+                      }
+                    },
+                    "scale_linked": {
+                      "base": {
+                        "bool": true
+                      }
+                    },
+                    "scale_on": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "seed": {
+                      "base": {
+                        "number": 1.0
+                      }
+                    },
+                    "skew": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "skew_on": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "softness": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "speed": {
+                      "base": {
+                        "number": 1.0
+                      }
+                    },
+                    "start": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "stroke_color": {
+                      "base": {
+                        "color": [
+                          0.7254901960784313,
+                          0.6470588235294118,
+                          0.9647058823529412,
+                          1.0
+                        ]
+                      }
+                    },
+                    "stroke_color_on": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "stroke_width": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "stroke_width_on": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "time_shift": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "timing": {
+                      "base": {
+                        "choice": "stagger"
+                      }
+                    },
+                    "tracking": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "tracking_on": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "unit": {
+                      "base": {
+                        "choice": "letter"
+                      }
+                    },
+                    "wave_length": {
+                      "base": {
+                        "number": 8.0
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "43": {
+            "id": 43,
+            "kind": {
+              "type": "vector"
+            },
+            "name": "source",
+            "track": 42,
+            "span": {
+              "start": 100,
+              "end": 150
+            },
+            "source_start": 0.0,
+            "muted": false,
+            "sound_off": false,
+            "params": {
+              "anchor": {
+                "base": {
+                  "pair": [
+                    960.0,
+                    540.0
+                  ]
+                }
+              },
+              "anchor_linked": {
+                "base": {
+                  "bool": false
+                }
+              },
+              "anchor_z": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "blend": {
+                "base": {
+                  "choice": "normal"
+                }
+              },
+              "opacity": {
+                "base": {
+                  "number": 100.0
+                }
+              },
+              "position": {
+                "base": {
+                  "pair": [
+                    960.0,
+                    540.0
+                  ]
+                }
+              },
+              "position_linked": {
+                "base": {
+                  "bool": false
+                }
+              },
+              "position_z": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation_x": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation_y": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "scale": {
+                "base": {
+                  "pair": [
+                    100.0,
+                    100.0
+                  ]
+                }
+              },
+              "scale_linked": {
+                "base": {
+                  "bool": true
+                }
+              },
+              "scale_z": {
+                "base": {
+                  "number": 100.0
+                }
+              },
+              "three_d": {
+                "base": {
+                  "bool": false
+                }
+              }
+            },
+            "items": {
+              "shape": [
+                {
+                  "id": 44,
+                  "kind": "outline",
+                  "enabled": true,
+                  "params": {
+                    "combine": {
+                      "base": {
+                        "choice": "own"
+                      }
+                    },
+                    "corner_radius": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "dash": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "dash_gap": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "dash_shift": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "fill": {
+                      "base": {
+                        "choice": "color"
+                      }
+                    },
+                    "fill_color": {
+                      "base": {
+                        "color": [
+                          1.0,
+                          1.0,
+                          1.0,
+                          1.0
+                        ]
+                      }
+                    },
+                    "fill_gradient": {
+                      "base": {
+                        "gradient": {
+                          "stops": [
+                            {
+                              "at": 0.0,
+                              "color": [
+                                0.0,
+                                0.0,
+                                0.0,
+                                1.0
+                              ]
+                            },
+                            {
+                              "at": 1.0,
+                              "color": [
+                                1.0,
+                                1.0,
+                                1.0,
+                                1.0
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "fill_opacity": {
+                      "base": {
+                        "number": 100.0
+                      }
+                    },
+                    "form": {
+                      "base": {
+                        "choice": "rectangle"
+                      }
+                    },
+                    "gradient_end": {
+                      "base": {
+                        "pair": [
+                          50.0,
+                          0.0
+                        ]
+                      }
+                    },
+                    "gradient_end_linked": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "gradient_start": {
+                      "base": {
+                        "pair": [
+                          -50.0,
+                          0.0
+                        ]
+                      }
+                    },
+                    "gradient_start_linked": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "inner_radius": {
+                      "base": {
+                        "number": 50.0
+                      }
+                    },
+                    "offset_distance": {
+                      "base": {
+                        "number": 20.0
+                      }
+                    },
+                    "offset_join": {
+                      "base": {
+                        "choice": "round"
+                      }
+                    },
+                    "offset_on": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "opacity": {
+                      "base": {
+                        "number": 100.0
+                      }
+                    },
+                    "path": {
+                      "base": {
+                        "path": {
+                          "contours": []
+                        }
+                      }
+                    },
+                    "points": {
+                      "base": {
+                        "number": 5.0
+                      }
+                    },
+                    "position": {
+                      "base": {
+                        "pair": [
+                          0.0,
+                          0.0
+                        ]
+                      }
+                    },
+                    "position_linked": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "repeat_copies": {
+                      "base": {
+                        "number": 3.0
+                      }
+                    },
+                    "repeat_on": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "repeat_opacity": {
+                      "base": {
+                        "number": 100.0
+                      }
+                    },
+                    "repeat_position": {
+                      "base": {
+                        "pair": [
+                          100.0,
+                          0.0
+                        ]
+                      }
+                    },
+                    "repeat_position_linked": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "repeat_rotation": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "repeat_scale": {
+                      "base": {
+                        "number": 100.0
+                      }
+                    },
+                    "rotation": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "scale": {
+                      "base": {
+                        "pair": [
+                          100.0,
+                          100.0
+                        ]
+                      }
+                    },
+                    "scale_linked": {
+                      "base": {
+                        "bool": true
+                      }
+                    },
+                    "size": {
+                      "base": {
+                        "pair": [
+                          400.0,
+                          400.0
+                        ]
+                      }
+                    },
+                    "size_linked": {
+                      "base": {
+                        "bool": true
+                      }
+                    },
+                    "stroke": {
+                      "base": {
+                        "choice": "none"
+                      }
+                    },
+                    "stroke_cap": {
+                      "base": {
+                        "choice": "butt"
+                      }
+                    },
+                    "stroke_color": {
+                      "base": {
+                        "color": [
+                          1.0,
+                          1.0,
+                          1.0,
+                          1.0
+                        ]
+                      }
+                    },
+                    "stroke_gradient": {
+                      "base": {
+                        "gradient": {
+                          "stops": [
+                            {
+                              "at": 0.0,
+                              "color": [
+                                0.0,
+                                0.0,
+                                0.0,
+                                1.0
+                              ]
+                            },
+                            {
+                              "at": 1.0,
+                              "color": [
+                                1.0,
+                                1.0,
+                                1.0,
+                                1.0
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "stroke_join": {
+                      "base": {
+                        "choice": "miter"
+                      }
+                    },
+                    "stroke_side": {
+                      "base": {
+                        "choice": "center"
+                      }
+                    },
+                    "stroke_width": {
+                      "base": {
+                        "number": 10.0
+                      }
+                    },
+                    "trim_end": {
+                      "base": {
+                        "number": 100.0
+                      }
+                    },
+                    "trim_on": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "trim_shift": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "trim_start": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "46": {
+            "id": 46,
+            "kind": {
+              "type": "paint"
+            },
+            "name": "source",
+            "track": 45,
+            "span": {
+              "start": 200,
+              "end": 250
+            },
+            "source_start": 0.0,
+            "muted": false,
+            "sound_off": false,
+            "params": {
+              "anchor": {
+                "base": {
+                  "pair": [
+                    960.0,
+                    540.0
+                  ]
+                }
+              },
+              "anchor_linked": {
+                "base": {
+                  "bool": false
+                }
+              },
+              "anchor_z": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "blend": {
+                "base": {
+                  "choice": "normal"
+                }
+              },
+              "opacity": {
+                "base": {
+                  "number": 100.0
+                }
+              },
+              "position": {
+                "base": {
+                  "pair": [
+                    960.0,
+                    540.0
+                  ]
+                }
+              },
+              "position_linked": {
+                "base": {
+                  "bool": false
+                }
+              },
+              "position_z": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation_x": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation_y": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "scale": {
+                "base": {
+                  "pair": [
+                    100.0,
+                    100.0
+                  ]
+                }
+              },
+              "scale_linked": {
+                "base": {
+                  "bool": true
+                }
+              },
+              "scale_z": {
+                "base": {
+                  "number": 100.0
+                }
+              },
+              "three_d": {
+                "base": {
+                  "bool": false
+                }
+              }
+            }
+          },
+          "48": {
+            "id": 48,
+            "kind": {
+              "type": "camera"
+            },
+            "name": {
+              "numbered": {
+                "kind": "camera",
+                "number": 1
+              }
+            },
+            "track": 47,
+            "span": {
+              "start": 0,
+              "end": 50
+            },
+            "source_start": 0.0,
+            "muted": false,
+            "sound_off": false,
+            "params": {
+              "dof": {
+                "base": {
+                  "bool": true
+                }
+              },
+              "dof_amount": {
+                "base": {
+                  "number": 30.0
+                }
+              },
+              "focal": {
+                "base": {
+                  "number": 50.0
+                }
+              },
+              "focus": {
+                "base": {
+                  "number": 2666.6666666666665
+                }
+              },
+              "focus_on": {
+                "base": {
+                  "ref": null
+                }
+              },
+              "look_at": {
+                "base": {
+                  "ref": {
+                    "layer": 12
+                  }
+                }
+              },
+              "position": {
+                "base": {
+                  "pair": [
+                    960.0,
+                    540.0
+                  ]
+                }
+              },
+              "position_linked": {
+                "base": {
+                  "bool": false
+                }
+              },
+              "position_z": {
+                "base": {
+                  "number": -900.5
+                }
+              },
+              "rotation": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation_x": {
+                "base": {
+                  "number": 0.0
+                }
+              },
+              "rotation_y": {
+                "base": {
+                  "number": 0.0
+                }
+              }
+            }
+          }
+        },
+        "masks": {
+          "19": {
+            "id": 19,
+            "name": {
+              "numbered": {
+                "kind": "mask",
+                "number": 1
+              }
+            },
+            "follows": 12,
+            "params": {},
+            "items": {}
+          },
+          "20": {
+            "id": 20,
+            "name": {
+              "numbered": {
+                "kind": "painting",
+                "number": 1
+              }
+            },
+            "follows": 12,
+            "params": {},
+            "items": {
+              "shape": [
+                {
+                  "id": 21,
+                  "kind": "strokes",
+                  "enabled": true,
+                  "params": {
+                    "combine": {
+                      "base": {
+                        "choice": "add"
+                      }
+                    },
+                    "drawing": {
+                      "base": {
+                        "drawing": {
+                          "strokes": []
+                        }
+                      },
+                      "keys": [
+                        {
+                          "id": 22,
+                          "frame": 0,
+                          "value": {
+                            "drawing": {
+                              "strokes": [
+                                {
+                                  "erase": false,
+                                  "size": 8.0,
+                                  "hardness": 0.5,
+                                  "opacity": 1.0,
+                                  "flow": 1.0,
+                                  "color": [
+                                    0.5,
+                                    0.5,
+                                    0.5,
+                                    0.5
+                                  ],
+                                  "points": [
+                                    [
+                                      1.0,
+                                      2.0,
+                                      0.5
+                                    ],
+                                    [
+                                      30.0,
+                                      40.0,
+                                      1.0
+                                    ]
+                                  ]
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "end": {
+                      "base": {
+                        "number": 100.0
+                      }
+                    },
+                    "opacity": {
+                      "base": {
+                        "number": 100.0
+                      }
+                    },
+                    "position": {
+                      "base": {
+                        "pair": [
+                          0.0,
+                          0.0
+                        ]
+                      }
+                    },
+                    "position_linked": {
+                      "base": {
+                        "bool": false
+                      }
+                    },
+                    "rotation": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    },
+                    "scale": {
+                      "base": {
+                        "pair": [
+                          100.0,
+                          100.0
+                        ]
+                      }
+                    },
+                    "scale_linked": {
+                      "base": {
+                        "bool": true
+                      }
+                    },
+                    "start": {
+                      "base": {
+                        "number": 0.0
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "paints": true
+          }
+        },
+        "filing": {
+          "bin": 7,
+          "label": "red",
+          "favorite": true
+        }
+      }
+    },
+    "media": {
+      "6": {
+        "id": 6,
+        "name": {
+          "own": "A001"
+        },
+        "path": "D:/clips/A001.mov",
+        "facts": {
+          "kind": "video",
+          "size": [
+            3840,
+            2160
+          ],
+          "fps": [
+            24000,
+            1001
+          ],
+          "seconds": 12.5,
+          "has_sound": true
+        }
+      },
+      "9": {
+        "id": 9,
+        "name": {
+          "own": "Shot 3 Low"
+        },
+        "path": "D:/3d/shot.blend",
+        "facts": {
+          "kind": "video",
+          "size": [
+            3840,
+            2160
+          ],
+          "fps": [
+            24000,
+            1001
+          ],
+          "seconds": 12.5,
+          "has_sound": true
+        },
+        "about": {
+          "format": "prores",
+          "alpha": true,
+          "bytes": 123456,
+          "sound": {
+            "rate": 48000,
+            "channels": 2
+          }
+        },
+        "color": {
+          "from_file": "slog3_sgamut3cine"
+        },
+        "filing": {
+          "added": 1766000000
+        },
+        "scene": {
+          "scene": "Shot 3",
+          "camera": "Low",
+          "pass": "depth",
+          "first": 1001
+        }
+      },
+      "10": {
+        "id": 10,
+        "name": {
+          "own": "A002.mov"
+        },
+        "path": "D:/clips/A002.mov",
+        "facts": {
+          "kind": "video",
+          "size": [
+            3840,
+            2160
+          ],
+          "fps": [
+            24000,
+            1001
+          ],
+          "seconds": 12.5,
+          "has_sound": true
+        },
+        "about": {
+          "format": "prores",
+          "alpha": true,
+          "bytes": 123456,
+          "sound": {
+            "rate": 48000,
+            "channels": 2
+          }
+        },
+        "color": {
+          "picked": "rec709",
+          "from_file": "slog3_sgamut3cine",
+          "soft_highlights": false
+        },
+        "filing": {
+          "bin": 8,
+          "added": 1766000000
+        }
+      }
+    },
+    "graphs": {
+      "25": {
+        "id": 25,
+        "name": {
+          "own": "Glow"
+        },
+        "fps": [
+          25,
+          1
+        ],
+        "items": {},
+        "places": {},
+        "links": [],
+        "asset": {
+          "number": "0f",
+          "linked": true,
+          "version": "7"
+        }
+      },
+      "26": {
+        "id": 26,
+        "name": {
+          "own": "Social"
+        },
+        "fps": [
+          25,
+          1
+        ],
+        "items": {
+          "node": [
+            {
+              "id": 27,
+              "kind": "comp_source",
+              "enabled": true,
+              "params": {
+                "source.28": {
+                  "base": {
+                    "ref": null
+                  }
+                },
+                "source.28.frame_at": {
+                  "base": {
+                    "pair": [
+                      50.0,
+                      50.0
+                    ]
+                  }
+                },
+                "source.28.framed": {
+                  "base": {
+                    "bool": false
+                  }
+                },
+                "source.29": {
+                  "base": {
+                    "ref": {
+                      "comp": 3
+                    }
+                  }
+                },
+                "source.29.frame_at": {
+                  "base": {
+                    "pair": [
+                      50.0,
+                      50.0
+                    ]
+                  }
+                },
+                "source.29.framed": {
+                  "base": {
+                    "bool": false
+                  }
+                }
+              }
+            },
+            {
+              "id": 30,
+              "kind": "media_source",
+              "enabled": true,
+              "params": {
+                "source.31": {
+                  "base": {
+                    "ref": null
+                  }
+                },
+                "source.31.frame_at": {
+                  "base": {
+                    "pair": [
+                      50.0,
+                      50.0
+                    ]
+                  }
+                },
+                "source.31.framed": {
+                  "base": {
+                    "bool": false
+                  }
+                }
+              }
+            },
+            {
+              "id": 32,
+              "kind": "crop_frame",
+              "enabled": true,
+              "params": {
+                "canvas_size": {
+                  "base": {
+                    "pair": [
+                      1920.0,
+                      1080.0
+                    ]
+                  }
+                },
+                "canvas_size_linked": {
+                  "base": {
+                    "bool": false
+                  }
+                },
+                "crop_at": {
+                  "base": {
+                    "pair": [
+                      50.0,
+                      50.0
+                    ]
+                  }
+                },
+                "crop_at_linked": {
+                  "base": {
+                    "bool": false
+                  }
+                },
+                "crop_shape": {
+                  "base": {
+                    "choice": "9_16"
+                  }
+                }
+              }
+            },
+            {
+              "id": 33,
+              "kind": "resize",
+              "enabled": true,
+              "params": {
+                "canvas_size": {
+                  "base": {
+                    "pair": [
+                      1920.0,
+                      1080.0
+                    ]
+                  }
+                },
+                "canvas_size_linked": {
+                  "base": {
+                    "bool": false
+                  }
+                },
+                "frame_fit": {
+                  "base": {
+                    "choice": "fit"
+                  }
+                }
+              }
+            },
+            {
+              "id": 34,
+              "kind": "encode",
+              "enabled": true,
+              "params": {
+                "bitrate": {
+                  "base": {
+                    "number": 20.0
+                  }
+                },
+                "bitrate_mode": {
+                  "base": {
+                    "choice": "quality"
+                  }
+                },
+                "color_profile": {
+                  "base": {
+                    "choice": "auto"
+                  }
+                },
+                "film_alpha": {
+                  "base": {
+                    "bool": true
+                  }
+                },
+                "film_depth": {
+                  "base": {
+                    "choice": "10"
+                  }
+                },
+                "film_kind": {
+                  "base": {
+                    "choice": "prores_422_hq"
+                  }
+                },
+                "film_quality": {
+                  "base": {
+                    "number": 75.0
+                  }
+                },
+                "film_range": {
+                  "base": {
+                    "choice": "source"
+                  }
+                },
+                "film_rate": {
+                  "base": {
+                    "choice": "source"
+                  }
+                },
+                "film_sound": {
+                  "base": {
+                    "bool": true
+                  }
+                },
+                "range_first": {
+                  "base": {
+                    "number": 0.0
+                  }
+                },
+                "range_last": {
+                  "base": {
+                    "number": 249.0
+                  }
+                }
+              }
+            },
+            {
+              "id": 35,
+              "kind": "film_name",
+              "enabled": true,
+              "params": {
+                "rule.36": {
+                  "base": {
+                    "choice": "original"
+                  }
+                },
+                "rule.37": {
+                  "base": {
+                    "choice": "text"
+                  }
+                },
+                "rule.37.words": {
+                  "base": {
+                    "text": ""
+                  }
+                }
+              }
+            },
+            {
+              "id": 38,
+              "kind": "file_output",
+              "enabled": true,
+              "params": {
+                "file_folder": {
+                  "base": {
+                    "text": ""
+                  }
+                },
+                "if_file_exists": {
+                  "base": {
+                    "choice": "new_version"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "places": {
+          "27": [
+            0.0,
+            0.0
+          ],
+          "30": [
+            0.0,
+            0.0
+          ],
+          "32": [
+            200.0,
+            0.0
+          ],
+          "33": [
+            400.0,
+            0.0
+          ],
+          "34": [
+            600.0,
+            0.0
+          ],
+          "35": [
+            800.0,
+            0.0
+          ],
+          "38": [
+            1000.0,
+            0.0
+          ]
+        },
+        "links": [
+          {
+            "from": {
+              "node": 27,
+              "key": "out"
+            },
+            "to": {
+              "node": 32,
+              "key": "in"
+            }
+          },
+          {
+            "from": {
+              "node": 32,
+              "key": "out"
+            },
+            "to": {
+              "node": 33,
+              "key": "in"
+            }
+          },
+          {
+            "from": {
+              "node": 33,
+              "key": "out"
+            },
+            "to": {
+              "node": 34,
+              "key": "in"
+            }
+          },
+          {
+            "from": {
+              "node": 34,
+              "key": "out"
+            },
+            "to": {
+              "node": 35,
+              "key": "in"
+            }
+          },
+          {
+            "from": {
+              "node": 35,
+              "key": "out"
+            },
+            "to": {
+              "node": 38,
+              "key": "in"
+            }
+          }
+        ],
+        "lists": {
+          "27": [
+            {
+              "key": "source.28",
+              "name": {
+                "word": "port.source"
+              },
+              "flow": "other"
+            },
+            {
+              "key": "source.29",
+              "name": {
+                "word": "port.source"
+              },
+              "flow": "other"
+            }
+          ],
+          "30": [
+            {
+              "key": "source.31",
+              "name": {
+                "word": "port.source"
+              },
+              "flow": "other"
+            }
+          ],
+          "35": [
+            {
+              "key": "rule.36",
+              "name": {
+                "word": "port.rule"
+              },
+              "flow": "other"
+            },
+            {
+              "key": "rule.37",
+              "name": {
+                "word": "port.rule"
+              },
+              "flow": "other"
+            }
+          ]
+        },
+        "makes_files": true
+      }
+    },
+    "bins": {
+      "7": {
+        "id": 7,
+        "name": {
+          "numbered": {
+            "kind": "bin",
+            "number": 1
+          }
+        }
+      },
+      "8": {
+        "id": 8,
+        "name": {
+          "numbered": {
+            "kind": "bin",
+            "number": 2
+          }
+        },
+        "parent": 7
+      }
+    },
+    "smart_bins": {
+      "11": {
+        "id": 11,
+        "name": "source",
+        "rule": {
+          "words": "coast",
+          "filters": [
+            {
+              "kind": "video"
+            },
+            {
+              "resolution": "uhd"
+            },
+            "upright",
+            {
+              "rate": [
+                24000,
+                1001
+              ]
+            },
+            {
+              "longer_than": 1.5
+            },
+            {
+              "shorter_than": 60.0
+            },
+            {
+              "used": false
+            },
+            "favorite",
+            "missing",
+            "alpha",
+            {
+              "added_within": 2
+            },
+            {
+              "label": "red"
+            },
+            {
+              "bin": 8
+            },
+            "no_bin"
+          ]
+        }
+      }
+    }
+  }
+}
