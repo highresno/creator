@@ -229,6 +229,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | The sign of an effect, a shape or a mask | `icons::of_item` | `icons.rs` |
 | The value he changes by hand in the viewer is lit wherever it is shown | `App::is_changed_by_hand` | `crates/app_commands/src/values.rs` |
 | A line around a shape, also around one that is as thin as a needle | `paint::around` | `paint.rs` |
+| A shape whose colour goes over from corner to corner | `paint::shaded` | `paint.rs` |
 | Words on a small plate over a picture | `paint::tag` | `paint.rs` |
 | Every place the pointer was since the last picture, with the pressure | `pointer::trail` | `pointer.rs` |
 | A click or a key so quick that it is over within one picture | `QuickPress`, on by itself through `install` | `quick_press.rs` |
@@ -325,6 +326,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | The film small in a corner of the 3D view | `Film`; its picture is a `Shot` with `is_beside`, which waits for the viewer's own | `crates/app_panels/src/viewer/film.rs`, `crates/app_render/src/engine.rs` |
 | Lines over the picture, seen on anything | `Line`, `dashes` | `crates/app_panels/src/viewer/lines.rs` |
 | The handles | `Gizmo`, `gizmo::under` | `crates/app_panels/src/viewer/gizmo.rs` |
+| The arrows of something in space | `Arrows`; what they stand on: `View::near`, `Deep::run` | `crates/app_panels/src/viewer/arrows.rs` |
 | Seeing and using the real window in a test | `Bench` | `crates/video_app/tests/window/bench.rs` |
 | What the window remembers from last time: layouts, open tabs, settings, how a panel is set | `Kept`, one field each | `crates/app_panels/src/kept.rs` |
 | Where the panels are, and moving them | `Docking` | `crates/app_panels/src/docking/` |

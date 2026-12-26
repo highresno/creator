@@ -1,5 +1,6 @@
 //! The picture of the comp, moved around freely on an endless board, with handles, rulers and guides over it.
 
+mod arrows;
 mod cropping;
 mod film;
 mod gizmo;

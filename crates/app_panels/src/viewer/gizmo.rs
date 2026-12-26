@@ -1,5 +1,6 @@
 //! The handles around what is picked. What is not drawn can not be grabbed: `Fit` decides both.
 
+use super::arrows::Arrows;
 use super::lines::{DASH, Line, box_points, dashes, ring};
 use super::stage::Stage;
 use super::transform::{Action, Handle, Kind};
@@ -27,15 +28,6 @@ const ARROW: f32 = 26.0;
 const ARROW_FROM: f32 = 7.0;
 const ARROW_HEAD: f32 = 5.0;
 const HEAD_TURN: f32 = 2.6;
-/// The arrows of something in space: they can be taken hold of, from a little outside the anchor to past the tip.
-const LONG_ARROW: f32 = 46.0;
-const LONG_ARROW_FROM: f32 = 8.0;
-const LONG_ARROW_HEAD: f32 = 7.0;
-const ARROW_GRIP_FROM: f32 = 14.0;
-const ARROW_GRIP_PAST: f32 = 6.0;
-const ARROW_REACH: f32 = 6.0;
-/// The letter of the axis, from the tip.
-const LETTER_FROM: f32 = 11.0;
 /// The box with the numbers, from the pointer.
 const NUMBERS_AT: Vec2 = Vec2::new(18.0, 18.0);
 const NUMBERS_HEIGHT: f32 = 22.0;
@@ -48,11 +40,11 @@ const CHANGE_WIDTH: f32 = 9.0;
 pub struct Fit {
     corners: [Pos2; 4],
     sides: [f32; 4],
-    size: f32,
+    pub size: f32,
 }
 
 /// From 0 to 1 between two sizes.
-fn ramp(n: f32, from: f32, to: f32) -> f32 {
+pub fn ramp(n: f32, from: f32, to: f32) -> f32 {
     ((n - from) / (to - from)).clamp(0.0, 1.0)
 }
 
@@ -69,7 +61,7 @@ impl Fit {
     }
 
     /// `None` = it has no box, or a part of it is behind who looks.
-    fn of(stage: &Stage, held: &Held) -> Option<Self> {
+    pub fn of(stage: &Stage, held: &Held) -> Option<Self> {
         let fit = held.has_box.then(|| Self::new(held.corners().map(|p| stage.to_screen(p))));
         fit.filter(|f| f.size.is_finite())
     }
@@ -103,75 +95,22 @@ impl Fit {
     }
 }
 
-/// The arrow of an axis of something in space.
-struct Arrow {
-    way: Way,
-    from: Pos2,
-    toward: Vec2,
-    long: f32,
-}
-
-/// Shorter on a small layer, and gone on a tiny one.
-fn arrows(stage: &Stage, held: &Held, is_moving: bool) -> Vec<Arrow> {
-    let Some(deep) = held.deep.filter(|d| d.has_arrows) else { return Vec::new() };
-    let fit = Fit::of(stage, held).filter(|_| !is_moving);
-    if fit.is_some_and(|f| arrows_seen(&f) <= 0.0) {
-        return Vec::new();
-    }
-    let long = LONG_ARROW * fit.map_or(1.0, |f| (f.size / 90.0).clamp(0.5, 1.0));
-    let from = stage.to_screen(deep.pivot());
-    let one = |way: Way| {
-        let [x, y] = deep.run(way).by;
-        Arrow { way, from, toward: vec2(x as f32, y as f32).normalized(), long }
-    };
-    Way::ALL.map(one).into()
-}
-
-fn arrows_seen(fit: &Fit) -> f32 {
+/// How clearly there is room for the arrows of a layer.
+pub fn arrows_seen(fit: &Fit) -> f32 {
     ramp(fit.size, 44.0, 64.0)
-}
-
-impl Arrow {
-    fn at(&self, far: f32) -> Pos2 {
-        self.from + self.toward * far
-    }
-
-    fn is_near(&self, pointer: Pos2) -> bool {
-        let ends = (self.at(ARROW_GRIP_FROM), self.at(self.long + ARROW_GRIP_PAST));
-        from_line(pointer, ends.0, ends.1) <= ARROW_REACH
-    }
-
-    fn draw(&self, painter: &Painter, is_hot: bool) {
-        let color = match self.way {
-            Way::X => tokens::accent(),
-            Way::Y => tokens::OVERLAY_LINE,
-            Way::Z => tokens::TEXT_MUTED,
-        };
-        let (color, wide) = if is_hot { (tokens::TEXT, 3.0) } else { (color, 1.75) };
-        let tip = self.at(self.long);
-        let side = |turn: f32| tip + Vec2::angled(self.toward.angle() + turn) * LONG_ARROW_HEAD;
-        let line = Line::new(wide, color);
-        let (shaft, head) = ([self.at(LONG_ARROW_FROM), tip], [side(HEAD_TURN), tip, side(-HEAD_TURN)]);
-        line.open(painter, &shaft);
-        line.open(painter, &head);
-        Line { edge: 0.0, ..line }.open(painter, &shaft);
-        let (at, words) = (self.at(self.long + LETTER_FROM), app_labels::text(letter(self.way)));
-        for way in [vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0)] {
-            text(painter, at + way, Align2::CENTER_CENTER, words, Type::NumberSmall, tokens::HALO);
-        }
-        text(painter, at, Align2::CENTER_CENTER, words, Type::NumberSmall, color);
-    }
 }
 
 /// `pointer`, and whether Alt is held: only then is the anchor there to grab, and it wins over a handle under it.
 pub fn under(stage: &Stage, held: &Held, pointer: Pos2, alt: bool) -> Option<Kind> {
-    if let Some(arrow) = arrows(stage, held, false).into_iter().find(|a| a.is_near(pointer)) {
-        return Some(Kind::Arrow(arrow.way));
-    }
-    let fit = Fit::of(stage, held).filter(|f| !f.is_tiny())?;
-    if alt && held.has_anchor && stage.to_screen(held.pivot()).distance(pointer) <= (fit.size * 0.25).min(12.0) {
+    let fit = Fit::of(stage, held).filter(|f| !f.is_tiny());
+    let reach = fit.filter(|_| alt && held.has_anchor).map(|f| (f.size * 0.25).min(12.0));
+    if reach.is_some_and(|reach| stage.to_screen(held.pivot()).distance(pointer) <= reach) {
         return Some(Kind::Anchor);
     }
+    if let Some(way) = Arrows::new(stage, held, false).under(pointer) {
+        return Some(Kind::Arrow(way));
+    }
+    let fit = fit?;
     let corner = (0..4).find(|i| at(&fit.corners, *i).distance(pointer) <= CORNER_REACH);
     if let Some(corner) = corner {
         return Some(Kind::Scale(Some(Handle::Corner(corner))));
@@ -194,7 +133,7 @@ pub fn under(stage: &Stage, held: &Held, pointer: Pos2, alt: bool) -> Option<Kin
     (!inside && outside()).then_some(Kind::Turn)
 }
 
-fn from_line(p: Pos2, a: Pos2, b: Pos2) -> f32 {
+pub fn from_line(p: Pos2, a: Pos2, b: Pos2) -> f32 {
     let [p, a, b] = [p, a, b].map(|p| [f64::from(p.x), f64::from(p.y)]);
     app_geom::from_line(p, a, b) as f32
 }
@@ -233,7 +172,7 @@ impl Gizmo<'_> {
     pub fn draw(&self, painter: &Painter) {
         let kind = self.action.map(|a| a.kind);
         let Some(fit) = Fit::of(self.stage, self.held) else {
-            self.arrows(painter);
+            self.arrows().draw(painter, self.hot_axis(), || ());
             return self.sweep_of(painter);
         };
         let (stage, corners) = (self.stage, fit.corners);
@@ -255,19 +194,21 @@ impl Gizmo<'_> {
                 painter.circle(center, 2.5, tokens::HALO, Stroke::new(tokens::HAIRLINE, tokens::accent()));
             }
         }
-        if self.held.has_anchor {
-            self.anchor(painter, &fit);
-        }
-        self.arrows(painter);
+        self.arrows().draw(painter, self.hot_axis(), || {
+            if self.held.has_anchor {
+                self.anchor(painter, &fit);
+            }
+        });
     }
 
-    fn arrows(&self, painter: &Painter) {
-        let hot = match self.action {
+    fn arrows(&self) -> Arrows {
+        Arrows::new(self.stage, self.held, self.action.is_some())
+    }
+
+    fn hot_axis(&self) -> Option<Way> {
+        match self.action {
             Some(action) => action.axis.filter(|_| action.kind == Kind::Move),
             None => self.hot.and_then(|h| if let Kind::Arrow(way) = h { Some(way) } else { None }),
-        };
-        for arrow in arrows(self.stage, self.held, self.action.is_some()) {
-            arrow.draw(painter, hot == Some(arrow.way));
         }
     }
 
@@ -400,7 +341,7 @@ fn turned(held: &Held, way: Option<Way>) -> f64 {
     held.deep.zip(way).map_or(held.turn, |(deep, way)| way.of(deep.parts.turn))
 }
 
-fn letter(way: Way) -> &'static str {
+pub fn letter(way: Way) -> &'static str {
     match way {
         Way::X => "viewer.way_x",
         Way::Y => "viewer.way_y",

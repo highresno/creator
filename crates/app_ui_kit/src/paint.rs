@@ -262,6 +262,16 @@ pub fn across(rect: Rect, colors: &[Color32]) -> Shape {
     Shape::mesh(mesh)
 }
 
+/// A shape without hollows, with a colour in each corner that goes over into the next.
+pub fn shaded(corners: impl IntoIterator<Item = (Pos2, Color32)>) -> Shape {
+    let mut mesh = Mesh::default();
+    corners.into_iter().for_each(|(at, color)| mesh.colored_vertex(at, color));
+    for i in 2..mesh.vertices.len() as u32 {
+        mesh.add_triangle(0, i - 1, i);
+    }
+    Shape::mesh(mesh)
+}
+
 /// All from a line up to this height. The line goes from left to right.
 pub fn above(line: &[Pos2], top: f32, color: Color32) -> Shape {
     let mut mesh = Mesh::default();
