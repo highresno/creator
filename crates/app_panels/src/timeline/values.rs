@@ -1,17 +1,19 @@
 //! The rows of values under a track: on the left the value with its field, on the right its keyframes.
 
-use super::clips::draw_key;
+use super::clips::{Lit, draw_key};
 use super::curves;
 use super::names::colored;
 use super::parts;
 use super::rows::{Holds, on_track};
 use super::sight::{Clip, Sight};
-use super::waves;
+use super::volume;
+use super::waves::{self, Look};
 use app_commands::MASK;
 use app_commands::value_rows::{RowGroup, ValueRow, has_speaker};
 use app_commands::value_search::group_code;
 use app_project::schema::GRAPH_EFFECT;
-use app_project::{Address, Family, KeyId, LayerKind, Thing};
+use app_project::{Address, Family, Thing};
+use app_time::Frame;
 use app_ui_kit::buttons::{Button, tip};
 use app_ui_kit::fields::{Columns, Field, code, control};
 use app_ui_kit::icons::{icon, of_item, of_part};
@@ -25,10 +27,19 @@ pub fn menu_id() -> app_ui_kit::Id {
     app_ui_kit::Id::unique("value_row_menu")
 }
 
-type About = (app_project::LayerId, ValueRow);
+/// Where on the row the menu was asked for.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum On {
+    /// On a keyframe, which is picked.
+    Key,
+    Line(Frame),
+    Row,
+}
 
-pub fn open_menu(ui: &Ui, layer: app_project::LayerId, row: ValueRow, at: app_ui_kit::Pos2) {
-    ui.ctx().data_mut(|d| d.insert_temp::<About>(menu_id(), (layer, row)));
+type About = (app_project::LayerId, ValueRow, On);
+
+pub fn open_menu(ui: &Ui, layer: app_project::LayerId, row: ValueRow, on: On, at: app_ui_kit::Pos2) {
+    ui.ctx().data_mut(|d| d.insert_temp::<About>(menu_id(), (layer, row, on)));
     menu::open(ui.ctx(), menu_id(), at, tokens::MENU_MIN_WIDTH);
 }
 
@@ -36,7 +47,7 @@ pub fn name(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, row: &Valu
     let id = ui.scope_id().with(("values", clip.layer.id, format!("{row:?}")));
     let response = ui.interact(rect, id, Sense::click_and_drag());
     if let Some(at) = keys::menu_wanted(&response) {
-        open_menu(ui, clip.layer.id, row.clone(), at);
+        open_menu(ui, clip.layer.id, row.clone(), On::Row, at);
     }
     if response.clicked() && !clip.locked {
         make_active(desk, clip);
@@ -53,8 +64,12 @@ pub fn name(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, row: &Valu
             if pulled_to || response.hovered() && !menu::any_open(ui.ctx()) {
                 desk.app.session.pointed.value = Some(at.clone());
                 desk.app.session.pointed.component = None;
+                desk.app.session.pointed.line = volume::beside(&desk.app, at, rect);
             }
-            value(ui, desk, sight, clip, (at, *group, *inside), rect, response.hovered());
+            volume::numbers(ui, desk, clip, at, rect);
+            // In a high row it stands at the top.
+            let line = rect.with_max_y(rect.top() + tokens::SUB_ROW);
+            value(ui, desk, sight, clip, (at, *group, *inside), line, response.hovered());
         }
     }
 }
@@ -324,9 +339,9 @@ fn key_buttons(ui: &Ui, desk: &mut Desk, at: &Address, [back, here, on]: [Rect; 
 }
 
 /// The right side: the keys, the waveform on the row with the sound, and how long an effect is there.
-pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, over: Option<KeyId>) {
+pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, lit: &Lit) {
     for row in &sight.rows.all {
-        let Holds::Values { number, layer, row: value } = &row.holds else { continue };
+        let Holds::Values { number, layer, row: value, .. } = &row.holds else { continue };
         let (strip, Some(clip)) = (sight.strip(row), sight.clip(*layer)) else { continue };
         if !strip.intersects(sight.room) {
             continue;
@@ -353,33 +368,74 @@ pub fn lanes(ui: &Ui, desk: &Desk, sight: &Sight, over: Option<KeyId>) {
             }
             ValueRow::Group { .. } => {}
             ValueRow::Value { at, .. } => {
-                curves::draw(ui, desk, sight, &clip.layer, at, strip);
-                let only_sound = matches!(clip.layer.kind, LayerKind::Audio { .. });
-                if has_speaker(desk.app.store.project(), &clip.layer, at) && !only_sound {
+                let is_line = sight.lines().any(|(_, line, _)| line == at);
+                if has_speaker(desk.app.store.project(), &clip.layer, at) {
                     let inside = along.shrink2(vec2(0.0, tokens::HAIRLINE));
                     ui.painter().rect_filled(inside, tokens::SQUARE, tokens::surface_raised());
                     app_ui_kit::paint::frame(ui.painter(), inside, tokens::SQUARE, tokens::BORDER_CONTROL);
-                    waves::draw(ui, desk, sight, &clip.layer, inside.shrink(tokens::HAIRLINE), false);
+                    let inside = inside.shrink(tokens::HAIRLINE);
+                    if is_line {
+                        waves::draw(ui, desk, sight, &clip.layer, inside, Look::Behind);
+                    }
+                    waves::draw(ui, desk, sight, &clip.layer, inside, Look::InRow);
                 }
+                if is_line {
+                    volume::draw(ui, desk, sight, (clip, at, strip), lit);
+                    continue;
+                }
+                curves::draw(ui, desk, sight, &clip.layer, at, (strip, None));
                 let span = clip.layer.span;
                 for key in sight.keys(clip, at) {
                     let inside = key.frame >= span.start && key.frame <= span.end;
                     let place = pos2(sight.at(key.frame), strip.center().y);
-                    draw_key(ui.painter(), desk, key, place, over == Some(key.id), inside);
+                    draw_key(ui.painter(), desk, key, place, lit.key == Some(key.id), inside);
                 }
             }
         }
     }
 }
 
+/// What can be done with a keyframe, and with the line of a volume.
+fn of_line(m: &mut menu::Menu<'_>, desk: &mut Desk, row: &ValueRow, on: On) {
+    let ValueRow::Value { at, .. } = row else { return };
+    if on == On::Key {
+        let held = desk.app.are_held();
+        let hold = Row { words: app_labels::text("menu.hold"), current: held, ..Row::default() };
+        if m.row(&hold) == Pointed::Chosen {
+            let done = desk.app.hold_keys(!held);
+            desk.check(done);
+        }
+        m.command(desk, "key.delete_selected");
+        m.line();
+    }
+    if !volume::is_sound(desk.app.store.project(), at) || !desk.app.is_free_to_draw(at) {
+        return;
+    }
+    if let On::Line(frame) = on
+        && m.row(&Row { words: app_labels::text("menu.add_key"), ..Row::default() }) == Pointed::Chosen
+    {
+        let done = desk.app.add_points(at, frame);
+        desk.check(done);
+    }
+    let locked = desk.app.is_locked(at.owner);
+    let reset =
+        Row { words: app_labels::text("menu.reset"), grey: locked || desk.app.is_line_as_new(at), ..Row::default() };
+    if m.row(&reset) == Pointed::Chosen {
+        let done = desk.app.reset_line(at);
+        desk.check(done);
+    }
+    m.line();
+}
+
 /// After all panels: close a row, and for an effect what can be done with it.
 pub fn menus(ui: &Ui, desk: &mut Desk) {
     menu::show(ui.ctx(), menu_id(), |m| {
-        let Some((layer, row)) = ui.ctx().data(|d| d.get_temp::<About>(menu_id())) else { return };
+        let Some((layer, row, on)) = ui.ctx().data(|d| d.get_temp::<About>(menu_id())) else { return };
         let words = match row {
             ValueRow::Group { .. } => "timeline.close_group",
             ValueRow::Value { .. } => "timeline.close_row",
         };
+        of_line(m, desk, &row, on);
         if m.row(&Row { words: app_labels::text(words), ..Row::default() }) == Pointed::Chosen {
             desk.app.close_row(layer, &row);
         }

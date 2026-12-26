@@ -92,10 +92,7 @@ impl App {
         keys: &[PickedKey],
         to: impl Fn(Frame) -> Frame,
     ) -> Result<(), EditError> {
-        if !self.store.is_dragging() {
-            self.store.begin_drag(step, self.place())?;
-        }
-        self.store.drag(|e| shift(e, keys, to))
+        self.drag_as(step, |e| shift(e, keys, &to))
     }
 }
 

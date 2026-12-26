@@ -41,6 +41,7 @@ mod timeline_open;
 mod typing;
 mod updates;
 mod viewer;
+mod volume;
 mod window_frame;
 
 use app_time::Frame;

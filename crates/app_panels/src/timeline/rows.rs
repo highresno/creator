@@ -2,7 +2,8 @@
 //! what hits ask the row, and never take for granted that it is a track.
 
 use super::view::View;
-use app_commands::{App, value_rows::ValueRow};
+use app_commands::App;
+use app_commands::value_rows::{ValueRow, has_speaker};
 use app_project::{Comp, Layer, LayerId, TrackId};
 use app_ui_kit::{Rect, pos2, tokens};
 use std::sync::Arc;
@@ -16,7 +17,7 @@ pub enum Holds {
     /// One layer of an open track.
     Layer { number: usize, layer: LayerId },
     /// A value of a layer, or the head of a group of them.
-    Values { number: usize, layer: LayerId, row: ValueRow },
+    Values { number: usize, layer: LayerId, row: ValueRow, height: f32 },
 }
 
 impl Holds {
@@ -48,7 +49,7 @@ impl Holds {
             Self::Clips { .. } => track,
             Self::Head { .. } => tokens::HEAD_ROW.min(track),
             Self::Layer { .. } => Self::layer_height(track),
-            Self::Values { .. } => tokens::SUB_ROW,
+            Self::Values { height, .. } => *height,
         }
     }
 }
@@ -88,14 +89,17 @@ pub struct Rows {
 
 /// Every row that is there, the lowest first: each track with the values of its layers under it, or, when it is open, its
 /// name, and under that a row for each layer with the values of that one.
-pub fn list(app: &App, comp: &Comp) -> Vec<Holds> {
+pub fn list<'a>(app: &App, comp: &'a Comp) -> Vec<Holds> {
     let (mut out, mut tracks) = (Vec::new(), comp.by_track());
     for (number, track) in comp.tracks.iter().enumerate() {
         let mut layers = tracks.remove(&track.id).unwrap_or_default();
         layers.retain(|l| app.is_listed(l.id));
-        let values = |l: &Arc<Layer>| {
+        let values = |l: &'a Arc<Layer>| {
             let layer = l.id;
-            app.rows_of(l).into_iter().rev().map(move |row| Holds::Values { number, layer, row })
+            app.rows_of(l).into_iter().rev().map(move |row| {
+                let height = height_of(app, l, &row);
+                Holds::Values { number, layer, row, height }
+            })
         };
         if is_unfolded(app, track.id, layers.len()) {
             for layer in &layers {
@@ -109,6 +113,16 @@ pub fn list(app: &App, comp: &Comp) -> Vec<Holds> {
         }
     }
     out
+}
+
+/// The row with a sound is as high as he has made it. All others are alike.
+fn height_of(app: &App, layer: &Layer, row: &ValueRow) -> f32 {
+    match row {
+        ValueRow::Value { at, .. } if has_speaker(app.store.project(), layer, at) => {
+            app.session.timeline.heights.get(&layer.id).copied().unwrap_or(tokens::SOUND_ROW)
+        }
+        _ => tokens::SUB_ROW,
+    }
 }
 
 /// A track with one layer looks the same open and closed.

@@ -94,6 +94,8 @@ pub struct Timeline {
     pub rows: BTreeMap<LayerId, OpenRows>,
     /// The same two as he left them in the other mode.
     pub away: Folded,
+    /// How high he has made the row with the volume of a layer.
+    pub heights: BTreeMap<LayerId, f32>,
     pub show_groups: bool,
     /// The group he last clicked: what the commands for groups work on.
     pub group: Option<GroupId>,

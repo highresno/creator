@@ -161,10 +161,19 @@ pub fn divider(ui: &Ui, id: Id, rect: Rect, held: bool) -> Response {
 /// How wide what stands beside a [`divider`] is while he drags it. `grows` = 1 when it is wider the further right the
 /// pointer is, -1 the other way. Esc or the right button gives it back as wide as it was.
 pub fn pulled(response: &Response, now: f32, grows: f32) -> f32 {
+    pulled_along(response, now, |at| at.x * grows)
+}
+
+/// The same for how high what stands over a [`divider`] is.
+pub fn pulled_down(response: &Response, now: f32) -> f32 {
+    pulled_along(response, now, |at| at.y)
+}
+
+fn pulled_along(response: &Response, now: f32, along: impl Fn(egui::Vec2) -> f32) -> f32 {
     let (ctx, slot) = (&response.ctx, response.id.with("pulled"));
-    let at = ctx.pointer_latest_pos().map_or(0.0, |at| at.x);
+    let at = ctx.pointer_latest_pos().map_or(0.0, |at| along(at.to_vec2()));
     if response.drag_started_by(PointerButton::Primary) {
-        let from = at - response.total_drag_delta().unwrap_or_default().x;
+        let from = at - along(response.total_drag_delta().unwrap_or_default());
         ctx.data_mut(|d| d.insert_temp(slot, (now, from)));
     }
     let Some((before, from)) = ctx.data(|d| d.get_temp::<(f32, f32)>(slot)) else { return now };
@@ -173,7 +182,7 @@ pub fn pulled(response: &Response, now: f32, grows: f32) -> f32 {
         ctx.data_mut(|d| d.remove::<(f32, f32)>(slot));
         return if cancelled { before } else { now };
     }
-    before + (at - from) * grows
+    before + at - from
 }
 
 /// The ground under what floats in a window.

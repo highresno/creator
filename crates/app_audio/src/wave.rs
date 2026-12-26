@@ -28,6 +28,12 @@ impl Peak {
         Self { low: self.low.min(other.low), high: self.high.max(other.high) }
     }
 
+    /// So many times as loud. It never goes past what can be heard.
+    pub fn louder(self, times: f32) -> Self {
+        let made = |n: f32| (n * times).clamp(-1.0, 1.0);
+        Self { low: made(self.low), high: made(self.high) }
+    }
+
     /// The height of a bar that stands for it: 0.0 to 1.0.
     pub fn height(self) -> f32 {
         self.high.max(-self.low)

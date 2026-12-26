@@ -18,20 +18,23 @@ mod sight;
 mod solo;
 mod values;
 mod view;
+mod volume;
 mod waves;
 
 use crate::{layer_menus, media_drop};
 use app_commands::cuts::Cut;
 use app_commands::timeline::{Aim, Over};
+use app_commands::value_rows::{ValueRow, has_speaker};
 use app_commands::{TimelineTool, ViewRequest};
-use app_project::{Comp, CompId, Span, Thing, TrackId};
+use app_project::{Comp, CompId, LayerId, Span, Thing, TrackId};
 use app_time::Frame;
 use app_ui_kit::menu::{self, Row};
 use app_ui_kit::paint::{dashed, dashes, hairline, standing_line};
-use app_ui_kit::panel::{divider, inside, pulled};
+use app_ui_kit::panel::{divider, inside, pulled, pulled_down};
 use app_ui_kit::pointer::{self, Moved, moved};
 use app_ui_kit::{
-    Context, Desk, Id, Rect, Sense, Ui, buttons, cursors, fields, icons, keys, pie, pos2, rename, tokens, vec2,
+    Context, Desk, Id, PointerButton, Rect, Sense, Ui, buttons, cursors, fields, icons, keys, pie, pos2, rename,
+    tokens, vec2,
 };
 use groups::Groups;
 use hand::{Click, Hand, Wish};
@@ -39,6 +42,7 @@ use rows::{Holds, Rows};
 use searches::Searches;
 use sight::Hit;
 pub(crate) use sight::Sight;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use view::{View, nearest};
 
@@ -61,12 +65,14 @@ pub struct Timeline {
     carries: bool,
     /// What a command wants, which needs to know where everything is.
     wishes: Vec<ViewRequest>,
+    /// How high the rows with sound were before he took hold of the edge of one.
+    heights: Option<BTreeMap<LayerId, f32>>,
 }
 
-/// How many rows of values a track has under it, and of layers when it is open.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// How high the rows of values under a track are together, and how many layers it has when it is open.
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct Under {
-    values: usize,
+    values: f32,
     layers: usize,
 }
 
@@ -74,7 +80,7 @@ impl Under {
     fn of(list: &[Holds], number: usize) -> Self {
         let own = || list.iter().filter(|h| h.number() == number);
         Self {
-            values: own().filter(|h| matches!(h, Holds::Values { .. })).count(),
+            values: own().filter(|h| matches!(h, Holds::Values { .. })).map(|h| h.height(0.0)).sum(),
             layers: own().filter(|h| matches!(h, Holds::Layer { .. })).count(),
         }
     }
@@ -83,7 +89,7 @@ impl Under {
     fn height(self, row: f32) -> f32 {
         let (head, layer) = (tokens::HEAD_ROW.min(row), Holds::layer_height(row));
         let opened = if self.layers > 0 { head + self.layers as f32 * layer - row } else { 0.0 };
-        self.values as f32 * tokens::SUB_ROW + opened
+        self.values + opened
     }
 }
 
@@ -102,6 +108,7 @@ impl Default for Timeline {
             names_width: tokens::NAMES_WIDTH,
             carries: false,
             wishes: Vec::new(),
+            heights: None,
         }
     }
 }
@@ -212,6 +219,7 @@ impl Timeline {
             standing_line(ui.painter(), at, seen.top(), seen.bottom(), tokens::accent());
         });
         self.names_edge(ui, &parts);
+        inside(ui, parts.names.union(parts.clips), "heights", |ui| self.heights(ui, desk, &sight));
         inside(ui, body, "solo", |ui| solo::show(ui, desk, body, parts.clips));
         if let Some(rect) = parts.groups {
             inside(ui, rect, "groups", |ui| self.groups.show(ui, desk, &comp, rect));
@@ -436,7 +444,7 @@ impl Timeline {
         grounds(ui, sight);
         zero(ui, sight);
         let lit = self.lit(ui, desk, sight, over);
-        values::lanes(ui, desk, sight, lit.key);
+        values::lanes(ui, desk, sight, &lit);
         let (picked, others): (Vec<_>, Vec<_>) = sight.clips.iter().partition(|c| c.picked);
         clips::heads(ui, desk, sight);
         others.into_iter().for_each(|c| clips::draw(ui, desk, sight, c, &lit));
@@ -446,6 +454,7 @@ impl Timeline {
         markers::lines(ui, desk, sight);
         overlay::gaps(ui, &desk.app, sight);
         overlay::draw(ui, sight, &self.hand);
+        volume::says(ui, desk, sight, &self.hand, &lit);
         if media_drop::over_clips(ui, desk, sight) {
             self.fit();
         }
@@ -473,12 +482,14 @@ impl Timeline {
         let at = ui.ctx().pointer_latest_pos().filter(|_| over && self.hand.doing().is_none());
         let Some(at) = at else { return lit };
         let hit = sight.hit(&desk.app, at);
-        if let Hit::Key { key, .. } = hit {
-            lit.key = Some(key);
-        }
         let tool = desk.app.session.timeline.tool;
-        if let (TimelineTool::Select, Hit::End(layer, end)) = (tool, hit) {
-            lit.end = Some((layer, end));
+        match &hit {
+            Hit::Key { key, .. } => lit.key = Some(*key),
+            Hit::Line { at, frame, .. } if tool == TimelineTool::Select => lit.line = Some((at.clone(), *frame)),
+            _ => {}
+        }
+        if let (TimelineTool::Select, Hit::End(layer, end)) = (tool, &hit) {
+            lit.end = Some((*layer, *end));
         }
         let Some(clip) = sight.clip_at(at).filter(|c| !c.locked) else { return lit };
         let layer = clip.layer.id;
@@ -505,6 +516,46 @@ impl Timeline {
         let id = ui.scope_id().with("names_edge");
         let response = divider(ui, id, line, ui.ctx().is_being_dragged(id));
         self.names_width = pulled(&response, self.names_width, 1.0).max(tokens::NAMES_LEAST);
+    }
+
+    /// The lower edge of each row with sound, which makes it higher.
+    fn heights(&mut self, ui: &Ui, desk: &mut Desk, sight: &Sight) {
+        // Asked last: it takes the right button, which would else open a menu.
+        if let Some(before) = self.heights.take_if(|_| keys::cancelled(ui.ctx())) {
+            // They need not have been alike.
+            desk.app.session.timeline.heights = before;
+        }
+        let mut held = false;
+        for row in &sight.rows.all {
+            let Holds::Values { layer, row: ValueRow::Value { at, .. }, height, .. } = &row.holds else { continue };
+            let is_sound = |l: &app_project::Layer| has_speaker(desk.app.store.project(), l, at);
+            if !sight.comp.layer(*layer).is_some_and(|l| is_sound(l)) {
+                continue;
+            }
+            let (across, bottom) = (ui.clip_rect().x_range(), sight.strip(row).bottom());
+            let half = tokens::SPACE_1 / 2.0;
+            let id = ui.scope_id().with(("height", layer));
+            let line = Rect::from_x_y_ranges(across, bottom - half..=bottom + half);
+            let response = divider(ui, id, line, ui.ctx().is_being_dragged(id));
+            if response.drag_started_by(PointerButton::Primary) {
+                self.heights = Some(desk.app.session.timeline.heights.clone());
+                if desk.app.session.picked.contains(layer) {
+                    // Of several this is the one that stays in its place.
+                    desk.app.session.active = Some(*layer);
+                }
+            }
+            let new = pulled_down(&response, *height);
+            if response.dragged() {
+                held = true;
+                if self.heights.is_some() {
+                    let new = new.round().clamp(tokens::SUB_ROW, tokens::SOUND_ROW_MOST);
+                    desk.app.set_row_height(*layer, new);
+                }
+            }
+        }
+        if !held {
+            self.heights = None;
+        }
     }
 
     /// The sign of the tool beside the pointer. Selection has none.
@@ -573,6 +624,7 @@ fn aim(ui: &Ui, desk: &mut Desk, sight: &Sight, parts: &Parts, over: bool) {
         let of_row = sight.rows.at(at.y - sight.room.top()).and_then(|r| r.holds.layer());
         let layer = sight.clip_at(at).map(|c| c.layer.id).or(of_row);
         app.session.pointed.layer = layer.or(app.session.pointed.layer);
+        volume::point_at(app, sight, at);
     }
 }
 
@@ -619,10 +671,20 @@ fn open_menu(ui: &Ui, desk: &mut Desk, sight: &Sight, at: app_ui_kit::Pos2) {
             }
             menu::open(ui.ctx(), on_clip(), at, tokens::MENU_MIN_WIDTH);
         }
-        Hit::Key { .. } | Hit::Row(_) => {
+        hit @ (Hit::Key { .. } | Hit::Line { .. } | Hit::Row(_)) => {
             let row = sight.rows.at(at.y - sight.room.top());
             if let Some(Holds::Values { layer, row, .. }) = row.map(|r| &r.holds) {
-                values::open_menu(ui, *layer, row.clone(), at);
+                let on = match hit {
+                    Hit::Key { key, .. } => {
+                        if !desk.app.session.keys.contains(&key) {
+                            desk.app.pick_key(*layer, key, false);
+                        }
+                        values::On::Key
+                    }
+                    Hit::Line { frame, .. } => values::On::Line(frame),
+                    _ => values::On::Row,
+                };
+                values::open_menu(ui, *layer, row.clone(), on, at);
             }
         }
         Hit::Locked => {}

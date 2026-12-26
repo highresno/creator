@@ -179,7 +179,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | A dashed line, where something will land, and the frame around a panel that shows only some layers | `paint::dashes`, `paint::ghost`, `paint::solo_frame` | `paint.rs` |
 | Buttons, on/off switches, dropdowns, tooltips | `Button`, `command_button`, `switch`, `dropdown`, `tip_of_command` | `buttons.rs` |
 | A panel: its frame, head and body, dividers | `panel`, `inside`, `divider` | `panel.rs` |
-| How wide something is while he drags the divider beside it, with Esc to take it back | `pulled` | `panel.rs` |
+| How wide something is while he drags the divider beside it, with Esc to take it back. The same for how high | `pulled`, `pulled_down` | `panel.rs` |
 | A row with a value, in any panel | `rows::block`, `rows::name_of` | `rows.rs` |
 | Only some of the values of a thing | `rows::some` | `rows.rs` |
 | The field of a value, chosen from its `ParamSpec` | `fields::control` | `fields.rs` |
@@ -276,6 +276,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Which clip is seen where when several lie over each other in one row | `covered::pieces`, `covered::runs` | `crates/app_panels/src/timeline/covered.rs` |
 | What clips do to others where he puts them: cut them, lie over them or stand beside them | `Edit::lay` with `Lands`, `Edit::put_between` | `crates/app_project/src/edit/stack.rs` |
 | Where clips and rows of the timeline are, for drawing and for the pointer | `Sight`, `rows::list` | `crates/app_panels/src/timeline/` |
+| A value drawn as a line over time, with its keyframes as points: the volume | `App::{add_points, pull_line, move_points, reset_points}` do it, `timeline/volume.rs` draws and hits | `crates/app_commands/src/levels.rs`, `crates/app_panels/src/timeline/volume.rs` |
 | Where the comp is on the screen, and back | `Stage` | `crates/app_panels/src/viewer/stage.rs` |
 | Lines over the picture, seen on anything | `Line`, `dashes` | `crates/app_panels/src/viewer/lines.rs` |
 | The handles | `Gizmo`, `gizmo::under` | `crates/app_panels/src/viewer/gizmo.rs` |

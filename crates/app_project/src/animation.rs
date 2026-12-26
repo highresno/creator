@@ -143,6 +143,11 @@ impl Prop {
         one(held).zip(one(&keyed)).map_or(*held != keyed, |(a, b)| a != b)
     }
 
+    /// What he changed between the keys, and no key has, is gone.
+    pub fn let_go(&mut self) {
+        self.held = None;
+    }
+
     /// The value and all its keys so many times as large, handles too.
     pub(crate) fn scale_by(&mut self, times: f64) {
         self.values_mut().for_each(|value| *value = value.map(|_, n| n * times));

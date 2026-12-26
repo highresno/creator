@@ -36,8 +36,8 @@ pub fn run(ctx: &Context, desk: &mut Desk, panel: Option<Panel>) {
         let pointed = desk.app.session.pointed.clone();
         match (key.as_str(), pointed.value) {
             (RESET, _) if pointed.name.is_some() => desk.run("name.reset"),
-            (RESET, Some(at)) => {
-                let done = desk.app.reset_part(&at, pointed.component);
+            (RESET, Some(_)) => {
+                let done = desk.app.reset_pointed();
                 desk.check(done);
             }
             (KEY_HERE, Some(at)) if desk.app.has_key_here(&at) == Some(false) => {

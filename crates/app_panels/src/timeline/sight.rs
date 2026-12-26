@@ -4,8 +4,9 @@
 use super::covered::{Piece, pieces, runs};
 use super::rows::{Holds, Row, Rows, is_unfolded};
 use super::view::View;
+use super::volume;
 use app_commands::cuts::{Becomes, Cut, End};
-use app_commands::value_rows::ValueRow;
+use app_commands::value_rows::{ValueRow, has_speaker};
 use app_commands::{App, Gap};
 use app_project::{
     Address, Comp, Key, KeyId, Layer, LayerId, LayerKind, Marker, MarkerId, Project, Prop, Span, Thing, TrackId,
@@ -72,6 +73,12 @@ pub enum Hit {
     Key {
         layer: LayerId,
         key: KeyId,
+        frame: Frame,
+    },
+    /// On the line of a volume, and the frame there.
+    Line {
+        layer: LayerId,
+        at: Address,
         frame: Frame,
     },
     End(LayerId, End),
@@ -230,7 +237,18 @@ impl Sight {
 
     /// The keys on a row under a clip. Those of a mask or a graph stay where they are when the clip is moved.
     pub fn keys<'a>(&'a self, clip: &'a Clip, at: &Address) -> &'a [Key] {
-        prop_of(&clip.layer, at).or_else(|| self.project.prop(at)).map_or(&[], |p| &p.keys)
+        self.prop(clip, at).map_or(&[], |p| &p.keys)
+    }
+
+    pub fn prop<'a>(&'a self, clip: &'a Clip, at: &Address) -> Option<&'a Prop> {
+        prop_of(&clip.layer, at).or_else(|| self.project.prop(at))
+    }
+
+    /// The rows of values where a line shows the volume.
+    pub fn lines(&self) -> impl Iterator<Item = (&Clip, &Address, Rect)> {
+        self.values().filter(|(clip, at, strip)| {
+            strip.height() >= tokens::LEVEL_LEAST && has_speaker(&self.project, &clip.layer, at)
+        })
     }
 
     /// The rows of values with keys on them: whose they are, the value, and where the row is.
@@ -297,6 +315,9 @@ impl Sight {
                 () if clip.ends[1] && at.x > clip.rect.right() - near => Hit::End(clip.layer.id, End::Finish),
                 () => Hit::Clip(clip.layer.id),
             };
+        }
+        if let Some(line) = self.lines().find(|(.., strip)| strip.contains(at)) {
+            return if line.0.locked { Hit::Locked } else { volume::hit(app, self, line, at) };
         }
         if let Some((clip, value, _)) = self.values().find(|(_, _, strip)| strip.contains(at)) {
             if clip.locked {

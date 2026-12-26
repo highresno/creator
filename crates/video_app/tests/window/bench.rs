@@ -162,13 +162,19 @@ impl Bench {
 
     /// The same, for what stands in a column at the left.
     pub fn find_left_of(&self, words: &str, right: f32) -> Option<Pos2> {
+        self.find_all_left_of(words, right).first().copied()
+    }
+
+    /// Every place where they stand there, the topmost first.
+    pub fn find_all_left_of(&self, words: &str, right: f32) -> Vec<Pos2> {
         let shown = self.harness.output().shapes.iter().rev();
-        shown.filter(|one| one.clip_rect.is_positive()).find_map(|one| match &one.shape {
+        let shown = shown.filter(|one| one.clip_rect.is_positive()).filter_map(|one| match &one.shape {
             egui::Shape::Text(text) if text.galley.text() == words => {
                 Some(text.visual_bounding_rect().center()).filter(|at| at.x < right)
             }
             _ => None,
-        })
+        });
+        shown.collect()
     }
 
     /// The row with this label in the menu that stands open.

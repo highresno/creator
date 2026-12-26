@@ -4,11 +4,11 @@ use super::markers;
 use super::rows::Holds;
 use super::ruler::ticks;
 use super::sight::{Clip, Sight, drawings};
-use super::waves;
+use super::waves::{self, Look};
 use crate::thumb::thumb;
 use app_commands::Mode;
 use app_commands::cuts::End;
-use app_project::{Key, KeyId, Layer, LayerKind, Project, Span, Thing};
+use app_project::{Address, Key, KeyId, Layer, LayerKind, Project, Span, Thing};
 use app_time::{Fps, Frame};
 use app_ui_kit::icons::icon;
 use app_ui_kit::paint::{across, diamond, hairline, hatch, standing_line, text_in};
@@ -27,6 +27,8 @@ pub struct Lit {
     pub end: Option<(app_project::LayerId, End)>,
     /// The keyframe under the pointer.
     pub key: Option<KeyId>,
+    /// The line over time under the pointer, and on which frame.
+    pub line: Option<(Address, Frame)>,
     /// These show the time of their own source and not their name.
     pub ruled: BTreeSet<app_project::LayerId>,
 }
@@ -43,7 +45,7 @@ pub fn draw(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, lit: &Lit)
     ground(ui.painter(), clip, label, over, shade);
     without_source(&seen, desk, sight, clip);
     if matches!(layer.kind, LayerKind::Audio { .. } | LayerKind::Video { .. }) {
-        waves::draw(ui, desk, sight, layer, rect.shrink(tokens::HAIRLINE), true);
+        waves::draw(ui, desk, sight, layer, rect.shrink(tokens::HAIRLINE), Look::OnClip);
     }
     if lit.ruled.contains(&layer.id) {
         source_ruler(&seen, sight, layer, rect);

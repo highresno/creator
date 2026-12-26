@@ -4,9 +4,10 @@
 use super::rows::Rows;
 use super::sight::{Hit, Sight, drawings};
 use super::view::nearest;
+use super::volume;
 use app_commands::cuts::{Becomes, Cut, End, plan};
 use app_commands::{App, Clip, Picked, PickedKey, Shift, Snap, TimelineTool, best_snap};
-use app_project::{Axis, Key, KeyId, LayerId, MarkerId, Span, Thing};
+use app_project::{Address, Axis, Key, KeyId, LayerId, MarkerId, Span, Thing};
 use app_time::Frame;
 use app_ui_kit::modal::{Modal, Step};
 use app_ui_kit::{Context, Desk, PointerButton, Pos2, Rect, carry, keys, tokens};
@@ -27,6 +28,16 @@ pub enum Doing {
         last: Shift,
     },
     Keys(Vec<PickedKey>),
+    /// Points on the line of a volume: in time, and up and down.
+    Points {
+        keys: Vec<PickedKey>,
+        grip: Grip,
+    },
+    /// The line itself, between two points. The time is where he took it, also between two frames.
+    Line {
+        frame: f64,
+        grip: Grip,
+    },
     /// `far` = pixels from the playhead to where he began.
     Scale {
         keys: Vec<PickedKey>,
@@ -47,6 +58,15 @@ pub enum Doing {
         adds: bool,
         to: (f64, f32),
     },
+}
+
+/// Where on a line he took hold, and the number there.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Grip {
+    pub at: Address,
+    /// The point, when it is one.
+    pub key: Option<KeyId>,
+    pub was: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -340,7 +360,7 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
         Hit::Clip(l) | Hit::End(l, _) => app.session.picked.contains(l),
         Hit::Key { key, .. } => app.session.keys.contains(key),
         Hit::Marker(m) | Hit::MarkerEnd(m) => app.session.timeline.markers.contains(m),
-        Hit::Pile(_) | Hit::Row(_) | Hit::Gap(_) | Hit::Locked | Hit::Nothing => false,
+        Hit::Line { .. } | Hit::Pile(_) | Hit::Row(_) | Hit::Gap(_) | Hit::Locked | Hit::Nothing => false,
     };
     if hit == Hit::Locked {
         return None;
@@ -362,7 +382,14 @@ fn press(ctx: &Context, desk: &mut Desk, sight: &Sight, at: Pos2) -> Option<Pres
             let layers = if app.session.picked.contains(layer) { app.targets() } else { vec![*layer] };
             Doing::Cut { layers, cut: Cut::Trim(*end), plan: Vec::new() }
         }
-        Hit::Key { .. } => Doing::Keys(app.picked_keys()),
+        Hit::Key { key, .. } => match volume::point(app, sight, at, *key) {
+            Some(grip) => Doing::Points { keys: app.picked_keys(), grip },
+            None => Doing::Keys(app.picked_keys()),
+        },
+        Hit::Line { at: value, .. } => {
+            let frame = sight.frame(at.x);
+            Doing::Line { frame, grip: volume::line(app, value, frame)? }
+        }
         Hit::Marker(m) => Doing::Markers(app.markers_with(*m)),
         Hit::MarkerEnd(m) => Doing::Stretch(app.markers_with(*m)),
         Hit::Pile(_) | Hit::Row(_) | Hit::Gap(_) | Hit::Locked | Hit::Nothing => return None,
@@ -387,12 +414,17 @@ fn pick(app: &mut App, hit: &Hit, more: bool) {
         Hit::Row(layer) if !more => app.pick_row(*layer),
         Hit::Gap(gap) => app.pick_gap(*gap, more),
         Hit::Nothing if !more => app.pick([]),
-        Hit::Row(_) | Hit::Pile(_) | Hit::Nothing | Hit::Locked => {}
+        Hit::Line { .. } | Hit::Row(_) | Hit::Pile(_) | Hit::Nothing | Hit::Locked => {}
     }
 }
 
 /// He let go without a drag: one of several is now alone, or taken out, and a click beside everything lets go of all.
 fn release(desk: &mut Desk, press: &Press) {
+    if let Hit::Line { at, frame, .. } = &press.hit {
+        let done = desk.app.add_points(at, *frame);
+        desk.check(done);
+        return;
+    }
     let beside = matches!(press.hit, Hit::Row(_) | Hit::Gap(_) | Hit::Nothing);
     if desk.app.session.timeline.tool == TimelineTool::Select && (press.was_picked || press.late || beside) {
         pick(&mut desk.app, &press.hit, press.more);
@@ -532,6 +564,7 @@ impl Going {
             }
             _ => {}
         }
+        let began = sight.room.top() + sight.view.base - self.height;
         let done = match &mut self.doing {
             Doing::Move { layers, last, .. } => app.move_clips(layers, Shift { by, up }, *last).map(|now| *last = now),
             Doing::Copy { layers, last, .. } => {
@@ -539,6 +572,16 @@ impl Going {
                 Ok(())
             }
             Doing::Keys(picked) => app.move_keys(picked, by),
+            Doing::Points { keys: picked, grip } => {
+                let (across, down) = (at.x - sight.x(self.frame), at.y - began);
+                let stays = keys::fine(ctx) && across.abs() >= down.abs();
+                let louder = if stays { 0.0 } else { volume::pulled(app, sight, grip, down, keys::in_steps(ctx)) };
+                app.move_points(picked, &grip.at, by, louder)
+            }
+            Doing::Line { frame, grip } => {
+                let louder = volume::pulled(app, sight, grip, at.y - began, keys::in_steps(ctx));
+                app.pull_line(&grip.at, Frame(frame.floor() as i64), louder)
+            }
             Doing::Scale { keys: picked, far } => {
                 let now = (at.x - sight.at(app.session.frame)) / *far;
                 let steps = if keys::in_steps(ctx) { 10.0 } else { 100.0 };
@@ -569,7 +612,7 @@ impl Going {
             }
         };
         self.stops = self.what_stops(app, Shift { by, up });
-        if !matches!(self.doing, Doing::Scale { .. } | Doing::Box { .. }) {
+        if !matches!(self.doing, Doing::Scale { .. } | Doing::Line { .. } | Doing::Box { .. }) {
             self.info = self.words(by);
         }
         desk.check(done);
@@ -620,7 +663,7 @@ impl Going {
         let all = |spans: &[(Span, usize)]| spans.iter().flat_map(|(s, _)| [s.start, s.end]).collect();
         match &self.doing {
             Doing::Move { was, .. } | Doing::Copy { was, .. } => all(was),
-            Doing::Keys(keys) => keys.iter().map(|k| k.frame).collect(),
+            Doing::Keys(keys) | Doing::Points { keys, .. } => keys.iter().map(|k| k.frame).collect(),
             Doing::Markers(_) => vec![held.start, held.end],
             Doing::Stretch(_) => vec![held.end],
             Doing::Cut { cut, .. } => match cut {
@@ -629,7 +672,7 @@ impl Going {
                 Cut::Slide => vec![held.start, held.end],
                 Cut::Slip => Vec::new(),
             },
-            Doing::Scale { .. } | Doing::Box { .. } => Vec::new(),
+            Doing::Scale { .. } | Doing::Line { .. } | Doing::Box { .. } => Vec::new(),
         }
     }
 
@@ -640,7 +683,7 @@ impl Going {
             (Doing::Cut { layers, plan, .. }, Snap::Clip(l)) => {
                 !layers.contains(&l) && !plan.iter().any(|b| b.layer == l)
             }
-            (Doing::Keys(keys), Snap::Key(key)) => !keys.iter().any(|k| k.key == key),
+            (Doing::Keys(keys) | Doing::Points { keys, .. }, Snap::Key(key)) => !keys.iter().any(|k| k.key == key),
             (Doing::Markers(ids) | Doing::Stretch(ids), Snap::Marker(m)) => !ids.contains(&m),
             _ => true,
         }
@@ -666,11 +709,17 @@ impl Going {
 /// The clips a box touches, and the keys in it: on the rows of values, and the drawings on paint clips.
 fn in_box(sight: &Sight, drawn: Rect) -> (Vec<LayerId>, Vec<(LayerId, KeyId)>) {
     let clips = sight.layers.iter().filter(|c| !c.locked && c.rect.intersects(drawn)).map(|c| c.layer.id);
-    let rows = sight.values().filter(|(.., strip)| drawn.y_range().contains(strip.center().y));
-    let rows = rows.map(|(clip, at, _)| (clip, sight.keys(clip, at)));
+    let flat = sight.values().filter(|(_, at, strip)| {
+        drawn.y_range().contains(strip.center().y) && !sight.lines().any(|(_, line, _)| line == *at)
+    });
+    let rows = flat.map(|(clip, at, _)| (clip, sight.keys(clip, at)));
+    let on_lines = sight.lines().filter(|(clip, ..)| !clip.locked).flat_map(|(clip, at, strip)| {
+        let inside = move |k: &&Key| drawn.contains(volume::place(sight, k, strip));
+        sight.keys(clip, at).iter().filter(inside).map(|k| (clip.layer.id, k.id))
+    });
     let own = sight.layers.iter().filter(|c| c.rect.intersects(drawn)).map(|c| (c, drawings(&c.layer)));
     let inside = |k: &&Key| drawn.x_range().contains(sight.at(k.frame));
     let keys = rows.chain(own).filter(|(clip, _)| !clip.locked);
     let keys = keys.flat_map(|(clip, all)| all.iter().filter(inside).map(|k| (clip.layer.id, k.id)));
-    (clips.collect(), keys.collect())
+    (clips.collect(), keys.chain(on_lines).collect())
 }

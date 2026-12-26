@@ -1658,6 +1658,7 @@ menu.remove_length = Remove length
 menu.add_to = Add to
 menu.remove_from_group = Remove from group
 menu.add_key = Add keyframe
+menu.hold = Hold
 menu.delete_key = Delete keyframe
 menu.clear_keys = Clear keyframes
 

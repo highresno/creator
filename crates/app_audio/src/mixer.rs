@@ -176,7 +176,7 @@ impl Pass<'_> {
 }
 
 /// From dB to how much. The lowest a volume can be is silence.
-fn amplitude(decibel: f64, silent: f64) -> f64 {
+pub fn amplitude(decibel: f64, silent: f64) -> f64 {
     if decibel <= silent { 0.0 } else { 10_f64.powf(decibel / 20.0) }
 }
 

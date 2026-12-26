@@ -327,6 +327,26 @@ pub const RANGE_FIELD: f32 = 92.0;
 pub const WAVE_OFF: f32 = 0.14;
 pub const WAVE_INSIDE: f32 = 0.4;
 pub const WAVE_STEP: f32 = 3.0;
+/// The wave as it is in the file, behind the one that is heard.
+pub const WAVE_BEHIND: f32 = 0.28;
+/// The row with the volume: when he opens it, and at most.
+pub const SOUND_ROW: f32 = 96.0;
+pub const SOUND_ROW_MOST: f32 = 240.0;
+/// A row lower than this has no line for the volume, and one lower than the next no numbers beside it.
+pub const LEVEL_LEAST: f32 = 40.0;
+pub const LEVEL_NUMBERS: f32 = 64.0;
+/// Over and under the line where it is highest and lowest.
+pub const LEVEL_ROOM: [f32; 2] = [7.0, 8.0];
+/// The line itself, while he is on it, and the dark edge under it.
+pub const LEVEL_LINE: f32 = 1.5;
+pub const LEVEL_LINE_LIT: f32 = 2.5;
+pub const LEVEL_EDGE: f32 = 4.0;
+/// How near the pointer takes the line, and a point on it. Backspace is about a point that is a bit farther away too.
+pub const LEVEL_HIT: f32 = 9.0;
+pub const POINT_HIT: f32 = 11.0;
+pub const POINT_NEAR: f32 = 18.0;
+/// From the tip of the pointer to the middle of what it says.
+pub const BESIDE_POINTER: [f32; 2] = [40.0, -22.0];
 /// Between two places on the curve of a value with code, and how strong its second number is.
 pub const CURVE_STEP: f32 = 3.0;
 pub const CURVE_SECOND: f32 = 0.45;

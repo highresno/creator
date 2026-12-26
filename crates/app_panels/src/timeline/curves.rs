@@ -1,7 +1,7 @@
 //! What an expression makes of a value over time: a thin curve on its row, red where the code does not work.
 
 use super::sight::Sight;
-use app_project::{Address, Layer, Moment, StoreId};
+use app_project::{Address, Layer, Moment, Prop, StoreId};
 use app_time::Frame;
 use app_ui_kit::{Desk, Id, Pos2, Rect, Shape, Stroke, Ui, pos2, tokens, vec2};
 use std::collections::{BTreeMap, HashMap};
@@ -35,9 +35,15 @@ struct Spent {
     time: Duration,
 }
 
-pub fn draw(ui: &Ui, desk: &Desk, sight: &Sight, layer: &Layer, at: &Address, strip: Rect) {
+/// How high in the window a number stands.
+pub type Scale<'a> = Option<&'a dyn Fn(f64) -> f32>;
+
+/// `scale` = where the numbers stand when the row has a scale of its own. Then what follows another value is shown too.
+pub fn draw(ui: &Ui, desk: &Desk, sight: &Sight, layer: &Layer, at: &Address, (strip, scale): (Rect, Scale<'_>)) {
     let project = desk.app.store.project();
-    let Some(prop) = project.prop(at).filter(|p| p.expression.as_ref().is_some_and(|e| e.enabled)) else { return };
+    let has_code = |p: &Prop| p.expression.as_ref().is_some_and(|e| e.enabled);
+    let is_curve = |p: &&Prop| has_code(p) || scale.is_some() && !p.drivers.is_empty();
+    let Some(prop) = project.prop(at).filter(is_curve) else { return };
     let parts = prop.base.numbers().len();
     if parts > 2 {
         return;
@@ -77,7 +83,7 @@ pub fn draw(ui: &Ui, desk: &Desk, sight: &Sight, layer: &Layer, at: &Address, st
     let shown = if done || curve.before.is_empty() { &curve.made } else { &curve.before };
     let here = shown.range(first..=last).map(|(f, v)| (sight.at(Frame(*f)), *v)).collect::<Vec<_>>();
     let on_clip = Rect::from_x_y_ranges(sight.at(layer.span.start)..=sight.at(layer.span.end), strip.y_range());
-    paint(ui, &here, parts, on_clip.shrink2(vec2(0.0, 3.0)));
+    paint(ui, &here, parts, on_clip.shrink2(vec2(0.0, 3.0)), scale);
 }
 
 /// `false` = there was no time for all of them.
@@ -119,7 +125,7 @@ fn work_out(
     done
 }
 
-fn paint(ui: &Ui, made: &[(f32, Option<[f64; 2]>)], parts: usize, room: Rect) {
+fn paint(ui: &Ui, made: &[(f32, Option<[f64; 2]>)], parts: usize, room: Rect, scale: Scale<'_>) {
     let painter = ui.painter().with_clip_rect(room.expand(1.0).intersect(ui.clip_rect()));
     let line = |points: Vec<Pos2>, color| {
         painter.add(Shape::line(points, Stroke::new(tokens::HAIRLINE, color)));
@@ -129,6 +135,7 @@ fn paint(ui: &Ui, made: &[(f32, Option<[f64; 2]>)], parts: usize, room: Rect) {
         let all = || made.iter().filter_map(|(_, v)| v.as_ref().map(of)).filter(|n| n.is_finite());
         let (low, high) = (all().fold(f64::INFINITY, f64::min), all().fold(f64::NEG_INFINITY, f64::max));
         let y = |n: f64| match high - low {
+            _ if scale.is_some() => scale.map_or(0.0, |y| y(n)),
             much if much > 1e-9 => room.bottom() - ((n - low) / much) as f32 * room.height(),
             _ => room.center().y,
         };

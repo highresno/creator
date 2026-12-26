@@ -31,6 +31,7 @@ pub mod keys;
 mod layer_cmds;
 mod layout_cmds;
 mod letters;
+mod levels;
 mod marker_cmds;
 mod mask_cmds;
 pub mod media;
@@ -70,7 +71,7 @@ mod view_cmds;
 mod view_tools;
 
 pub use add_cmds::{NewLayer, add_new_layer};
-pub use app::{App, Copied, Notice, Pointed, Session, ViewRequest, WhyStay, Zoom};
+pub use app::{App, Copied, Notice, OnLine, Pointed, Session, ViewRequest, WhyStay, Zoom};
 pub use app_media::FilmKind;
 pub use brushes::{Brush, BrushPart, Brushes};
 pub use command::{ActsOn, Command, Refused};

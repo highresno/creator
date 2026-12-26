@@ -101,9 +101,19 @@ pub struct Pointed {
     pub value: Option<Address>,
     /// The number of a pair (0 = x), when the pointer is on one of them.
     pub component: Option<u8>,
+    /// It is on the line of this value over time, and not on its field.
+    pub line: Option<OnLine>,
     pub name: Option<Thing>,
     /// The layer under the pointer, by its clip or its picture. Panels say it, also while something is dragged.
     pub layer: Option<LayerId>,
+}
+
+/// Where on the line of a value the pointer is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OnLine {
+    /// On a point, or near one.
+    Point(KeyId),
+    Beside,
 }
 
 /// A value that was copied, and where it is, so another value can follow it.

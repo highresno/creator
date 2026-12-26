@@ -22,7 +22,7 @@ mod waves;
 pub use device::DefaultDevice;
 pub use feed::{Alarm, Feed};
 pub use files::FileSounds;
-pub use mixer::{BLOCK, Faults, MixInput, Mixer};
+pub use mixer::{BLOCK, Faults, MixInput, Mixer, amplitude};
 pub use output::{Opened, OutputError, SilentOutput, SoundOutput};
 pub use player::{PlayFaults, Player};
 pub use rate::{Rate, Stereo};
