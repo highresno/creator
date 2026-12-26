@@ -54,7 +54,8 @@ and a frame where the roto is gone is filled.
 ## Limits
 
 - Steady draws the layer five times. Two of them on one layer: twenty-five, less what is the same.
-- Not tried on his films, nor for speed on his graphics card. The model was only run on a processor here.
+- Not tried on his films, nor for speed on his graphics card. The model was run on a processor and on the software card of
+  Windows, not on a real one.
 - The model sees one frame at a time, and may flicker: that is what Steady is for.
 - A mask that is only in the Mask field of another effect is not reached: that one has no layer of its own.
 - Hair farther from the matte than Hair says, or longer than some 70 texels (Clean, in a picture of 2048), may be lost.

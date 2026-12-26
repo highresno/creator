@@ -78,8 +78,9 @@ impl App {
     /// Once for each frame of the window. While he drags the project is not what it will be.
     pub(crate) fn look_after_cutouts(&mut self) {
         let Some(link) = &self.cutouts.link else { return };
-        for fault in link.take_news() {
-            self.notices.push(Notice::new(fault.code(), ""));
+        let news = [("shape.cutout", link.take_news()), ("effect.clean_matte", link.mattes().take_news())];
+        for (whose, faults) in news {
+            self.notices.extend(faults.iter().map(|fault| Notice::new(fault.code(), app_labels::text(whose))));
         }
         if self.store.is_dragging() {
             return;

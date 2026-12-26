@@ -4,6 +4,7 @@ use crate::fault::CutoutFault;
 use ort::environment::Environment;
 use ort::ep::DirectML;
 use ort::ep::directml::PerformancePreference;
+use ort::session::builder::SessionBuilder;
 use ort::session::{Session, SessionInputValue};
 use ort::value::TensorRef;
 use std::path::Path;
@@ -64,7 +65,19 @@ impl Runtime {
         self.session(file).map(|session| Net { session }).map_err(|e| fault_of(&e))
     }
 
+    /// The same for a file that DirectML refuses as it is: see [`mend`].
+    pub fn load_mended(&self, file: &Path) -> Result<Net, CutoutFault> {
+        let mut bytes = std::fs::read(file).map_err(|e| CutoutFault::disk(file, &e))?;
+        mend(&mut bytes);
+        let session = self.builder().and_then(|mut builder| builder.commit_from_memory(&bytes));
+        session.map(|session| Net { session }).map_err(|e| fault_of(&e))
+    }
+
     fn session(&self, file: &Path) -> ort::Result<Session> {
+        self.builder()?.commit_from_file(file)
+    }
+
+    fn builder(&self) -> ort::Result<SessionBuilder> {
         let mut builder = Session::builder(&self.environment)?;
         if self.on_card {
             // His laptop has two cards. The fast one is wanted.
@@ -73,7 +86,22 @@ impl Runtime {
             // DirectML asks for both of these.
             builder = builder.with_memory_pattern(false)?.with_parallel_execution(false)?;
         }
-        builder.commit_from_file(file)
+        Ok(builder)
+    }
+}
+
+/// A step that gives a block another shape can say "whatever is left" for one side, and also that a side of nothing is
+/// meant as nothing. DirectML takes a shape with both for a wrong one, and then nothing of the model runs. No shape here
+/// has a side of nothing, so the second is taken away, which changes no answer.
+fn mend(model: &mut [u8]) {
+    /// How the file writes it: a name of nine letters, and then a whole number, 1.
+    const SAID: &[u8] = b"\x0a\x09allowzero\x18\x01";
+    let mut from = 0;
+    while let Some(at) = model.get(from..).and_then(|rest| rest.windows(SAID.len()).position(|part| part == SAID)) {
+        from += at + SAID.len();
+        if let Some(last) = model.get_mut(from - 1) {
+            *last = 0;
+        }
     }
 }
 
@@ -137,6 +165,14 @@ impl Net {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shape_may_say_whatever_is_left_and_nothing_else_is_touched() {
+        let mut model =
+            b"\x01\x0a\x09allowzero\x18\x01\xa0\x01\x02 allowzero\x18\x01 \x0a\x09allowzero\x18\x01".to_vec();
+        mend(&mut model);
+        assert_eq!(model, b"\x01\x0a\x09allowzero\x18\x00\xa0\x01\x02 allowzero\x18\x01 \x0a\x09allowzero\x18\x00");
+    }
 
     #[test]
     fn places_come_first_when_a_picture_is_read_as_a_list() {

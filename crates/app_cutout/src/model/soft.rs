@@ -14,7 +14,7 @@ pub(crate) struct Soft {
 
 impl Soft {
     pub fn load(runtime: &Runtime, folder: &Path) -> Result<Self, CutoutFault> {
-        Ok(Self { net: runtime.load(&folder.join("vitmatte_s.onnx"))? })
+        Ok(Self { net: runtime.load_mended(&folder.join("vitmatte_s.onnx"))? })
     }
 
     /// `known` is 1 where it is in, 0 where it is out, and between where it must find out.
