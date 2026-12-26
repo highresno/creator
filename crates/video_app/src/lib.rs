@@ -14,7 +14,9 @@ mod moving;
 mod one_window;
 mod picture;
 mod project_files;
+mod quick_work;
 mod sound;
+mod this_build;
 mod thumbnails;
 mod view_file;
 mod window;
@@ -25,10 +27,6 @@ pub use first_start::begin_with_a_copy;
 pub use log_file::write_log_in;
 pub use one_window::{Leaving, OneWindow};
 pub use picture::graphics_setup;
+pub use quick_work::bring_quick_work;
+pub use this_build::{name_of_this_build, own_build, quick_build};
 pub use window::{SCENES_FOLDER, Window};
-
-/// The name of the app. A quick build says which one it is, as several can lie side by side.
-pub fn name_of_this_build() -> String {
-    let name = app_labels::text("app.name");
-    app_update::quick_build().map_or_else(|| name.to_owned(), |quick| format!("{name} {quick}"))
-}

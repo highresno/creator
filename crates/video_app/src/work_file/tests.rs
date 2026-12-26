@@ -453,3 +453,44 @@ fn a_crash_right_after_his_file_was_written_is_not_someone_else() {
     assert_eq!((work.file(), store.project().comps().count()), (Some(film.as_path()), 3));
     assert!(!work.news.contains(&"message.file_changed_elsewhere"));
 }
+
+#[test]
+fn what_he_made_in_a_quick_build_comes_to_experimental_as_a_project_of_its_own() {
+    let home = folder("quick_work");
+    let (own, quick) = (home.join("app"), home.join("quick_curves"));
+    let bring = || crate::bring_quick_work(&own, "quick_");
+    let projects = || fs::read_dir(own.join("projects")).map_or(0, Iterator::count);
+    let comps =
+        |name: &str| app_format::open(&own.join("projects").join(name)).unwrap().store.project().comps().count();
+    let (mut work, mut store) = WorkFile::open(&own);
+    add_comp(&mut store);
+    work.close(&store);
+    crate::begin_with_a_copy(&quick, &own).unwrap();
+    assert!(!bring(), "he has done nothing in it");
+    let more = || {
+        let (mut work, mut store) = WorkFile::open(&quick);
+        add_comp(&mut store);
+        work.close(&store);
+    };
+    more();
+    assert!(bring() && !bring(), "once");
+    assert_eq!(comps("curves.create"), 2);
+    more();
+    assert!(bring());
+    assert_eq!((projects(), comps("curves.create")), (1, 3), "the same project, further on");
+    // He has gone on with it here: that one is never written over.
+    let mut here = app_format::open(&own.join("projects/curves.create")).unwrap().store;
+    for _ in 0..3 {
+        add_comp(&mut here);
+    }
+    app_format::save(here.project(), &own.join("projects/curves.create")).unwrap();
+    more();
+    assert!(bring());
+    assert_eq!((comps("curves.create"), comps("curves 2.create")), (6, 4));
+    fs::create_dir_all(quick.join("projects")).unwrap();
+    fs::copy(own.join("last.create"), quick.join("projects/left.create")).unwrap();
+    assert!(bring() && !bring());
+    assert_eq!((comps("left.create"), projects()), (1, 3));
+    assert_eq!(WorkFile::open(&own).1.project().comps().count(), 1, "what he has open here is as it was");
+    fs::remove_dir_all(&home).unwrap();
+}

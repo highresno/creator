@@ -44,6 +44,16 @@ fn name_of(channel: Channel) -> &'static str {
     }
 }
 
+/// How far it has come. Nobody knows how many parts a change will touch, so building comes nearer the end all the time.
+fn share(step: Step) -> f32 {
+    match step {
+        Step::Idle | Step::Fetching => 0.0,
+        Step::Downloading { done, all } => done as f32 / all.max(1) as f32,
+        Step::Building { seconds, .. } => 1.0 - 1.0 / (1.0 + seconds as f32 / 15.0),
+        Step::Verifying | Step::Restarting => 1.0,
+    }
+}
+
 /// Seconds since 1970.
 fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
@@ -78,8 +88,7 @@ impl UpdateButton {
         let (part, words) = match look.step {
             Step::Idle if look.next().is_some() => (None, "updates.update_available"),
             Step::Idle => (None, "updates.title"),
-            Step::Downloading { done, all } => (Some(done as f32 / all.max(1) as f32), "updates.updating"),
-            Step::Verifying | Step::Restarting => (Some(1.0), "updates.updating"),
+            step => (Some(share(step)), "updates.updating"),
         };
         let was_open = self.open;
         let state = (was_open, look.next().is_some(), part);
@@ -151,7 +160,7 @@ impl UpdateButton {
             channels(&mut rows, updates, look);
         }
         if let Some(fault) = &look.fault {
-            fault_box(&mut rows, updates, fault);
+            fault_box(&mut rows, updates, look, fault);
         }
         match (look.step, &self.soon) {
             (Step::Idle, Some((commit, at))) => {
@@ -162,6 +171,8 @@ impl UpdateButton {
                     self.stopped = Some(commit.clone());
                 }
             }
+            // What can be done about it stands with what went wrong.
+            (Step::Idle, None) if matches!(look.fault, Some(Fault::NotBuilt(_))) => {}
             (Step::Idle, None) => self.idle(&mut rows, updates, look),
             _ => updating(&mut rows, updates, look),
         }
@@ -271,34 +282,43 @@ fn channels(rows: &mut Rows<'_>, updates: &Updates, look: &Look) {
 }
 
 fn updating(rows: &mut Rows<'_>, updates: &Updates, look: &Look) {
-    let commit = look.next().map_or("", |b| short(&b.commit));
+    let commit = look.taking.as_ref().map_or("", |b| short(&b.commit));
     let line = rows.row(tokens::CONTROL);
     rows.words(line, Align2::LEFT_CENTER, &filled("updates.updating_to", commit), Type::MenuStrong, true);
     let megabytes = |n: u64| (n / 1_000_000).to_string();
-    let (step, words, part, about) = match look.step {
+    let (step, words, about) = match look.step {
         Step::Downloading { done, all } => {
             let about = filled("updates.megabytes", &megabytes(done)).replacen("{}", &megabytes(all), 1);
-            (1, "updates.downloading", done as f32 / all.max(1) as f32, about)
+            (1, "updates.downloading", about)
         }
-        Step::Verifying => (2, "updates.verifying", 1.0, String::new()),
-        Step::Restarting | Step::Idle => (3, "updates.restarting", 1.0, String::new()),
+        Step::Fetching => (1, "updates.fetching", String::new()),
+        Step::Verifying => (2, "updates.verifying", String::new()),
+        Step::Building { parts: 0, .. } => (2, "updates.building", String::new()),
+        Step::Building { parts: 1, .. } => (2, "updates.building", label("updates.one_part").to_owned()),
+        Step::Building { parts, .. } => (2, "updates.building", filled("updates.many_parts", &parts.to_string())),
+        Step::Restarting | Step::Idle => (3, "updates.restarting", String::new()),
     };
     let bar = rows.row(tokens::SPACE_3);
-    progress(rows.ui.painter(), bar, part);
+    progress(rows.ui.painter(), bar, share(look.step));
     let line = rows.row(tokens::CONTROL_SMALL);
     let said = if about.is_empty() { label(words).to_owned() } else { format!("{} \u{b7} {about}", label(words)) };
     rows.words(line, Align2::LEFT_CENTER, &said, Type::Label, true);
     rows.words(line, Align2::RIGHT_CENTER, &filled("updates.step", &step.to_string()), Type::Label, false);
-    if step == 1 && rows.button("updates.cancel", false) {
+    let can_stop = matches!(look.step, Step::Downloading { .. } | Step::Fetching | Step::Building { .. });
+    if can_stop && rows.button("updates.cancel", false) {
         updates.cancel();
     }
 }
 
-fn fault_box(rows: &mut Rows<'_>, updates: &Updates, fault: &Fault) {
+fn fault_box(rows: &mut Rows<'_>, updates: &Updates, look: &Look, fault: &Fault) {
     let (words, about) = match fault {
         Fault::Offline => ("updates.offline", String::new()),
         Fault::Damaged => ("updates.damaged", String::new()),
         Fault::Disk => ("updates.disk", String::new()),
+        Fault::NotBuilt(_) => {
+            let installed = look.installed.as_ref().map_or("", |(_, commit)| short(commit));
+            ("updates.not_built", filled("updates.still_on", installed))
+        }
         Fault::WentBack(commit) => ("updates.went_back", filled("updates.went_back_from", short(commit))),
     };
     let line = rows.row(tokens::CONTROL);
@@ -308,6 +328,17 @@ fn fault_box(rows: &mut Rows<'_>, updates: &Updates, fault: &Fault) {
     if !about.is_empty() {
         let line = rows.row(tokens::CONTROL_SMALL);
         rows.words(line.with_min_x(line.left() + tokens::SPACE_2), Align2::LEFT_CENTER, &about, Type::Label, false);
+    }
+    if matches!(fault, Fault::NotBuilt(_)) {
+        if look.finished.is_some() && rows.button("updates.take_finished", true) {
+            updates.take_finished();
+        }
+        if rows.button("updates.try_again", false) {
+            updates.update();
+        }
+        if rows.button("updates.show_log", false) {
+            updates.show_log();
+        }
     }
     if rows.button("updates.dismiss", false) {
         updates.dismiss();

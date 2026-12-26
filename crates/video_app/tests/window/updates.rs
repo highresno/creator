@@ -58,7 +58,13 @@ fn every_state_can_be_seen() {
     let mut newest = look().newest.unwrap();
     newest.commit = "a1a1a1a1".repeat(5);
     let states = [
-        ("downloading", Look { step: Step::Downloading { done: 20_000_000, all: 58_000_000 }, ..look() }),
+        (
+            "downloading",
+            Look { step: Step::Downloading { done: 20_000_000, all: 58_000_000 }, taking: look().newest, ..look() },
+        ),
+        ("fetching", Look { step: Step::Fetching, taking: look().newest, ..look() }),
+        ("building", Look { step: Step::Building { parts: 3, seconds: 12 }, taking: look().newest, ..look() }),
+        ("not_built", Look { fault: Some(Fault::NotBuilt("c3".into())), finished: look().newest, ..look() }),
         ("went_back", Look { fault: Some(Fault::WentBack("c3c3c3c3".into())), ..look() }),
         ("up_to_date", Look { newest: Some(newest), history: vec![entry], automatic: true, ..look() }),
         ("other_channel", Look { channel: Channel::Stable, ..look() }),

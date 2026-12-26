@@ -1,7 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::path::PathBuf;
-use video_app::{OneWindow, Window, begin_with_a_copy, graphics_setup, name_of_this_build, write_log_in};
+use video_app::{
+    OneWindow, Window, begin_with_a_copy, bring_quick_work, graphics_setup, name_of_this_build, own_build, quick_build,
+    write_log_in,
+};
 
 /// The app's own folder. A code name, so that a new name for the app never loses his work.
 const FOLDER: &str = "video_app";
@@ -20,6 +23,7 @@ fn main() -> eframe::Result {
     let files: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).filter(|f| f.is_file()).collect();
     let files: Vec<PathBuf> = files.into_iter().filter_map(|f| std::path::absolute(f).ok()).collect();
     let mut only = None;
+    let mut quick_work_came = false;
     if let Some(folder) = &folder {
         let begun = begin_with_a_copy(folder, &folder.with_file_name(copied_from()));
         only = OneWindow::open(folder, &files);
@@ -30,6 +34,8 @@ fn main() -> eframe::Result {
         if let Err(why) = begun {
             log::error!("his work could not be copied: {why}");
         }
+        let is_experimental = matches!(own_build(), Some((app_update::Channel::Experimental, _)));
+        quick_work_came = is_experimental && quick_build().is_none() && bring_quick_work(folder, FOLDER_QUICK);
     }
     let title = name_of_this_build();
     let viewport = app_ui_kit::ViewportBuilder::default().with_title(title).with_maximized(true).with_app_id(FOLDER);
@@ -48,6 +54,9 @@ fn main() -> eframe::Result {
             let mut window = Window::new(cc, folder)?;
             window.leaving = only.map(|o| o.watch(&cc.egui_ctx)).unwrap_or_default();
             window.dropped(files);
+            if quick_work_came {
+                window.say("message.quick_work_came");
+            }
             Ok(Box::new(window))
         }),
     );
@@ -59,7 +68,7 @@ fn main() -> eframe::Result {
 
 fn own_folder() -> Option<PathBuf> {
     let home = app_format::data_home()?;
-    Some(match (app_update::quick_build(), app_update::own_build()) {
+    Some(match (quick_build(), own_build()) {
         (Some(name), _) => home.join(format!("{FOLDER_QUICK}{name}")),
         (None, Some((app_update::Channel::Experimental, _))) => home.join(FOLDER_EXPERIMENTAL),
         _ => home.join(FOLDER),
@@ -68,5 +77,5 @@ fn own_folder() -> Option<PathBuf> {
 
 /// Whose work this one begins with the first time it runs.
 fn copied_from() -> &'static str {
-    if app_update::quick_build().is_some() { FOLDER_EXPERIMENTAL } else { FOLDER }
+    if quick_build().is_some() { FOLDER_EXPERIMENTAL } else { FOLDER }
 }

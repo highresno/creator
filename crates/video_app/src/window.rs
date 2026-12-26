@@ -1,6 +1,7 @@
 use crate::ai::{AI_FOLDER, AiLine};
 use crate::export::{Films, films_folder};
 use crate::file_dialogs::FileDialogs;
+use crate::first_start::files_that_matter;
 use crate::library_files::LibraryFiles;
 use crate::moving::Moving;
 use crate::one_window::Leaving;
@@ -8,13 +9,14 @@ use crate::picture::EnginePicture;
 use crate::sound::Sound;
 use crate::view_file::ViewFile;
 use crate::work_file::WorkFile;
+use crate::{own_build, quick_build};
 use app_commands::{AppFiles, FilesFor, Notice, WhyStay};
 use app_expr::Scripts;
 use app_panels::Shell;
 use app_scenes::{SceneLink, SceneSetup};
 use app_text::Fonts;
 use app_ui_kit::{Context, Desk, Ui};
-use app_update::{Step, Updates, quick_build};
+use app_update::{Step, Updates};
 use eframe::egui::{RawInput, ViewportCommand};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -62,7 +64,7 @@ impl Window {
         let start = |s| EnginePicture::start(s, &cc.egui_ctx, desk.app.files.pool());
         let picture = cc.wgpu_render_state.clone().map(start).transpose()?;
         let wake = cc.egui_ctx.clone();
-        desk.app.updates = Updates::start(move || wake.request_repaint());
+        desk.app.updates = Updates::start(own_build(), move || wake.request_repaint());
         let mut shell = Shell::default();
         let work = folder.as_ref().map(|folder| {
             let (mut work, store) = WorkFile::open(folder);
@@ -123,6 +125,11 @@ impl Window {
             window.ai = Some(AiLine::new(folder));
         }
         Ok(window)
+    }
+
+    /// Something from before the window was there. A label in `app_labels`.
+    pub fn say(&mut self, label: &'static str) {
+        self.desk.say(label);
     }
 
     /// An AI reaches the app through this folder. For tests, which keep nothing.
@@ -256,11 +263,17 @@ impl Window {
             self.desk.app.updates.stay();
             return;
         }
-        self.is_closing = self.desk.app.updates.hand_over();
+        self.is_closing = self.desk.app.updates.hand_over(&self.his_work());
         if self.is_closing {
             self.leaving.now();
             ctx.send_viewport_cmd(ViewportCommand::Close);
         }
+    }
+
+    /// The files a new version may write to in another way than this one.
+    fn his_work(&self) -> Vec<PathBuf> {
+        let Some(work) = &self.work else { return Vec::new() };
+        work.file().map(Path::to_path_buf).into_iter().chain(files_that_matter(work.own_folder())).collect()
     }
 
     /// Light copies wait while he plays or a film is made: those need the machine for themselves.

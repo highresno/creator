@@ -1,0 +1,48 @@
+# What happens on his PC when the update button builds the app there (docs/decisions/0021-built-on-his-pc.md).
+name: Built on his PC
+on:
+  push:
+    branches: [experimental, claude/project-thread-t0064h]
+    paths:
+      - setup.ps1
+      - xtask/**
+      - .cargo/config.toml
+      - Cargo.toml
+      - crates/app_update/**
+      - .github/try_local.ps1
+      - .github/workflows/local_build.yml
+concurrency:
+  group: local-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # The video library, built once for each recipe. His PC has no tools for that one.
+  library:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: there
+        run: |
+          file="library-$(grep -om1 'ffmpeg-[0-9]*' .cargo/config.toml).tar.gz"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          gh release view build-experimental --json assets --jq '.assets[].name' | grep -qx "$file" && echo "there=yes" >> "$GITHUB_OUTPUT" || true
+      - if: steps.there.outputs.there != 'yes'
+        run: |
+          sudo apt-get update && sudo apt-get install -y nasm clang gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64
+          rustup toolchain install 1.97.0 --profile minimal && rustup default 1.97.0
+          cargo xtask library
+          gh release upload build-experimental "target/${{ steps.there.outputs.file }}"
+  try:
+    needs: library
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # The PowerShell that comes with Windows, as he has it.
+      - shell: powershell
+        run: .github/try_local.ps1

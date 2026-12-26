@@ -5,7 +5,7 @@ use crate::half_films::BEGUN;
 use crate::work_file::take_work_along;
 use crate::{AI_FOLDER, SCENES_FOLDER};
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Files that can be made again, or are in use, stay behind.
 const STAY: [&str; 10] = [
@@ -46,6 +46,13 @@ pub fn begin_with_a_copy(folder: &Path, from: &Path) -> std::io::Result<()> {
         done = copy();
     }
     if folder.exists() { clear(&half) } else { done }
+}
+
+/// The files that lie in the app's folder itself and are his: the work he has open, how it looks, his settings.
+pub fn files_that_matter(folder: &Path) -> Vec<PathBuf> {
+    let all = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    let his = all.filter(|e| !STAY.iter().any(|s| e.file_name() == *s) && e.path().is_file());
+    his.map(|e| e.path()).filter(|p| p.extension().is_none_or(|e| e != "saving")).collect()
 }
 
 fn clear(folder: &Path) -> std::io::Result<()> {

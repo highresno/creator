@@ -85,6 +85,27 @@ fn build(target: &str) -> Result<(), String> {
     std::fs::remove_dir_all(&work).map_err(|e| e.to_string())
 }
 
+/// For his PC, which has none of the tools that build it: `target/library-<recipe>.tar.gz`.
+pub fn pack() -> bool {
+    let done = place(WINDOWS).and_then(|place| {
+        let recipe = place.parent().and_then(Path::file_name).ok_or("the recipe has no name")?.to_string_lossy();
+        let work = Path::new("target").join("library");
+        let _ = std::fs::remove_dir_all(&work);
+        std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+        run(Path::new("."), "cp", &["-r", &place.display().to_string(), &work.join("all").display().to_string()])?;
+        // Where the bindings are told the folder and not the recipe, they leave out the library that the first one needs.
+        let script = "create both.a\naddlib libavcodec.a\naddlib libswresample.a\nsave\nend\n";
+        let lib = work.join("all/lib");
+        std::fs::write(lib.join("join"), script).map_err(|e| e.to_string())?;
+        run(&lib, "sh", &["-c", &format!("{}ar -M < join && mv both.a libavcodec.a && rm join", tools(WINDOWS))])?;
+        let packed = format!("target/library-{recipe}.tar.gz");
+        run(Path::new("."), "tar", &["-czf", &packed, "-C", &work.join("all").display().to_string(), "."])?;
+        println!("packed: {packed}");
+        Ok(())
+    });
+    done.inspect_err(|e: &String| eprintln!("the library could not be packed: {e}")).is_ok()
+}
+
 fn fetch(into: &Path, from: &str, commit: &str) -> Result<(), String> {
     std::fs::create_dir_all(into).map_err(|e| e.to_string())?;
     run(into, "git", &["init", "--quiet"])?;

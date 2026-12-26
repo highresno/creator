@@ -2,7 +2,8 @@
 //! `cargo xtask rules` runs only our own rules (a second), `cargo xtask ledger` shows how much is left.
 //! `cargo xtask libs` builds the video library if it is missing, `cargo xtask windows` builds everything for his PC,
 //! `cargo xtask release` the program he opens, `cargo xtask quick <name>` one he can try minutes after a change
-//! (`docs/decisions/0019-quick-builds.md`).
+//! (`docs/decisions/0019-quick-builds.md`). `xtask/local.ps1` runs `cargo xtask local` on his own PC, and
+//! `cargo xtask library` packs the video library for it (`docs/decisions/0021-built-on-his-pc.md`).
 
 mod ledger;
 mod libs;
@@ -21,10 +22,12 @@ fn main() -> ExitCode {
         "libs" => libs::ensure(libs::LINUX),
         "windows" => libs::ensure(libs::WINDOWS) && cargo(&["build", "--workspace", "--target", libs::WINDOWS], &[]),
         // The file he opens.
-        "release" => libs::ensure(libs::WINDOWS) && release("release", None),
+        "release" => libs::ensure(libs::WINDOWS) && release("release", None, &[]),
+        "local" => local(),
+        "library" => libs::ensure(libs::WINDOWS) && libs::pack(),
         "quick" => libs::ensure(libs::WINDOWS) && quick(std::env::args().nth(2)),
         _ => {
-            eprintln!("cargo xtask check | rules | ledger | libs | windows | release | quick <name>");
+            eprintln!("cargo xtask check | rules | ledger | libs | windows | release | quick <name> | local | library");
             false
         }
     };
@@ -32,10 +35,11 @@ fn main() -> ExitCode {
 }
 
 /// The program he opens is one file, with the bridge for an AI inside it.
-fn release(profile: &str, quick: Option<&str>) -> bool {
+fn release(profile: &str, quick: Option<&str>, more: &[&str]) -> bool {
     let bridge = built(profile).join("app_bridge.exe").display().to_string();
     let build = |package, env: &[(&str, &str)]| {
-        cargo(&["build", "--target", libs::WINDOWS, "--profile", profile, "--package", package], env)
+        let args = ["build", "--target", libs::WINDOWS, "--profile", profile, "--package", package];
+        cargo(&[&args, more].concat(), env)
     };
     let named = quick.map(|name| ("APP_QUICK", name));
     let env: Vec<_> = [("APP_BRIDGE", bridge.as_str())].into_iter().chain(named).collect();
@@ -43,7 +47,18 @@ fn release(profile: &str, quick: Option<&str>) -> bool {
 }
 
 fn built(profile: &str) -> PathBuf {
-    std::env::current_dir().unwrap_or_default().join("target").join(libs::WINDOWS).join(profile)
+    let target = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from);
+    let target = target.unwrap_or_else(|| std::env::current_dir().unwrap_or_default().join("target"));
+    target.join(libs::WINDOWS).join(profile)
+}
+
+/// On his PC, with the tools `xtask/local.ps1` has fetched. The app counts the parts it reads about in what cargo says.
+fn local() -> bool {
+    let done = release("quick", None, &["--message-format=json-render-diagnostics"]);
+    if done {
+        println!("ready: {}", built("quick").join("video_app.exe").display());
+    }
+    done
 }
 
 /// Built like the program he opens, but a change takes seconds. Each thread has its own name, so that none is in the way
@@ -55,7 +70,7 @@ fn quick(name: Option<String>) -> bool {
         eprintln!("cargo xtask quick <name>: a short name of what is new, only a-z, 0-9 and -");
         return false;
     };
-    if !own_rules() || !release("quick", Some(&name)) {
+    if !own_rules() || !release("quick", Some(&name), &[]) {
         return false;
     }
     let folder = built("quick");
