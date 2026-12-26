@@ -24,6 +24,11 @@ pub fn in_words(project: &Project, spec: Option<&ParamSpec>, value: &Value) -> S
             to.map_or_else(|| app_labels::text("value.none").to_owned(), |t| app_labels::thing(project, t))
         }
         Value::Font(font) => format!("{} {}", font.family, font.style),
-        Value::Path(_) | Value::Gradient(_) | Value::Curves(_) | Value::Tags(_) | Value::Drawing(_) => String::new(),
+        Value::Path(_)
+        | Value::Gradient(_)
+        | Value::Curves(_)
+        | Value::Tags(_)
+        | Value::Drawing(_)
+        | Value::Hints(_) => String::new(),
     }
 }

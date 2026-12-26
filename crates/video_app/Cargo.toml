@@ -12,6 +12,7 @@ workspace = true
 app_ai.workspace = true
 app_audio.workspace = true
 app_commands.workspace = true
+app_cutout.workspace = true
 app_export.workspace = true
 app_expr.workspace = true
 app_browse.workspace = true

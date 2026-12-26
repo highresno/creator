@@ -7,6 +7,7 @@
 mod blend;
 mod compose;
 mod content;
+mod cutouts;
 mod deliver;
 mod effects;
 mod engine;
@@ -41,7 +42,7 @@ pub use read::Pixels;
 pub use recorded::Texture;
 pub use renderer::{FreeLook, Renderer, Shot};
 pub use small::{Small, SmallPicture};
-pub use sources::{Files, MediaPictures, NoMedia, Sources};
+pub use sources::{Cover, CoverAsk, Files, MediaPictures, NoMedia, Sources};
 
 /// How much stack a thread that makes pictures needs: a graph is followed from its end to its start, one step into the
 /// other, also through groups and repeats inside each other.

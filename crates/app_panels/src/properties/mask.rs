@@ -1,7 +1,7 @@
 //! What is inside the mask of a Mask effect, under the effect's own values: its shapes, how each works on those below
 //! it, the values of the picked one, and what the mask moves with. All who use the mask share this.
 
-use super::{Properties, parts};
+use super::{Properties, cutout, parts};
 use app_project::schema::{ParamSpec, Unit};
 use app_project::{Address, Family, ItemId, LayerId, MaskId, Thing};
 use app_ui_kit::buttons::dropdown;
@@ -55,6 +55,8 @@ impl Properties {
                 let wanted = |s: &ParamSpec| s.key != "combine";
                 let owner = (Thing::Item(*shape), tokens::PART_ROW);
                 top += rows::some(ui, desk, owner, place.with_min_y(top), wanted);
+                let row = place.with_min_y(top).with_max_y(top + tokens::PART_ROW);
+                top += cutout::state(ui, desk, *shape, row);
             }
         }
         let row = |top: f32| Rect::from_min_size(pos2(place.left(), top), vec2(place.width(), tokens::PART_ROW));
@@ -71,7 +73,7 @@ impl Properties {
 }
 
 /// The name of a row. Gives the room to the right of it.
-fn label(ui: &Ui, row: Rect, key: &str) -> Rect {
+pub(super) fn label(ui: &Ui, row: Rect, key: &str) -> Rect {
     let inside = row.shrink2(vec2(tokens::SPACE_3, 1.5)).with_max_x(row.right() - tokens::SPACE_2);
     let words = app_labels::text(key);
     let name = text(ui.painter(), inside.left_center(), Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT_MUTED);

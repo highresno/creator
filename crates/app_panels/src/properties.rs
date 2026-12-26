@@ -2,6 +2,7 @@
 //! layer picked: the comp.
 
 mod comp;
+mod cutout;
 mod head;
 mod mask;
 mod parts;

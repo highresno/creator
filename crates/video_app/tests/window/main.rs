@@ -10,6 +10,7 @@ mod code;
 mod code_tools;
 mod comps;
 mod curves;
+mod cutouts;
 mod danger;
 mod docking;
 mod drawing;

@@ -34,7 +34,7 @@ enum Doing {
 }
 
 fn is_on(app: &App) -> bool {
-    matches!(app.session.view_tool, ViewTool::Brush | ViewTool::Eraser)
+    matches!(app.session.view_tool, ViewTool::Brush | ViewTool::Eraser | ViewTool::Cutout)
 }
 
 impl BrushTool {
@@ -76,13 +76,14 @@ impl BrushTool {
 
     fn begin(&mut self, ui: &Ui, app: &App, response: &Response) {
         let held = keys::held_keys(ui.ctx());
-        if held.alt && pointer::pressed(response).is_some() {
+        let paints = app.session.view_tool.paints();
+        if held.alt && paints && pointer::pressed(response).is_some() {
             self.now = Some(Doing::Taking { before: app.shelf.brushes.color });
             return;
         }
         let part = match (held.alt, held.ctrl) {
             (true, false) => BrushPart::Size,
-            (false, true) => BrushPart::Hardness,
+            (false, true) if paints => BrushPart::Hardness,
             _ => return,
         };
         let over = response.hover_pos().filter(|_| pointer::pressed_right(ui, response.rect));
@@ -170,17 +171,17 @@ fn settings(ui: &Ui, desk: &mut Desk) {
     let usual = Brushes::default();
     menu::show(ui.ctx(), menu_id(), |m| {
         let tool = desk.app.session.view_tool;
-        if tool != ViewTool::Eraser {
+        if tool == ViewTool::Brush {
             let title = app_labels::text("brush.color");
             if menu_rows::color(m, color_id, title, desk.app.shelf.brushes.color) {
                 desk.app.shelf.brushes.color = usual.color;
             }
         }
-        let first = if tool == ViewTool::Eraser { usual.eraser } else { usual.brush };
-        for part in BrushPart::ALL {
+        let first = usual.of(tool);
+        for part in BrushPart::ALL.into_iter().filter(|p| p.is_for(tool)) {
             let (words, now) = (app_labels::of("brush", part.code()), part.of(desk.app.brush()));
             let to =
-                menu_rows::number(m, desk, menu_id().with(part.code()), words, &part.spec(), (now, part.of(&first)));
+                menu_rows::number(m, desk, menu_id().with(part.code()), words, &part.spec(), (now, part.of(first)));
             desk.app.set_brush(part, to);
         }
     });

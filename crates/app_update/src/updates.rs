@@ -464,7 +464,11 @@ impl Worker {
         });
         // Whatever stops it from here, half a program is not left behind.
         let part = Part(part);
-        came.map_err(|why| (why != FetchFault::Canceled).then_some(Fault::Offline))?;
+        came.map_err(|why| match why {
+            FetchFault::Canceled => None,
+            FetchFault::Disk => Some(Fault::Disk),
+            FetchFault::NotThere | FetchFault::Offline => Some(Fault::Offline),
+        })?;
         self.change(|l| l.step = Step::Verifying);
         let sum = fetch::sha256(&part.0).map_err(|_| Some(Fault::Disk))?;
         if !sum.eq_ignore_ascii_case(&build.sha256) {

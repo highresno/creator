@@ -1,0 +1,33 @@
+[package]
+name = "app_cutout"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+app_frames.workspace = true
+app_media.workspace = true
+app_project.workspace = true
+app_render.workspace = true
+app_time.workspace = true
+app_update.workspace = true
+flate2 = "1"
+half.workspace = true
+log.workspace = true
+# How the models are run. The runtime itself is fetched when it is first needed and opened then (docs/decisions/0023).
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "preload-dylibs", "directml", "api-24"] }
+rayon = "1"
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+# It is its own helper, so it needs its own beginning.
+[[test]]
+name = "chain"
+harness = false

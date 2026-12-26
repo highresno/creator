@@ -111,8 +111,7 @@ impl AiLine {
             ),
             Reply::Pictures(wanted) => {
                 log::info!("ai: {tool}");
-                let link = app.scenes.link().cloned();
-                let media = crate::export::originals(app.files.pool().cloned(), link);
+                let media = crate::export::originals(app);
                 let sources = Sources { fonts: app.fonts.clone(), expressions: app.expressions.clone(), media };
                 let Call { answer, gone, .. } = call;
                 self.pictures.make(Ordered { wanted, sources, answer, gone }, gpu);

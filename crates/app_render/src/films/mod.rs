@@ -4,6 +4,7 @@
 //! engine is asked again when it comes.
 
 mod card;
+mod covers;
 
 use crate::passes::Passes;
 use crate::picture::Picture;
@@ -11,6 +12,7 @@ use crate::{MediaPictures, RenderError};
 use app_project::{LayerId, MediaId, MediaItem, ScenePass};
 use app_time::Frame;
 use card::FilmPass;
+use covers::Covers;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Weak};
 
@@ -58,6 +60,7 @@ struct Kept {
 pub(crate) struct Films {
     card: Option<FilmPass>,
     kept: HashMap<Key, Kept>,
+    covers: Covers,
     /// The last one that was here, for each layer.
     last: HashMap<(LayerId, MediaId), Key>,
     clock: u64,
@@ -107,6 +110,7 @@ impl Films {
             card.let_go();
         }
         self.tidy();
+        self.covers.tidy();
     }
 
     pub fn is_waiting(&self) -> bool {
@@ -120,6 +124,7 @@ impl Films {
     pub fn forget(&mut self) {
         self.card = None;
         self.kept.clear();
+        self.covers = Covers::default();
         self.last.clear();
     }
 

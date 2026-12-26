@@ -26,6 +26,7 @@ ease.open_panel	no	it is about his screen, not about the project
 ease.paste	yes
 ease.pick	no	it waits for the pointer. Use ease.copy and ease.paste
 ease.reverse	yes
+cutout.retry	yes
 edit.deselect	yes
 edit.redo	no	what he took back stays taken back
 edit.undo	no	use the tool undo, which only takes back your own
@@ -375,6 +376,7 @@ timeline.show_opacity	no	it only changes what he sees
 timeline.show_position	no	it only changes what he sees
 timeline.show_rotation	no	it only changes what he sees
 timeline.show_scale	no	it only changes what he sees
+tool.cutout	no	it is a tool for the pointer
 tool.direct	no	it is a tool for the pointer
 tool.ellipse	no	it is a tool for the pointer
 tool.menu	no	it is a tool for the pointer

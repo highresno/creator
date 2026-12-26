@@ -156,6 +156,10 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Which rows of values are open under a layer | `App::rows_of`, `App::open_value` | `crates/app_commands/src/value_rows.rs` |
 | Does this row stay in a list he searches | `app_labels::find::fits` | same |
 | Films, images and Blender scenes as one kind of media, for the viewer and the export | `WithScenes` around `Files` | `crates/app_scenes/src/pictures.rs` |
+| Something slow for each frame of a film, kept on the disk: a name made of all that went into it, and a limit | `KeyMaker`, `FrameStore`, `Shelf` | `crates/app_frames/src/lib.rs` |
+| Fetching a file and checking what came | `app_update::fetch_file`, `sha256` | `crates/app_update/src/fetch.rs` |
+| What the roto brush has found in a film, how far it is, trying again | `CutoutLink`, in the app `App::cutouts` | `crates/app_cutout/src/link.rs` |
+| How far it is, in words | `cutouts::words` | `crates/app_panels/src/cutouts.rs` |
 | Which frames of which scenes a comp needs, and which are not made yet | `runs`, `SceneLink::not_made` | `crates/app_scenes/src/runs.rs` |
 | The camera and the empties of a scene as layers | `Tracks::add_layers` | `crates/app_scenes/src/layers.rs` |
 | Blender scenes in the app: import, other cameras and passes, the list for a comp, camera and empties as layers | `App::scenes`, `App::scene_list` | `crates/app_commands/src/scenes.rs` |

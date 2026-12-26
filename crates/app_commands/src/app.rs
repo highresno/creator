@@ -2,6 +2,7 @@ use crate::ViewTool;
 use crate::browse::Browse;
 use crate::comp_cmds::Tabs;
 use crate::copied_keys::CopiedKeys;
+use crate::cutouts::Cutouts;
 use crate::eases::Eased;
 use crate::export::ExportDesk;
 use crate::files::{AppFiles, FileRequest};
@@ -338,6 +339,8 @@ pub struct App {
     pub browse: Browse,
     /// The way to the 3D program.
     pub scenes: Scenes,
+    /// What is cut out of films.
+    pub cutouts: Cutouts,
     /// Films he has found again, while the others that are missing are looked for beside them.
     pub(crate) relinking: std::collections::VecDeque<crate::arrivals::Relinking>,
     /// The project whose files are watched.

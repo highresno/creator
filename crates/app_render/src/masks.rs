@@ -5,6 +5,7 @@
 
 use crate::compose::{Board, Stage, matrix_rows};
 use crate::content::flat;
+use crate::cutouts::{CUTOUT, CutoutPicture, is_begun};
 use crate::effects::{LARGEST_SIGMA, Outside, SIGMAS};
 use crate::marks::{Lay, Marks};
 use crate::passes::{Onto, shader};
@@ -27,6 +28,8 @@ enum Source<'a> {
     Gradient(Ink, Affine),
     Strokes(Vec<PaintedStroke>, Affine),
     Matte(&'a app_project::Layer, bool),
+    /// A part of a film that is found and followed. `None` = it is not made yet, and covers nothing.
+    Cutout(Option<CutoutPicture>),
 }
 
 struct Part<'a> {
@@ -55,6 +58,9 @@ impl Stage<'_> {
     ) -> Option<Arc<Texture>> {
         let Some(Value::Ref(Some(Thing::Mask(id)))) = user.params.get("mask").map(|p| &p.base) else { return None };
         let mask = self.eval.project().mask(*id)?;
+        if user.kind.as_str() == "mask" && self.is_painted_on(mask) {
+            return None;
+        }
         let from_comp = to_comp.inverse()?;
         let [left, top, right, bottom] = picture.edges();
         let middle = [f64::midpoint(left, right), f64::midpoint(top, bottom)];
@@ -180,6 +186,7 @@ impl Stage<'_> {
                 let is_here = self.eval.project().comp_of(Thing::Layer(id)).is_some_and(|c| c.id == moment.comp);
                 is_here.then(|| Source::Matte(layer, &*values.choice("matte_from") == "brightness"))?
             }
+            CUTOUT if is_begun(item) => Source::Cutout(self.cutout(item, moment)),
             _ => return None,
         };
         Some(Part { source, combine, opacity })
@@ -236,6 +243,11 @@ impl Stage<'_> {
                 by_brightness = *brightness;
                 if layer.span.holds(moment.frame) {
                     self.alone(layer, moment, Board { target: &own, from_comp });
+                }
+            }
+            Source::Cutout(picture) => {
+                if let Some(picture) = picture {
+                    self.lay_cutout(picture, &Board { target: &own, from_comp }, None);
                 }
             }
         }

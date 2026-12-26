@@ -558,7 +558,7 @@ impl Viewer {
     /// The round menu of the viewer.
     pub fn pie(ui: &Ui, desk: &mut Desk) {
         let mut slots: Vec<pie::Slot> = Vec::new();
-        for tool in ViewTool::ALL {
+        for tool in ViewTool::ALL.into_iter().filter(|t| t.is_in_pie()) {
             // The shapes share a place.
             match slots.last_mut().filter(|_| tool.is_form() && tool != ViewTool::Rectangle) {
                 Some(shapes) => shapes.push(tool.command()),

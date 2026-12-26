@@ -72,7 +72,7 @@ const FORMS: [Form; 5] = [Form::Rectangle, Form::Ellipse, Form::Polygon, Form::S
 /// The kinds this holder can have, for a refusal that helps.
 fn kinds(family: Family) -> String {
     let codes: Vec<&str> = match family {
-        Family::Shape => FORMS.iter().map(|f| f.code()).chain(["gradient", "matte"]).collect(),
+        Family::Shape => FORMS.iter().map(|f| f.code()).chain(["gradient", "matte", "cutout"]).collect(),
         _ => schema::items(family).iter().map(|i| i.key).collect(),
     };
     codes.join(", ")
@@ -119,7 +119,7 @@ impl AddPart {
     fn shape(&self, work: &mut Work<'_, '_>, holder: Thing) -> Result<ItemId, String> {
         let form = FORMS.into_iter().find(|f| f.code() == self.kind);
         let Some(form) = form else {
-            let is_other = matches!(holder, Thing::Mask(_)) && ["gradient", "matte"].contains(&&*self.kind);
+            let is_other = matches!(holder, Thing::Mask(_)) && ["gradient", "matte", "cutout"].contains(&&*self.kind);
             if is_other {
                 return add_part(work.edit, holder, &self.kind, &self.kind).map_err(said);
             }

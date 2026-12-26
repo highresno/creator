@@ -28,6 +28,8 @@ pub struct Shot {
     pub at_work: Option<LayerId>,
     /// The paint layer whose drawings before and after are seen faintly over the comp.
     pub onion: Option<Thing>,
+    /// The cutout he paints on: it does not cut, and lies over everything in this colour, in display values.
+    pub painting: Option<(ItemId, [f64; 3])>,
     /// How he looks at the nodes of a graph.
     pub look: Look,
     /// Only what stands in space, seen from somewhere else than the camera.
@@ -56,6 +58,7 @@ impl Shot {
             solo: None,
             at_work: None,
             onion: None,
+            painting: None,
             look: Look::default(),
             free: None,
             output: None,

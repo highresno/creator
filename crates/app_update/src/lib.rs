@@ -12,6 +12,7 @@ mod state;
 mod updates;
 
 pub use builds::{Build, Channel, Note};
+pub use fetch::{FetchFault, file as fetch_file, quiet, sha256};
 pub use place::{finish, is_up};
 pub use state::Entry;
 pub use updates::{Fault, Look, Step, Updates};

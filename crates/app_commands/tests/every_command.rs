@@ -7,14 +7,14 @@ use app_commands::keys::Panel;
 use app_commands::{ActsOn, App, LayoutFacts, MediaPlace, Refused, Registry, Typed};
 use app_path::{Form, NewShape, add_shape};
 use app_project::content::{BrushStroke, Contour, Drawing, Font, Path, PathPoint};
-use app_project::{
-    Address, Edit, Family, FileAbout, LayerKind, MediaFacts, MediaKind, Name, NewMedia, Project, ScenePass,
-    SceneSource, Span, Thing, Value,
-};
-use app_scenes::{SceneLink, SceneProgram, SceneSetup};
+use app_project::{Address, Edit, Family, LayerKind, MediaKind, Name, Project, Span, Thing, Value};
 use app_time::Frame;
 use std::collections::BTreeSet;
 use std::sync::Arc;
+
+#[path = "every_command/files.rs"]
+mod files;
+use files::{add_cutout, add_files, add_film, add_scenes, add_sounds, add_these};
 
 fn scene(registry: &Registry, commands: &[&str], then: impl Fn(&mut App)) -> App {
     let mut app = App::default();
@@ -351,6 +351,8 @@ const SCENES: &[Scene] = &[
     ("a comp in a comp", &["layer.new_solid", "layer.precompose"], |_| {}),
     ("a program that updates itself", &[], handed_out),
     ("3D scenes", &["comp.new"], add_scenes),
+    ("a film", &["comp.new"], add_film),
+    ("a cutout that could not be made", &["comp.new"], add_cutout),
     ("3D scenes, no program can be reached", &["comp.new"], |a| {
         add_scenes(a);
         a.scenes = Default::default();
@@ -484,60 +486,6 @@ fn pick_all(app: &mut App) {
     app.pick(app.comp().unwrap().layers().map(|l| l.id).collect::<Vec<_>>());
 }
 
-/// Clips with only sound, one after the other from frame 100, on the first track of the open comp.
-fn add_sounds(app: &mut App, count: i64) {
-    let (comp, track) = app.comp().map(|c| (c.id, c.tracks[0].id)).unwrap();
-    let facts = MediaFacts { kind: MediaKind::Audio, size: [0, 0], fps: None, seconds: 9.0, has_sound: true };
-    let place = app.place();
-    app.store
-        .edit("add", place, |e| {
-            let kind = LayerKind::Audio { media: e.add_media("a.wav", "a.wav", facts) };
-            (0..count).try_for_each(|i| {
-                let span = Span { start: Frame(100 + 20 * i), end: Frame(110 + 20 * i) };
-                e.add_layer(comp, track, span, kind.clone(), Name::Source).map(|_| ())
-            })
-        })
-        .unwrap();
-}
-
-/// A film, a still picture and a sound in the Media panel.
-fn add_files(app: &mut App) -> Vec<Thing> {
-    add_these(app, &[("sea.mov", MediaKind::Video), ("sea.png", MediaKind::Image), ("sea.wav", MediaKind::Audio)])
-}
-
-fn add_these(app: &mut App, files: &[(&str, MediaKind)]) -> Vec<Thing> {
-    let file = |&(path, kind): &(&str, MediaKind)| {
-        let size = if kind == MediaKind::Audio { [0, 0] } else { [1920, 1080] };
-        let facts = MediaFacts { kind, size, fps: None, seconds: 3.0, has_sound: kind != MediaKind::Image };
-        NewMedia { path: path.into(), facts, about: FileAbout::default(), color_profile: None }
-    };
-    let files = files.iter().map(file).collect();
-    let made = app.store.edit("add", app.place(), |e| Ok(e.add_files(files, None, 0))).unwrap();
-    made.into_iter().map(Thing::Media).collect()
-}
-
-/// Two layers that show 3D scenes, and a way to a 3D program that is not there.
-fn add_scenes(app: &mut App) {
-    let folder = std::env::temp_dir().join(format!("every_command_{}", std::process::id()));
-    let program = Some(SceneProgram::at(folder.join("none")));
-    let link = SceneLink::start(SceneSetup { folder, signs: None, program, most_bytes: 0 }).unwrap();
-    app.scenes.start(Arc::new(link), Arc::new(|| {}));
-    let (comp, track) = app.comp().map(|c| (c.id, c.tracks[0].id)).unwrap();
-    let facts = MediaFacts { kind: MediaKind::Video, size: [64, 36], fps: None, seconds: 2.0, has_sound: false };
-    let file = NewMedia { path: "a.blend".into(), facts, about: FileAbout::default(), color_profile: None };
-    let source = |scene: &str| SceneSource { scene: scene.into(), camera: None, pass: ScenePass::Picture, first: 1 };
-    let new = ["One", "Two"].map(|s| (file.clone(), source(s))).to_vec();
-    let made = app.store.edit("add", app.place(), |e| {
-        let media = e.add_scenes(new, None, 0);
-        let layers = media.into_iter().zip([0, 20]).map(|(media, start)| {
-            let span = Span { start: Frame(start), end: Frame(start + 10) };
-            e.add_layer(comp, track, span, LayerKind::Video { media }, Name::Source)
-        });
-        layers.collect::<Result<Vec<_>, _>>()
-    });
-    app.pick(made.unwrap());
-}
-
 fn handed_out(app: &mut App) {
     let installed = Some((app_update::Channel::Experimental, "a1".into()));
     app.updates = app_update::Updates::only_showing(app_update::Look { installed, ..Default::default() });
@@ -558,7 +506,11 @@ type Seen = (Arc<Project>, app_commands::Session, [String; 5], app_commands::nod
 
 fn look(app: &App) -> Seen {
     let kept = [
-        format!("{} {}", app.requests.len() + app.file_requests.len() + app.notices.len(), app.scenes.asked()),
+        format!(
+            "{} {}",
+            app.requests.len() + app.file_requests.len() + app.notices.len(),
+            app.scenes.asked() + app.cutouts.asked()
+        ),
         format!("{:?}", app.copied_clips),
         format!("{:?} {:?} {:?}", app.copied_keys, app.copied_eases, app.shelf.eases),
         format!("{:?}", app.searches),

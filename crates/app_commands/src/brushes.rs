@@ -31,12 +31,14 @@ pub struct Brushes {
     pub color: [f64; 4],
     pub brush: Brush,
     pub eraser: Brush,
+    /// Only its size counts.
+    pub cutout: Brush,
 }
 
 impl Default for Brushes {
     fn default() -> Self {
         let brush = Brush::default();
-        Self { color: [1.0; 4], brush, eraser: Brush { size: 60.0, ..brush } }
+        Self { color: [1.0; 4], brush, eraser: Brush { size: 60.0, ..brush }, cutout: Brush { size: 40.0, ..brush } }
     }
 }
 
@@ -62,6 +64,11 @@ impl BrushPart {
             Self::Flow => "flow",
             Self::Smoothing => "smoothing",
         }
+    }
+
+    /// Whether it counts for this tool.
+    pub fn is_for(self, tool: ViewTool) -> bool {
+        tool != ViewTool::Cutout || self == Self::Size
     }
 
     pub fn spec(self) -> ParamSpec {
@@ -96,6 +103,14 @@ impl BrushPart {
 }
 
 impl Brushes {
+    pub fn of(&self, tool: ViewTool) -> &Brush {
+        match tool {
+            ViewTool::Eraser => &self.eraser,
+            ViewTool::Cutout => &self.cutout,
+            _ => &self.brush,
+        }
+    }
+
     /// Read from a file, it may be anything.
     #[must_use]
     pub(crate) fn sound(self) -> Self {
@@ -110,17 +125,22 @@ impl Brushes {
             color: if fine { self.color } else { usual.color },
             brush: whole(self.brush, usual.brush),
             eraser: whole(self.eraser, usual.eraser),
+            cutout: whole(self.cutout, usual.cutout),
         }
     }
 }
 
 impl Shelf {
     pub fn brush(&self, tool: ViewTool) -> &Brush {
-        if tool == ViewTool::Eraser { &self.brushes.eraser } else { &self.brushes.brush }
+        self.brushes.of(tool)
     }
 
     pub fn brush_mut(&mut self, tool: ViewTool) -> &mut Brush {
-        if tool == ViewTool::Eraser { &mut self.brushes.eraser } else { &mut self.brushes.brush }
+        match tool {
+            ViewTool::Eraser => &mut self.brushes.eraser,
+            ViewTool::Cutout => &mut self.brushes.cutout,
+            _ => &mut self.brushes.brush,
+        }
     }
 }
 

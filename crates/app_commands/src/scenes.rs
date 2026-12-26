@@ -174,9 +174,10 @@ impl Scenes {
 }
 
 impl App {
-    /// Another number means that what is on screen of films or scenes may no longer be right.
+    /// Another number means that what is on screen of films, scenes or cutouts may no longer be right.
     pub fn media_round(&self) -> u64 {
-        self.files.round() + self.scenes.link().map_or(0, |l| l.round())
+        let cutouts = self.cutouts.link().map_or(0, |l| l.round());
+        self.files.round() + self.scenes.link().map_or(0, |l| l.round()) + cutouts
     }
 
     /// Finds out what these files are, whatever they are. They come into the project by themselves.

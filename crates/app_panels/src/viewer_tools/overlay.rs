@@ -2,11 +2,12 @@
 
 use crate::viewer::lines::Line;
 use crate::viewer::stage::Stage;
-use app_commands::{App, DragView, GuideLine, Pointer, ToolShape, ViewTool};
+use app_commands::{App, CutoutState, DragView, GuideLine, HintLine, Pointer, ToolShape, ViewTool};
 use app_geom::{Mat3, Point};
 use app_path::{PointAt, soft_edge};
 use app_project::{ItemId, Thing};
-use app_ui_kit::{Color32, Painter, Pos2, Rect, Stroke, StrokeKind, tokens, vec2};
+use app_ui_kit::paint::tag;
+use app_ui_kit::{Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, tokens, vec2};
 use kurbo::{BezPath, PathEl};
 
 const THIN: f32 = 1.0;
@@ -21,6 +22,8 @@ const RANGE_KNOB: f32 = 5.0;
 const GRADIENT_END: f32 = 6.0;
 /// How far a drawn line may be from the curve, on the screen.
 const FLAT: f64 = 0.2;
+/// How much of what he paints is seen over the picture.
+const PAINTED: f32 = 0.5;
 
 pub(super) struct Overlay<'a> {
     pub painter: &'a Painter,
@@ -106,6 +109,21 @@ impl Overlay<'_> {
 
     /// What the drag shows that is not in the project yet.
     pub fn drag(&self, view: &DragView) {
+        if let Some(hint) = &view.hint {
+            let width = (hint.size * self.stage.zoom) as f32;
+            let color = tokens::faded(hint_color(hint), PAINTED);
+            let points: Vec<_> = hint.points.iter().map(|p| self.stage.to_screen(*p)).collect();
+            match points.as_slice() {
+                [one] => _ = self.painter.circle_filled(*one, width / 2.0, color),
+                [first, second, ..] => {
+                    let [.., before, last] = points.as_slice() else { return };
+                    self.round_end(*first, *first - *second, width / 2.0, color);
+                    self.round_end(*last, *last - *before, width / 2.0, color);
+                    self.painter.line(points, Stroke::new(width, color));
+                }
+                [] => {}
+            }
+        }
         if let Some(outline) = &view.outline {
             self.line(outline, &Mat3::IDENTITY, tokens::accent());
         }
@@ -127,6 +145,30 @@ impl Overlay<'_> {
                 }
             };
             self.painter.line_segment(ends, Stroke::new(tokens::HAIRLINE, tokens::accent()));
+        }
+    }
+
+    /// Half a circle where a wide line ends, so that see-through colour does not lie twice.
+    fn round_end(&self, at: Pos2, way: Vec2, reach: f32, color: Color32) {
+        const STEPS: u8 = 24;
+        let turn = |n: u8| way.angle() + std::f32::consts::PI * (f32::from(n) / f32::from(STEPS) - 0.5);
+        let points = (0..=STEPS).map(|n| at + Vec2::angled(turn(n)) * reach).collect();
+        self.painter.add(Shape::convex_polygon(points, color, Stroke::NONE));
+    }
+
+    /// What he has painted on the film here to have it cut out, and how far that is.
+    pub fn hints(&self, app: &App) {
+        let Some(part) = app.painted_cutout() else { return };
+        for hint in app.cutout_lines() {
+            let points: Vec<_> = hint.points.iter().map(|p| self.stage.to_screen(*p)).collect();
+            match points.as_slice() {
+                [one] => _ = self.painter.circle_filled(*one, POINT, hint_color(&hint)),
+                _ => Line::new(THICK, hint_color(&hint)).open(self.painter, &points),
+            }
+        }
+        if let Some(state) = app.cutouts.state(part).filter(|s| *s != CutoutState::Ready) {
+            let at = self.stage.open.center_bottom() - vec2(0.0, tokens::SPACE_4 + tokens::TAG);
+            tag(self.painter, at, &crate::cutouts::words(&state).0);
         }
     }
 
@@ -208,4 +250,8 @@ impl Overlay<'_> {
         });
         if out_of_sight { Vec::new() } else { out }
     }
+}
+
+fn hint_color(hint: &HintLine) -> Color32 {
+    if hint.out { tokens::TEXT } else { tokens::accent() }
 }

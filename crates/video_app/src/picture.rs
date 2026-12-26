@@ -2,6 +2,7 @@
 
 use crate::thumbnails::Thumbnails;
 use app_commands::App;
+use app_cutout::{CutoutLink, WithCutouts};
 use app_media::MediaPool;
 use app_panels::{ShownPicture, WantedPicture};
 use app_project::Project;
@@ -111,6 +112,16 @@ impl EnginePicture {
         self.media = Arc::new(WithScenes::new(self.media.clone(), link.clone()));
     }
 
+    /// From now on also what is cut out of films is there. The link says itself when a frame of it has come.
+    pub fn link_cutouts(&mut self, link: &Arc<CutoutLink>) {
+        let (count, wake) = (self.arrived.clone(), self.ctx.clone());
+        link.on_arrival(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+            wake.request_repaint();
+        });
+        self.media = Arc::new(WithCutouts::new(self.media.clone(), link.clone()));
+    }
+
     /// The card, for another engine beside this one.
     pub fn gpu(&self) -> Gpu {
         gpu(&self.state)
@@ -134,6 +145,7 @@ impl EnginePicture {
                 solo: app.solo_in_viewer().cloned(),
                 at_work: app.session.at_work,
                 onion: app.onion(),
+                painting: app.painted_cutout().filter(|_| !app.session.view.clean).map(|part| (part, tint())),
                 behind: Some(tokens::behind_picture()),
                 ..Shot::new(comp, app.session.frame.0 as f64)
             };
@@ -244,6 +256,12 @@ impl EnginePicture {
 }
 
 /// The nodes on screen that show their picture or their time.
+/// What is cut out has the main colour of the app while he paints on it.
+fn tint() -> [f64; 3] {
+    let [r, g, b, _] = tokens::accent().to_array();
+    [r, g, b].map(|n| f64::from(n) / 255.0)
+}
+
 fn watched(desk: &Desk) -> Option<Watched> {
     let mut effect = None;
     let node = |spot: Spot| {

@@ -2,6 +2,7 @@
 //! draws what is here. Shapes and masks go through the same functions.
 
 mod brush;
+mod cutout;
 mod direct;
 mod feather;
 mod forms;
@@ -13,6 +14,7 @@ mod snap;
 mod text;
 mod text_box;
 
+pub use cutout::HintLine;
 pub use direct::{GradientLine, Under};
 pub use holder::{MASK, ToolShape};
 pub use make::{Landed, Target};
@@ -25,6 +27,7 @@ use app_geom::Point;
 use app_project::{EditError, LayerId};
 use brush::BrushDrag;
 pub(crate) use brush::PaintTarget;
+use cutout::CutoutDrag;
 use direct::DirectDrag;
 use forms::FormDrag;
 use kurbo::BezPath;
@@ -100,6 +103,7 @@ enum Kind {
     Pen(PenDrag),
     Form(FormDrag),
     Brush(BrushDrag),
+    Cutout(CutoutDrag),
     Mark(MarkDrag),
     Text(TextDrag),
     Box(Box<BoxDrag>),
@@ -114,6 +118,8 @@ pub struct DragView {
     /// The line of what he will get, in the comp.
     pub outline: Option<BezPath>,
     pub guides: Vec<GuideLine>,
+    /// What he paints on a film to have it cut out.
+    pub hint: Option<HintLine>,
 }
 
 /// What a press did.
@@ -137,6 +143,12 @@ impl App {
                     self.session.at_work = stroke.layer();
                     Pressed::Drag(Box::new(ToolDrag::new(Kind::Brush(stroke), pointer, before)))
                 }
+                Err(why) => Pressed::Refused(why),
+            });
+        }
+        if self.session.view_tool == ViewTool::Cutout {
+            return Ok(match self.cutout_press(&pointer) {
+                Ok(drag) => Pressed::Drag(Box::new(drag)),
                 Err(why) => Pressed::Refused(why),
             });
         }
@@ -171,6 +183,10 @@ impl ToolDrag {
                 app.session.at_work = drag.layer();
                 Ok(())
             }
+            (Kind::Cutout(drag), Some(_)) => {
+                drag.moved(trail);
+                Ok(())
+            }
             (_, Some(last)) => self.moved(app, *last),
             (_, None) => Ok(()),
         }
@@ -190,6 +206,10 @@ impl ToolDrag {
                 Ok(())
             }
             Kind::Brush(drag) => drag.moved(app, &self.from, &[to]),
+            Kind::Cutout(drag) => {
+                drag.moved(&[to]);
+                Ok(())
+            }
             Kind::Mark(drag) => {
                 drag.moved(app, &to);
                 Ok(())
@@ -211,6 +231,7 @@ impl ToolDrag {
             Kind::Mark(_) | Kind::Box(_) | Kind::Range(_) => Ok(()),
             Kind::Text(drag) => drag.end(app),
             Kind::Form(drag) => drag.end(app),
+            Kind::Cutout(drag) => drag.end(app),
             Kind::Brush(drag) => {
                 app.session.at_work = None;
                 drag.end(app)
@@ -230,6 +251,7 @@ impl ToolDrag {
         let mut view = match &self.kind {
             Kind::Direct(drag) => drag.view(),
             Kind::Pen(_) | Kind::Brush(_) | Kind::Mark(_) | Kind::Box(_) | Kind::Range(_) => DragView::default(),
+            Kind::Cutout(drag) => DragView { hint: Some(drag.line().clone()), ..DragView::default() },
             Kind::Text(drag) => drag.view(),
             Kind::Form(drag) => drag.view(),
         };
