@@ -198,6 +198,22 @@ pub(crate) fn frames_around(
     clean_matte::frames_around(&Effect::new(passes, From::Layer(eval, item), picture, setting))
 }
 
+/// How finely Clean Matte asks a model for the edge. `None` = it does not.
+pub(crate) fn detail_asked(
+    passes: &mut Passes,
+    eval: &Eval<'_>,
+    item: &Item,
+    picture: &Picture,
+    setting: Setting,
+) -> Option<f64> {
+    clean_matte::detail_asked(&Effect::new(passes, From::Layer(eval, item), picture, setting))
+}
+
+/// What the model gets then.
+pub(crate) fn asked(passes: &mut Passes, eval: &Eval<'_>, item: &Item, sight: &Sight, setting: Setting) -> Picture {
+    clean_matte::asked(&mut Effect::new(passes, From::Layer(eval, item), &sight.picture, setting), sight)
+}
+
 /// The one effect that also gets the layer as it is without anything cutting it, and at other moments.
 pub(crate) fn clean_matte(
     passes: &mut Passes,

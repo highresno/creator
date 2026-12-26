@@ -27,6 +27,30 @@ const AROUND: i32 = 2;
 pub(crate) struct Sight {
     pub picture: Picture,
     pub whole: Picture,
+    /// The edge a model has found, as `asked` asks for it.
+    pub hair: Option<Picture>,
+}
+
+/// The longest side of what a model gets.
+const LONGEST_ASKED: f64 = 1920.0;
+
+/// How many texels for each pixel a model gets of a layer. It is always the same, however he looks at the layer, so an
+/// edge is found once. `None` = no model is asked.
+pub(super) fn detail_asked(effect: &Effect<'_>) -> Option<f64> {
+    let is_wanted = effect.amount() > 0.0
+        && effect.choice("matte_from") != "brightness"
+        && effect.choice("matte_hair_by") == "model"
+        && effect.number("matte_hair") > LEAST;
+    let [w, h] = effect.size();
+    is_wanted.then(|| (LONGEST_ASKED / w.max(h).max(1.0)).min(1.0))
+}
+
+/// What a model gets: the layer uncut as he sees it, and in alpha what is known already.
+pub(super) fn asked(effect: &mut Effect<'_>, sight: &Sight) -> Picture {
+    let values = Values::of(effect);
+    let (layer, matte) = effect.uncut(sight, &values);
+    let zones = effect.zones(&matte, values.hair);
+    effect.changed_with(shader!("clean_matte/ask"), &[], &layer, &[&zones.texture])
 }
 
 /// So many frames earlier or later are needed to draw it. The nearest come first.
@@ -49,6 +73,21 @@ struct Values {
 }
 
 impl Values {
+    fn of(effect: &Effect<'_>) -> Self {
+        let by_light = effect.choice("matte_from") == "brightness";
+        let behind = |n: f64| if by_light { 0.0 } else { n };
+        Self {
+            by_light,
+            clean: effect.number("matte_clean"),
+            hair: behind(effect.number("matte_hair")),
+            contrast: effect.share("matte_contrast"),
+            size: effect.number("matte_size"),
+            feather: Blur::even(effect.number("matte_feather"), Outside::Empty),
+            steady: effect.share("matte_steady"),
+            edge_color: behind(effect.share("matte_edge_color")),
+        }
+    }
+
     fn move_the_edge(&self, picture: &Picture) -> bool {
         [self.clean, self.hair, self.size].iter().any(|n| n.abs() * picture.detail >= LEAST)
             || self.feather.is_seen(picture)
@@ -58,22 +97,14 @@ impl Values {
 /// `others` = the frames around it, as many of `frames_around` as there are.
 pub(super) fn draw(effect: &mut Effect<'_>, now: &Sight, others: &[Sight]) -> Option<Picture> {
     let picture = &now.picture;
-    let by_light = effect.choice("matte_from") == "brightness";
-    let behind = |n: f64| if by_light { 0.0 } else { n };
-    let values = Values {
-        by_light,
-        clean: effect.number("matte_clean"),
-        hair: behind(effect.number("matte_hair")),
-        contrast: effect.share("matte_contrast"),
-        size: effect.number("matte_size"),
-        feather: Blur::even(effect.number("matte_feather"), Outside::Empty),
-        steady: if others.is_empty() { 0.0 } else { effect.share("matte_steady") },
-        edge_color: behind(effect.share("matte_edge_color")),
-    };
+    let mut values = Values::of(effect);
+    if others.is_empty() {
+        values.steady = 0.0;
+    }
     let shows_matte = effect.place_of("key_view", &["result", "matte"]) > 0.5;
     let moves = values.move_the_edge(picture);
     if !moves && values.steady <= 0.0 && values.contrast <= 0.0 && values.edge_color <= 0.0 && !shows_matte {
-        return by_light.then(|| effect.changed(shader!("clean_matte/by_light"), &[], picture));
+        return values.by_light.then(|| effect.changed(shader!("clean_matte/by_light"), &[], picture));
     }
     let (mut layer, mut matte) = effect.cut_out(now, &values);
     if values.steady > 0.0 {
@@ -103,8 +134,8 @@ pub(super) fn draw(effect: &mut Effect<'_>, now: &Sight, others: &[Sight]) -> Op
 }
 
 impl Effect<'_> {
-    /// The layer uncut and what is there of it, without specks and with its hair.
-    fn cut_out(&mut self, sight: &Sight, values: &Values) -> (Picture, Picture) {
+    /// The layer uncut and what is there of it, without specks.
+    fn uncut(&mut self, sight: &Sight, values: &Values) -> (Picture, Picture) {
         let picture = &sight.picture;
         let (layer, matte) = if values.by_light {
             let made = self.changed(shader!("clean_matte/by_light"), &[], picture);
@@ -114,7 +145,22 @@ impl Effect<'_> {
             (self.changed_with(shader!("clean_matte/layer"), &[], &whole, &[&picture.texture]), picture.clone())
         };
         let matte = self.without_specks(&matte, values.clean * picture.detail);
-        let matte = self.with_hair(&layer, &matte, values.hair);
+        (layer, matte)
+    }
+
+    /// The same with its hair.
+    fn cut_out(&mut self, sight: &Sight, values: &Values) -> (Picture, Picture) {
+        let (layer, matte) = self.uncut(sight, values);
+        if values.hair * matte.detail < LEAST {
+            return (layer, matte);
+        }
+        let zones = self.zones(&matte, values.hair);
+        let matte = if let Some(hair) = &sight.hair {
+            let hair = self.moved(hair, &layer);
+            self.changed_with(shader!("clean_matte/found"), &[], &layer, &[&hair.texture, &zones.texture])
+        } else {
+            self.with_hair(&layer, &zones, values.hair)
+        };
         (layer, matte)
     }
 
@@ -163,18 +209,19 @@ impl Effect<'_> {
         self.changed_with(shader!("clean_matte/cleaned"), &[], matte, &[&now.texture])
     }
 
-    /// The edge as the picture shows it, looked for this far out, in pixels of the layer. The colours that are surely in
-    /// and surely out are spread over what lies between, and each texel there is placed between the two.
-    fn with_hair(&mut self, layer: &Picture, matte: &Picture, far: f64) -> Picture {
-        if far * matte.detail < LEAST {
-            return matte.clone();
-        }
+    /// What is surely in, what is surely out, and what lies between, this far out in pixels of the layer.
+    fn zones(&mut self, matte: &Picture, far: f64) -> Picture {
         let texels = far * matte.detail;
         let half = self.changed(shader!("clean_matte/half"), &[], matte);
         let [inside, not_outside, near] = [-0.5, 1.0, 0.6].map(|part| reached(self, &half, part * texels));
         let near = Blur::even(far * 0.45, Outside::Extend).draw(self, &near);
         let more = [&not_outside.texture, &near.texture, &matte.texture].map(|t| &**t);
-        let zones = self.changed_with(shader!("clean_matte/zones"), &[], &inside, &more);
+        self.changed_with(shader!("clean_matte/zones"), &[], &inside, &more)
+    }
+
+    /// The matte with the edge as the picture shows it. The colours that are surely in and surely out are spread over
+    /// what lies between, and each texel there is placed between the two.
+    fn with_hair(&mut self, layer: &Picture, zones: &Picture, far: f64) -> Picture {
         let mut spread = |is_out: f64, squared: f64| {
             let row = [is_out, squared, 0.0, 0.0];
             let known = self.changed_with(shader!("clean_matte/known"), &[row], layer, &[&zones.texture]);

@@ -2349,3 +2349,6 @@ shape.fixes.opacity
 shape.fixes.position
 shape.fixes.rotation
 shape.fixes.scale
+effect.clean_matte.matte_hair_by
+effect.clean_matte.matte_hair_by=model
+effect.clean_matte.matte_hair_by=quick

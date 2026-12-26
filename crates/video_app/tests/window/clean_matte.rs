@@ -2,6 +2,7 @@
 
 use crate::bench::Bench;
 use app_commands::App;
+use app_cutout::CutoutSetup;
 use app_project::{Address, Family, Thing, Value, schema};
 use egui::{Key, Modifiers};
 
@@ -16,10 +17,9 @@ fn search_for(bench: &mut Bench, words: &str) {
     bench.settle();
 }
 
-#[test]
-fn he_finds_it_as_unmult_and_the_black_is_gone() {
-    let folder = tempfile::tempdir().unwrap();
-    let path = folder.path().join("glow.png");
+/// A picture on black, with a soft light in the middle, in a comp of its own.
+fn glow(folder: &std::path::Path) -> Bench {
+    let path = folder.join("glow.png");
     // Black, with a soft light in the middle.
     let light = |x: u32, y: u32| {
         let far = (f64::from(x) - 320.0).hypot(f64::from(y) - 180.0);
@@ -33,6 +33,13 @@ fn he_finds_it_as_unmult_and_the_black_is_gone() {
     let media = app(&mut bench).store.project().media().next().unwrap().id;
     app(&mut bench).session.media.pick([Thing::Media(media)]);
     bench.window().desk.run("media.new_comp");
+    bench
+}
+
+#[test]
+fn he_finds_it_as_unmult_and_the_black_is_gone() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut bench = glow(folder.path());
     let glow = app(&mut bench).comp().unwrap().layers().next().unwrap().id;
     bench.window().desk.run("layer.new_solid");
     let solid = app(&mut bench).selected()[0].track;
@@ -54,4 +61,21 @@ fn he_finds_it_as_unmult_and_the_black_is_gone() {
     app(&mut bench).set_value(&from, |_| Value::Choice("brightness".into())).unwrap();
     let after = bench.picture("clean_matte_brightness");
     assert_ne!(before.at(500, 260), after.at(500, 260), "what lies behind is seen where it was black");
+}
+
+#[test]
+fn an_edge_is_found_before_he_looks_and_he_is_told_when_it_can_not_be() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut bench = glow(folder.path());
+    // Nothing that could run a model.
+    bench.window().link_cutouts(CutoutSetup::new(folder.path().join("cutouts"), 1 << 30, None));
+    bench.window().desk.run("layer.select_all");
+    bench.window().desk.run("effect.clean_matte");
+    let effect = app(&mut bench).selected()[0].items.of(Family::Effect)[0].id;
+    for (param, value) in [("matte_hair", Value::Number(20.0)), ("matte_hair_by", Value::choice("model"))] {
+        app(&mut bench).set_value(&Address::new(Thing::Item(effect), param), |_| value.clone()).unwrap();
+    }
+    bench.until("it is tried", |bench| app(bench).cutouts.link().unwrap().has_failed());
+    bench.settle();
+    bench.picture("clean_matte_no_model");
 }

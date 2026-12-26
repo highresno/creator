@@ -7,6 +7,7 @@ use crate::marks::MarkSheet;
 use crate::passes::{Onto, Shader};
 use crate::pool::{LIGHT, Room};
 use std::hash::{Hash, Hasher};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// One pass, or a few that belong together.
@@ -66,6 +67,9 @@ pub(crate) struct Work {
 #[derive(Debug)]
 pub(crate) struct Version {
     pub id: u64,
+    /// The same number for the same picture also tomorrow, and whether it comes from a light copy or from the film itself.
+    /// For what is kept on the disk; `id` is for what is on the card.
+    name: AtomicU64,
     /// It was made by a step, and not handed in or empty.
     pub is_made: bool,
     pub size: [u32; 2],
@@ -81,6 +85,10 @@ fn open<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Version {
+    fn name(&self) -> u64 {
+        self.name.load(Ordering::Relaxed)
+    }
+
     pub fn room(&self) -> Option<Arc<Room>> {
         open(&self.room).clone()
     }
@@ -128,15 +136,16 @@ impl Texture {
     /// Nothing has been drawn on it: what is in it is left over from something else.
     pub(crate) fn blank(size: [u32; 2], format: wgpu::TextureFormat) -> Self {
         let (work, room) = Default::default();
-        Self::holding(Version { id: key_of(&("blank", size, format)), is_made: false, size, format, work, room })
+        let id = key_of(&("blank", size, format));
+        Self::holding(Version { id, name: id.into(), is_made: false, size, format, work, room })
     }
 
-    /// Something that is there already. `id` = never used for another one.
-    pub(crate) fn outside(room: Arc<Room>, id: u64) -> Self {
+    /// Something that is there already. `id` = never used for another one. `name`: see [`Texture::name`].
+    pub(crate) fn outside(room: Arc<Room>, id: u64, name: u64) -> Self {
         let (size, format) = (room.size(), room.texture.format());
         let id = key_of(&("outside", id));
         let (work, room) = (Mutex::default(), Mutex::new(Some(room)));
-        Self::holding(Version { id, is_made: false, size, format, work, room })
+        Self::holding(Version { id, name: name.into(), is_made: false, size, format, work, room })
     }
 
     /// Writes down what is done with it next, and gives the number it then has.
@@ -145,15 +154,28 @@ impl Texture {
         let mut now = open(&self.now);
         let (size, format) = (now.size, now.format);
         let before = step.needs_target().then(|| now.clone());
-        let ids: Vec<_> = from.iter().chain(&before).map(|v| v.id).collect();
-        let id = key_of(&(&step, ids, size, format));
+        let how = key_of(&(&step, size, format));
+        let of = |number: fn(&Version) -> u64| {
+            key_of(&(how, from.iter().chain(&before).map(|v| number(v)).collect::<Vec<_>>()))
+        };
+        let (id, name) = (of(|v| v.id), of(Version::name).into());
         let work = Mutex::new(Some(Work { step, before, from }));
-        *now = Arc::new(Version { id, is_made: true, size, format, work, room: Mutex::default() });
+        *now = Arc::new(Version { id, name, is_made: true, size, format, work, room: Mutex::default() });
         id
     }
 
     pub(crate) fn now(&self) -> Arc<Version> {
         open(&self.now).clone()
+    }
+
+    /// What to call this picture on the disk: made of the names of all that went into it.
+    pub(crate) fn name(&self) -> u64 {
+        open(&self.now).name()
+    }
+
+    /// Something else says better than the way it was made what this picture is.
+    pub(crate) fn call(&self, name: u64) {
+        open(&self.now).name.store(name, Ordering::Relaxed);
     }
 
     /// The same number = the same picture.

@@ -347,6 +347,8 @@ pub static EFFECTS: &[ItemSpec] = &[
             ParamSpec::choice("matte_from", &["alpha", "brightness"], "alpha"),
             pixels("matte_clean", 0.0).range(0.0, 50.0).feel(0.1, 1.0, 1),
             pixels("matte_hair", 0.0).range(0.0, 100.0).feel(0.1, 1.0, 1).when(BY_ALPHA),
+            // `model` = found by a model before it is needed. Until then `quick` shows.
+            ParamSpec::choice("matte_hair_by", &["quick", "model"], "quick").when(BY_ALPHA),
             percent("matte_contrast", 0.0, 0.0, 100.0),
             pixels("matte_size", 0.0).range(-100.0, 100.0).feel(0.1, 1.0, 1),
             pixels("matte_feather", 0.0).range(0.0, 100.0).feel(0.1, 1.0, 1),

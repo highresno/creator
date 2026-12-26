@@ -2,6 +2,7 @@
 
 use crate::compose::Stage;
 use crate::effects::{self, Setting, Sight};
+use crate::graph::key_of;
 use crate::paintings::is_paint;
 use crate::passes::{Onto, shader};
 use crate::picture::Picture;
@@ -112,9 +113,12 @@ impl Stage<'_> {
     ) -> Option<Picture> {
         let Setting { moment, on_adjustment, .. } = setting;
         let whole = self.effects(layer, moment, start.clone(), around, Part::Whole(item.id));
-        let now = Sight { picture: picture.clone(), whole };
+        let asked = effects::detail_asked(self.passes, self.eval, item, picture, setting);
+        // What lies below an adjustment layer is only there now, and is another picture with every layer he shows alone.
+        let asked = asked.filter(|_| !on_adjustment);
+        let hair = asked.and_then(|detail| self.hair((layer, moment), item, detail, around, setting));
+        let now = Sight { picture: picture.clone(), whole, hair };
         let mut others = Vec::new();
-        // What lies below an adjustment layer is only there now.
         let frames = effects::frames_around(self.passes, self.eval, item, picture, setting);
         for by in frames.into_iter().filter(|_| !on_adjustment) {
             let then = Moment { frame: moment.frame + by, ..moment };
@@ -126,11 +130,38 @@ impl Stage<'_> {
             let is_in_comp = around.to_comp == self.eval.layer_matrix(layer.id, moment);
             let to_comp = if is_in_comp { self.eval.layer_matrix(layer.id, then) } else { around.to_comp };
             let around = Around { area, to_comp, ..around };
+            let hair = asked.and_then(|detail| self.hair((layer, then), item, detail, around, setting));
             let mut part = |part| self.effects(layer, then, start.clone(), around, part);
             let (picture, whole) = (part(Part::Before(item.id)), part(Part::Whole(item.id)));
-            others.push(Sight { picture, whole });
+            others.push(Sight { picture, whole, hair });
         }
         effects::clean_matte(self.passes, self.eval, item, (&now, &others), setting)
+    }
+
+    /// The edge a model finds in this layer at some moment, with the values he has now. `None` = it is not made yet.
+    fn hair(
+        &mut self,
+        (layer, moment): (&Layer, Moment),
+        item: &Item,
+        detail: f64,
+        around: Around,
+        setting: Setting,
+    ) -> Option<Picture> {
+        let (plain, area) = self.plain(layer, moment, detail)?;
+        // On texels of its own, so it is the same picture whatever it was made from.
+        let (size, detail) = self.passes.fit(plain.covers(), detail);
+        let texture = self.passes.room(size);
+        self.passes.draw(shader!("copy"), &[], &[&plain.texture], Onto::Nothing, &texture);
+        texture.call(key_of(&("start", plain.texture.name(), size)));
+        let start = Picture { texture, detail, ..plain };
+        let around = Around { area, seen: None, ..around };
+        let mut part = |part| self.effects(layer, moment, start.clone(), around, part);
+        let (picture, whole) = (part(Part::Before(item.id)), part(Part::Whole(item.id)));
+        let sight = Sight { picture, whole, hair: None };
+        let asked = effects::asked(self.passes, self.eval, item, &sight, Setting { area, seen: None, ..setting });
+        let media = self.sources.media.as_ref();
+        let texture = self.films.hair(self.passes, media, (item.id, &asked.texture))?;
+        Some(Picture { texture, ..asked })
     }
 
     /// The effects with what is looked at after each of them. A blur at the end needs more than what is in the comp.

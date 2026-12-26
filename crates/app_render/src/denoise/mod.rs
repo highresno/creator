@@ -7,6 +7,7 @@ mod noise;
 
 use crate::compose::Stage;
 use crate::films::{Films, Frames, ROOM_ABOVE, STORED};
+use crate::graph::key_of;
 use crate::passes::{Onto, Passes, Shader, shader};
 use crate::picture::Picture;
 use crate::recorded::Texture;
@@ -109,18 +110,36 @@ impl Stage<'_> {
         let cleaning = Cleaning::of(&values)?;
         let comp = self.eval.project().comp(moment.comp)?;
         let frame = media.frame_at(layer.picture_time(moment.frame, comp.fps))?;
+        // A copy that was cleaned before and what is cleaned now are the same picture.
+        let how = [cleaning.strength, cleaning.color, cleaning.detail].map(f64::to_bits);
+        let name = key_of(&("clean", film.texture.name(), how, cleaning.frames));
+        if self.films.is_dry() {
+            let texture = self.passes.room(film.texture.size());
+            texture.call(name);
+            return Some(Picture { texture, ..film.clone() });
+        }
+        let made = self.cleaned_film((&media, frame), cleaning, film);
+        made.inspect(|picture| picture.texture.call(name))
+    }
+
+    fn cleaned_film(
+        &mut self,
+        (media, frame): (&Arc<MediaItem>, Frame),
+        cleaning: Cleaning,
+        film: &Picture,
+    ) -> Option<Picture> {
         let from = self.sources.media.as_ref();
         // When nothing moves there is time for the film itself. Until it is here he sees the next best.
-        let closely = self.is_still.then(|| self.clean_now((&media, frame, true), cleaning, film)).flatten();
+        let closely = self.is_still.then(|| self.clean_now((media, frame, true), cleaning, film)).flatten();
         if closely.is_some() {
             return closely;
         }
         if !from.is_strict()
-            && let Some(clean) = from.cleaned(&CleanAsk { item: &media, frame, cleaning })
+            && let Some(clean) = from.cleaned(&CleanAsk { item: media, frame, cleaning })
         {
-            return Some(self.films.clean_copy(self.passes, &media, &clean, film));
+            return Some(self.films.clean_copy(self.passes, media, &clean, film));
         }
-        self.clean_now((&media, frame, false), cleaning, film)
+        self.clean_now((media, frame, false), cleaning, film)
     }
 
     fn clean_now(

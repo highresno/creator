@@ -8,10 +8,11 @@ mod covers;
 mod numbers;
 
 use crate::engine::BEFORE_BESIDE;
+use crate::graph::key_of;
 use crate::passes::Passes;
 use crate::picture::Picture;
 use crate::{MediaPictures, RenderError};
-use app_project::{LayerId, MediaId, MediaItem, ScenePass};
+use app_project::{ItemId, LayerId, MediaId, MediaItem, ScenePass};
 use app_time::Frame;
 pub(crate) use card::STORED;
 use card::{FilmPass, Into};
@@ -60,6 +61,15 @@ struct Key {
     is_original: bool,
 }
 
+impl Key {
+    /// What the picture is called on the disk, however large it is here and whether it came from a light copy or not.
+    fn name(&self, item: &MediaItem) -> u64 {
+        let Self { path, frame, profile, is_soft, is_distance, is_stored, .. } = self;
+        let scene = item.scene.as_ref().map(|scene| format!("{scene:?}"));
+        key_of(&(("film", path, item.about.bytes, scene, frame), (profile, is_soft, is_distance, is_stored)))
+    }
+}
+
 struct Kept {
     picture: Picture,
     /// What it was made from. A light copy that has come, or a file that has changed, is another one.
@@ -94,6 +104,10 @@ pub(crate) struct Films {
     is_hdr: bool,
     /// Only small pictures for a list are made. They are not what the viewer showed last, and need no next frame.
     is_small: bool,
+    /// Nothing will be looked at, only what the pictures are called counts: films are not read.
+    is_dry: bool,
+    /// What a model has not made yet.
+    no_hair: Vec<(ItemId, u64)>,
     fault: Option<RenderError>,
     /// Files that the log has been told about.
     said: HashSet<String>,
@@ -110,7 +124,8 @@ struct Ahead {
 impl Films {
     pub fn begin(&mut self, is_hdr: bool, is_beside: bool) {
         (self.is_hdr, self.is_beside) = (is_hdr, is_beside);
-        self.is_small = false;
+        (self.is_small, self.is_dry) = (false, false);
+        self.no_hair.clear();
         self.wanted.clear();
         (self.is_waiting, self.has_hole) = (false, false);
         self.originals = 0;
@@ -123,8 +138,26 @@ impl Films {
         self.is_small = true;
     }
 
+    pub fn begin_dry(&mut self, is_hdr: bool) {
+        self.begin(is_hdr, false);
+        self.is_dry = true;
+    }
+
+    /// What a model has to make before this picture is as it should be. `None` = something else is not here yet either.
+    pub fn no_hair(&mut self) -> Option<Vec<(ItemId, u64)>> {
+        let left = std::mem::take(&mut self.no_hair);
+        (!self.is_waiting).then_some(left)
+    }
+
+    pub fn is_dry(&self) -> bool {
+        self.is_dry
+    }
+
     /// Now that all films in the picture are known, what they need next is fetched, the soonest first.
     pub fn end(&mut self, media: &dyn MediaPictures) {
+        if self.is_dry {
+            return self.covers.tidy();
+        }
         if !self.is_small {
             self.since_beside = if self.is_beside { 0 } else { self.since_beside.saturating_add(1) };
             if self.since_beside > BEFORE_BESIDE {
@@ -207,6 +240,12 @@ impl Films {
         };
         let place = (ask.layer, item.id, self.is_beside);
         let into = Into::Light { profile, is_soft, is_distance };
+        if self.is_dry {
+            let (texels, detail) = passes.fit(item.facts.size.map(f64::from), ask.detail);
+            let texture = passes.room(texels);
+            texture.call(key.name(item));
+            return Some(Picture::new(texture, [0.0; 2], detail));
+        }
         if media.is_light(item) && !self.is_small && !self.is_beside {
             let key = Key { is_original: true, ..key.clone() };
             if let Some(picture) = self.original(passes, media, ask, (&key, into)) {
@@ -289,6 +328,7 @@ impl Films {
         }
         let card = self.card.get_or_insert_with(|| FilmPass::new(&passes.gpu));
         let picture = card.draw(passes, source, ask.item.facts.size, ask.detail, into);
+        picture.texture.call(key.name(ask.item));
         let (source, used) = (Arc::downgrade(source), self.clock);
         self.kept.insert(key.clone(), Kept { picture: picture.clone(), source, used });
         picture

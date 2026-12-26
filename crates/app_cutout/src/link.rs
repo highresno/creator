@@ -3,6 +3,7 @@
 
 use crate::fault::CutoutFault;
 use crate::helper::{FLAG, LONGEST, Said, Told};
+use crate::matte::MatteLink;
 use crate::order::{Order, Plan};
 pub use crate::state::{CutoutState, Stage};
 use crate::state::{Known, State, Urgent};
@@ -49,10 +50,11 @@ impl CutoutSetup {
     }
 }
 
-type Listener = Arc<dyn Fn() + Send + Sync>;
+pub(crate) type Listener = Arc<dyn Fn() + Send + Sync>;
 
 pub struct CutoutLink {
     shared: Arc<Shared>,
+    mattes: Arc<MatteLink>,
     keeper: Option<JoinHandle<()>>,
 }
 
@@ -123,6 +125,7 @@ impl Shared {
 impl CutoutLink {
     pub fn start(setup: CutoutSetup) -> std::io::Result<Self> {
         std::fs::create_dir_all(&setup.folder)?;
+        let mattes = Arc::new(MatteLink::new(setup.clone()));
         let shared = Arc::new(Shared {
             state: Mutex::default(),
             changed: Condvar::new(),
@@ -133,12 +136,19 @@ impl CutoutLink {
         });
         let own = shared.clone();
         let keeper = std::thread::Builder::new().name("cutouts".to_owned()).spawn(move || keep(&own))?;
-        Ok(Self { shared, keeper: Some(keeper) })
+        Ok(Self { shared, mattes, keeper: Some(keeper) })
     }
 
     /// Called, from a thread of the link, each time a frame is here or something went wrong.
     pub fn on_arrival(&self, listener: impl Fn() + Send + Sync + 'static) {
-        self.shared.listeners.lock().unwrap_or_else(PoisonError::into_inner).push(Arc::new(listener));
+        let listener: Listener = Arc::new(listener);
+        self.mattes.on_arrival(listener.clone());
+        self.shared.listeners.lock().unwrap_or_else(PoisonError::into_inner).push(listener);
+    }
+
+    /// The edges of what is cut out in other ways.
+    pub fn mattes(&self) -> &Arc<MatteLink> {
+        &self.mattes
     }
 
     /// The cutouts of the project, and where he looks. `hold`: the card is needed for something else just now.
@@ -174,16 +184,19 @@ impl CutoutLink {
     }
 
     pub fn has_failed(&self) -> bool {
-        self.shared.lock().has_failed()
+        self.shared.lock().has_failed() || self.mattes.has_failed()
     }
 
     /// What went wrong since the last time, once for each.
     pub fn take_news(&self) -> Vec<CutoutFault> {
-        std::mem::take(&mut self.shared.lock().news)
+        let mut news = std::mem::take(&mut self.shared.lock().news);
+        news.extend(self.mattes.take_news());
+        news
     }
 
     /// Forgets what went wrong and tries again.
     pub fn retry(&self) {
+        self.mattes.retry();
         self.shared.lock().retry();
         self.shared.tell();
     }
@@ -195,6 +208,7 @@ impl CutoutLink {
 
     /// Whoever waits for a frame is told that it will not come.
     pub fn interrupt(&self) {
+        self.mattes.interrupt();
         self.shared.lock().interrupts += 1;
         self.shared.changed.notify_all();
     }
@@ -336,7 +350,12 @@ fn keep(shared: &Arc<Shared>) {
         if let Some(Some(job)) = &next
             && helper.is_none()
         {
-            match Helper::start(shared) {
+            let own = shared.clone();
+            let heard = move |said: Option<Said>| match said {
+                Some(said) => hear(&own, said),
+                None => own.wake(),
+            };
+            match Helper::start(&shared.setup, "frames", heard) {
                 Ok(new) => helper = Some(new),
                 Err(why) => {
                     shared.lock().failed(job.id, CutoutFault::Runtime(why));
@@ -438,7 +457,7 @@ fn copy(shared: &Shared, plan: &Plan, frame: i64) -> std::io::Result<()> {
     }
 }
 
-struct Helper {
+pub(crate) struct Helper {
     child: Child,
     /// `None` = it has been told that it is over.
     to: Option<ChildStdin>,
@@ -446,8 +465,13 @@ struct Helper {
 }
 
 impl Helper {
-    fn start(shared: &Arc<Shared>) -> Result<Self, String> {
-        let setup = &shared.setup;
+    /// `frames` = the folder in that of the setup where it puts what it makes. `hear` gets what it says, and at last
+    /// `None` when it is gone.
+    pub fn start(
+        setup: &CutoutSetup,
+        frames: &str,
+        hear: impl Fn(Option<Said>) + Send + 'static,
+    ) -> Result<Self, String> {
         let program = setup.program.as_ref().ok_or("there is no helper")?;
         let mut command = Command::new(program);
         command.arg(FLAG).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
@@ -464,16 +488,15 @@ impl Helper {
             end(&mut child);
             return Err("the helper can not be talked to".to_owned());
         };
-        let own = shared.clone();
         let heard = std::thread::Builder::new().name("cutout helper".to_owned()).spawn(move || {
             for line in BufReader::new(from).lines().map_while(Result::ok) {
                 match serde_json::from_str(&line) {
-                    Ok(said) => hear(&own, said),
+                    Ok(said) => hear(Some(said)),
                     // A library may write a line of its own.
                     Err(_) => log::info!("the cutout helper: {line}"),
                 }
             }
-            own.wake();
+            hear(None);
         });
         if let Err(why) = heard {
             end(&mut child);
@@ -481,7 +504,7 @@ impl Helper {
         }
         let mut helper = Self { child, to: Some(to), is_held: false };
         helper.tell(&Told::Places {
-            frames: setup.folder.join("frames"),
+            frames: setup.folder.join(frames),
             runtime: setup.runtime.clone().unwrap_or_else(|| setup.folder.join("runtime")),
             models: setup.models.clone().unwrap_or_else(|| setup.folder.join("models")),
             longest: setup.longest.unwrap_or(LONGEST),
@@ -489,7 +512,7 @@ impl Helper {
         Ok(helper)
     }
 
-    fn tell(&mut self, told: &Told) {
+    pub fn tell(&mut self, told: &Told) {
         let Ok(line) = serde_json::to_string(told) else { return };
         // When it is gone that is noticed soon.
         if let Some(to) = &mut self.to {
@@ -504,7 +527,7 @@ impl Helper {
         }
     }
 
-    fn is_gone(&mut self) -> bool {
+    pub fn is_gone(&mut self) -> bool {
         !matches!(self.child.try_wait(), Ok(None))
     }
 }

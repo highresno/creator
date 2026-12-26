@@ -3,6 +3,7 @@
 
 mod blending;
 mod clean_matte;
+mod clean_matte_model;
 mod colors;
 mod cutouts;
 mod denoise;

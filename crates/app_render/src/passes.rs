@@ -110,10 +110,10 @@ impl Passes {
         Arc::new(Texture::blank(size, format))
     }
 
-    /// Something that was drawn on the card by somebody else.
-    pub fn handed_in(&mut self, room: Arc<Room>) -> Arc<Texture> {
+    /// Something that was drawn on the card by somebody else. `name`: see [`Texture::name`].
+    pub fn handed_in(&mut self, room: Arc<Room>, name: u64) -> Arc<Texture> {
         self.handed_in += 1;
-        Arc::new(Texture::outside(room, self.handed_in))
+        Arc::new(Texture::outside(room, self.handed_in, name))
     }
 
     pub fn clear(&mut self, target: &Texture) {

@@ -1,8 +1,9 @@
 //! Between the engine and the window: asks for the picture that is needed now, and puts the finished one on screen.
 
+use crate::export::originals;
 use crate::thumbnails::Thumbnails;
 use app_commands::App;
-use app_cutout::{CutoutLink, WithCutouts};
+use app_cutout::{CutoutLink, MatteMaker, WithCutouts};
 use app_denoise::{CleanLink, CleanSetup, WithClean};
 use app_media::MediaPool;
 use app_panels::{ShownPicture, ShownPictures, WantedPicture};
@@ -57,6 +58,8 @@ pub struct EnginePicture {
     thumbnails: Thumbnails,
     /// Makes clean copies of films. `None` = they are cleaned when they are seen.
     clean: Option<Arc<CleanLink>>,
+    /// Finds edges with a model before they are seen.
+    mattes: Option<MatteMaker>,
     /// What those were made after last.
     told: Option<Told>,
     /// Where he is, and since when.
@@ -76,7 +79,7 @@ struct Place {
     newest: Option<Arc<Texture>>,
 }
 
-/// What the way to the clean copies was told last.
+/// What those who make things beforehand were told last.
 struct Told {
     project: Arc<Project>,
     at: Option<(CompId, Frame)>,
@@ -130,6 +133,7 @@ impl EnginePicture {
             reading: None,
             thumbnails,
             clean: None,
+            mattes: None,
             told: None,
             at: None,
             late_since: None,
@@ -155,6 +159,10 @@ impl EnginePicture {
             wake.request_repaint();
         });
         self.media = Arc::new(WithCutouts::new(self.media.clone(), link.clone()));
+        match MatteMaker::start(link.clone(), self.gpu()) {
+            Ok(maker) => self.mattes = Some(maker),
+            Err(why) => log::error!("no edges are made beforehand: {why}"),
+        }
     }
 
     /// From now on films that are cleaned have copies on the disk that are clean already, so that they can be played.
@@ -170,12 +178,16 @@ impl EnginePicture {
     }
 
     /// Once in each frame. `is_busy` = a film is being made, which needs the card more. So does what plays.
-    pub fn look_after_clean(&mut self, app: &App, is_busy: bool) {
-        let Some(link) = &self.clean else { return };
+    pub fn look_ahead(&mut self, app: &App, is_busy: bool) {
+        if self.clean.is_none() && self.mattes.is_none() {
+            return;
+        }
         // While he drags the project is not what it will be.
         if app.store.is_dragging() {
             self.told = None;
-            return link.hold();
+            self.clean.iter().for_each(|link| link.hold());
+            self.mattes.iter().for_each(MatteMaker::hold);
+            return;
         }
         let (project, round) = (app.store.project(), app.files.round());
         let at = app.session.comp.map(|comp| (comp, app.session.frame));
@@ -190,7 +202,13 @@ impl EnginePicture {
             Arc::ptr_eq(&told.project, project) && (told.hold, told.round) == (hold, round) && (hold || told.at == at)
         };
         if !self.told.as_ref().is_some_and(is_known) {
-            link.follow(project, at, hold, round);
+            if let Some(link) = &self.clean {
+                link.follow(project, at, hold, round);
+            }
+            if let Some(maker) = &self.mattes {
+                let (fonts, expressions) = (app.fonts.clone(), app.expressions.clone());
+                maker.follow((project, round), Sources { fonts, expressions, media: originals(app) }, at, hold);
+            }
             self.told = Some(Told { project: project.clone(), at, hold, round });
         }
     }

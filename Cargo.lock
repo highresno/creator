@@ -285,6 +285,7 @@ dependencies = [
  "app_media",
  "app_project",
  "app_render",
+ "app_text",
  "app_time",
  "app_update",
  "flate2",

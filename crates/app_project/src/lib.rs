@@ -39,7 +39,7 @@ pub use edit::{Between, CopyTo, Edit, Laid, Lands, SwapTo};
 pub use error::EditError;
 pub use eval::{Eval, Expressions, Fault, Memory, Moment, Outside, Runner, Values};
 pub use exposed::{CompInput, SOURCE_FILE};
-pub use film_use::FilmUse;
+pub use film_use::{FilmUse, used_of};
 pub use graph::{Graph, Link, Socket};
 pub use guide::{Axis, RulerGuide};
 pub use id::{
