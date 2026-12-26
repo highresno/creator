@@ -29,7 +29,9 @@ struct Corner {
 
 struct Ray {
     at: vec2f,
-    iris: array<vec2f, 3>,
+    // Not a list: DirectX can not write to a place in one that is only known while a loop runs.
+    iris: vec4f,
+    last: vec2f,
     glass: f32,
     light: f32,
 }
@@ -73,7 +75,7 @@ fn index_after(surface: i32, wave: f32) -> f32 {
 }
 
 fn follow(start: vec2f, wave: f32, front: i32, behind: i32) -> Ray {
-    var ray = Ray(vec2f(0.0), array<vec2f, 3>(), 0.0, 1.0);
+    var ray = Ray(vec2f(0.0), vec4f(0.0), vec2f(0.0), 0.0, 1.0);
     var p = vec3f(start, 0.0);
     var d = lens[0].xyz;
     let count = i32(lens[0].w);
@@ -102,7 +104,14 @@ fn follow(start: vec2f, wave: f32, front: i32, behind: i32) -> Ray {
         let glass = lens[SURFACES + u32(at) * 2u + 1u];
         p += d * ((surface.x - p.z) / d.z);
         if glass.w > 0.5 {
-            ray.iris[min(by_iris, 2u)] = p.xy / lens[1].y;
+            let place = p.xy / lens[1].y;
+            if by_iris == 0u {
+                ray.iris = vec4f(place, ray.iris.zw);
+            } else if by_iris == 1u {
+                ray.iris = vec4f(ray.iris.xy, place);
+            } else {
+                ray.last = place;
+            }
             by_iris += 1u;
             at += step;
             continue;
@@ -186,8 +195,8 @@ fn corner(@builtin(vertex_index) knot: u32, @builtin(instance_index) which: u32)
         let own = color.rgb * lens[4].rgb * tint;
         let given = dot(color.rgb, vec3f(1.0 / 3.0)) * dot(lens[4].rgb, vec3f(1.0 / 3.0)) * tint;
         made.light = mix(own, given, what.w) * ray.light * lens[2].y * what.z;
-        made.iris = vec4f(ray.iris[0], ray.iris[1]);
-        made.last = ray.iris[2];
+        made.iris = ray.iris;
+        made.last = ray.last;
         made.glass = vec3f(ray.glass, pressed * middle.z * middle.w, 0.0);
         at = ray.at;
     }
