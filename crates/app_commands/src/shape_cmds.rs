@@ -1,6 +1,6 @@
 //! What is done to picked shapes, on layers and in masks.
 
-use crate::drawing::is_outline;
+use crate::drawing::{Middle, is_outline};
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason};
 use app_path::{Form, Modifier, change_points, convert_to_path, reverse, set_closed, set_modifier};
@@ -111,7 +111,11 @@ impl App {
         let (gone, frame) = (ids(self, |_| true), self.session.frame);
         let list = self.holder().map(|h| self.shape_items(h).iter().map(|i| i.id).collect::<Vec<_>>());
         let things: Vec<Thing> = gone.iter().copied().map(Thing::Item).collect();
-        self.store.edit("shape.delete", self.place(), |e| e.remove(&things, frame))?;
+        let middles = Middle::of_shapes(self, &gone);
+        self.store.edit("shape.delete", self.place(), |e| {
+            e.remove(&things, frame)?;
+            middles.iter().try_for_each(|m| m.keep(e))
+        })?;
         let next = list.and_then(|list| {
             let at = list.iter().position(|s| gone.contains(s))?;
             let stays = |s: &&ItemId| !gone.contains(s);

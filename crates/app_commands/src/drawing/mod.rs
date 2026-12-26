@@ -10,6 +10,7 @@ mod held;
 mod holder;
 mod kinds;
 mod make;
+mod middle;
 mod pen;
 mod snap;
 mod text;
@@ -22,6 +23,7 @@ pub use kinds::{DrawnKind, drawings_on};
 pub(crate) use kinds::{add_drawn_on, fill_new_layer, place_of_strokes, use_drawn};
 pub(crate) use make::is_outline;
 pub use make::{Landed, Target};
+pub(crate) use middle::Middle;
 pub use snap::GuideLine;
 pub use text_box::{Edges, RangeHandle};
 
@@ -158,7 +160,7 @@ impl App {
         let kind = match self.session.view_tool {
             ViewTool::Select => match self.range_under(&pointer).and_then(|which| self.range_press(which)) {
                 Some(range) => Some(Kind::Range(Box::new(range))),
-                None => self.press_on_shape(&pointer).map(Kind::Direct),
+                None => self.press_on_shape(&pointer, under).map(Kind::Direct),
             },
             ViewTool::Direct => self.direct_press(&pointer, under)?.map(Kind::Direct),
             ViewTool::Pen => self.pen_press(&pointer)?.map(Kind::Pen),

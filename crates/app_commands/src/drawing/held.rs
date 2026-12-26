@@ -1,6 +1,7 @@
 //! The handles, and G, S and R, on picked shapes and on picked points: the same as on layers.
 
 use super::direct::{Start, put_path, start};
+use super::{Middle, ToolShape};
 use crate::holding::{Change, Held, Put};
 use crate::places::{around, follows};
 use crate::{App, ViewTool, Way};
@@ -94,17 +95,49 @@ impl App {
     /// What the handles are on: picked points or shapes, else the picked layers. While he draws there are none.
     pub fn held(&self) -> Option<Held> {
         match self.session.view_tool {
-            ViewTool::Select => self.held_shapes().or_else(|| self.held_layers()),
+            ViewTool::Select if self.has_drawings() => self.held_layers(),
+            ViewTool::Select => self.held_drawing().or_else(|| self.held_shapes()).or_else(|| self.held_layers()),
             ViewTool::Direct => self.held_points().or_else(|| self.held_shapes()).or_else(|| self.held_layers()),
-            _ => self.held_layers(),
+            _ => self.held_drawing().or_else(|| self.held_layers()),
         }
+    }
+
+    /// A vector layer is open and others are picked with it: what he does then is done to layers, never to shapes.
+    pub(super) fn has_drawings(&self) -> bool {
+        matches!(self.holder(), Some(Thing::Layer(_))) && self.targets().len() > 1
+    }
+
+    /// With Selection a drag on a shape of the open layer moves layers: only one or some of several shapes go by themselves.
+    pub(super) fn moves_layers(&self) -> bool {
+        let Some(holder) = self.holder() else { return false };
+        let (all, picked) = (self.shape_items(holder).len(), self.picked_shapes(holder).len());
+        self.has_drawings() || all == 1 || picked == 0 || picked == all
+    }
+
+    /// A vector layer that has one shape, or of which all are picked. Then he means the layer: it is moved and turned,
+    /// so its anchor comes along. It is the shapes that grow, around that anchor, for then the stroke stays as wide.
+    fn held_drawing(&self) -> Option<Held> {
+        let holder = self.holder().filter(|h| matches!(h, Thing::Layer(_)) && !self.has_drawings())?;
+        let all: Vec<_> = self.shape_items(holder).iter().map(|s| s.id).collect();
+        (all.len() == 1 || (!all.is_empty() && self.picked_shapes(holder).len() == all.len())).then_some(())?;
+        let layer = self.held_layers()?;
+        let (whole, own) = self.around_shapes(holder, &self.tool_shapes(holder), Some(layer.anchor))?;
+        let (grow, others) = (self.put_shapes(holder, &all, layer.anchor, own.scale), Rc::clone(&layer.put));
+        let put: Put = Rc::new(move |e, change| match change {
+            Change::Grow(_) | Change::GrowTo(_, None | Some(Way::X | Way::Y)) => grow(e, change),
+            _ => others(e, change),
+        });
+        let shapes = self.held_around(whole, own, put)?;
+        let Held { bounds, matrix, axes, anchor, scale, put, .. } = shapes;
+        Some(Held { bounds, matrix, axes, anchor, scale, put, ..layer })
     }
 
     /// Around what is picked of a picked layer: its picked shapes, or all of it.
     pub fn picked_outline(&self, layer: LayerId) -> Option<Vec<Point>> {
         // Shapes are only picked in one layer. Whether it is this one is known at once, what is picked of them is not.
-        let is_holder = self.holder() == Some(Thing::Layer(layer));
-        let shapes = is_holder.then(|| self.held_shapes()).flatten().filter(|h| h.has_box);
+        let is_holder = self.holder() == Some(Thing::Layer(layer)) && !self.has_drawings();
+        let held = || self.held_drawing().or_else(|| self.held_shapes());
+        let shapes = is_holder.then(held).flatten().filter(|h| h.has_box);
         shapes.map(|h| h.corners().to_vec()).or_else(|| self.layer_outline(layer))
     }
 
@@ -121,27 +154,40 @@ impl App {
         let holder = self.holder()?;
         let picked = self.picked_shapes(holder);
         let shapes: Vec<_> = self.tool_shapes(holder).into_iter().filter(|s| picked.contains(&s.id())).collect();
+        let (whole, own) = self.around_shapes(holder, &shapes, None)?;
+        let put = self.put_shapes(holder, &picked, own.spot, own.scale);
+        self.held_around(whole, own, put)
+    }
+
+    /// The box of these shapes, and what it stands around: `anchor`, in pixels of the layer, else their own middle. One
+    /// alone has the box along its own sides.
+    fn around_shapes(&self, holder: Thing, shapes: &[ToolShape], anchor: Option<Point>) -> Option<(Rect, Around)> {
         let place = self.holder_matrix(holder);
-        let put = |around: Point, now: Point| self.put_shapes(holder, around, now);
         let bounds = |path: &app_project::content::Path, by: Affine| outline_bounds(&(by * outline(path)));
-        if let [shape] = &shapes[..] {
+        if let [shape] = shapes {
             let (seen, written) = (&shape.values, self.eval());
             let now = self.now()?;
             let number = |param| written.value(&Address::new(Thing::Item(seen.item), param), now);
             let scale = number("scale").and_then(|v| v.pair()).unwrap_or([100.0; 2]);
             let turn = number("rotation").and_then(|v| v.number()).unwrap_or(0.0);
-            let at = seen.position;
-            let axes = place.after(&Mat3::moved(at)).after(&Mat3::rotated(turn));
-            let own = Around { matrix: shape.to_comp, axes, anchor: [0.0; 2], scale, turn };
-            return self.held_around(bounds(&seen.path, Affine::IDENTITY)?, own, put(at, scale));
+            let spot = anchor.unwrap_or(seen.position);
+            let axes = place.after(&Mat3::moved(spot)).after(&Mat3::rotated(turn));
+            // One without any size has no place in it for the anchor.
+            let is_whole = anchor.is_some() && seen.place.determinant().abs() > 1e-12;
+            let own =
+                if is_whole { seen.place.inverse() * kurbo::Point::new(spot[0], spot[1]) } else { kurbo::Point::ZERO };
+            let own = Around { matrix: shape.to_comp, axes, anchor: [own.x, own.y], spot, scale, turn };
+            return Some((bounds(&seen.path, Affine::IDENTITY)?, own));
         }
         let boxes = shapes.iter().filter_map(|s| bounds(&s.values.path, s.values.place));
-        let (whole, own) = in_middle(boxes.reduce(|a, b| a.union(b))?, &place);
-        self.held_around(whole, own.0, put(own.1, [100.0; 2]))
+        let whole = boxes.reduce(|a, b| a.union(b))?;
+        let Some(spot) = anchor else { return Some(in_middle(whole, &place)) };
+        let axes = place.after(&Mat3::moved(spot));
+        Some((whole, Around { matrix: place, axes, anchor: spot, spot, scale: [100.0; 2], turn: 0.0 }))
     }
 
-    /// Changes all the picked shapes, with what else is picked in there.
-    fn put_shapes(&self, holder: Thing, around: Point, now: Point) -> Put {
+    /// Changes these shapes of it, `around` a spot on the layer.
+    fn put_shapes(&self, holder: Thing, shapes: &[ItemId], around: Point, now: Point) -> Put {
         let (project, place) = (self.store.project(), self.holder_matrix(holder));
         let (frame, auto) = (self.session.frame, self.session.auto_key);
         let was = |shape: ItemId| {
@@ -156,20 +202,19 @@ impl App {
                 turn: value("rotation").and_then(|v| v.number()).unwrap_or(0.0),
             })
         };
-        let all: Vec<Was> = self.picked_shapes(holder).into_iter().filter_map(was).collect();
+        let all: Vec<Was> = shapes.iter().copied().filter_map(was).collect();
+        let middle = Middle::of(self, holder);
         Rc::new(move |e, change| {
             let step = Step::of(change, around, now, &place);
-            all.iter().try_for_each(|was| was.put(e, &step, frame, auto))
+            all.iter().try_for_each(|was| was.put(e, &step, frame, auto))?;
+            middle.iter().try_for_each(|m| m.keep(e))
         })
     }
 
     /// What moves the picked shapes, and what of them catches on lines: the sides and the middle of the box around them.
     pub(super) fn shapes_to_move(&self, holder: Thing) -> (Put, [Vec<f64>; 2]) {
-        let sides = self
-            .held_shapes()
-            .and_then(|h| around(h.corners()))
-            .map(|[x0, y0, x1, y1]| [vec![x0, f64::midpoint(x0, x1), x1], vec![y0, f64::midpoint(y0, y1), y1]]);
-        (self.put_shapes(holder, [0.0; 2], [100.0; 2]), sides.unwrap_or_default())
+        let sides = self.held_shapes().map(|h| sides_of(h.corners()));
+        (self.put_shapes(holder, &self.picked_shapes(holder), [0.0; 2], [100.0; 2]), sides.unwrap_or_default())
     }
 
     /// Picked points, when there is more than one: a single one is only moved.
@@ -187,7 +232,8 @@ impl App {
         let (first, _) = spots.split_first().filter(|(_, more)| !more.is_empty())?;
         let whole = spots.iter().fold(Rect::from_points(*first, *first), |all, spot| all.union_pt(*spot));
         let place = self.holder_matrix(holder);
-        let (whole, (own, middle)) = in_middle(whole, &place);
+        let (whole, own) = in_middle(whole, &place);
+        let middle = own.spot;
         let (frame, code) = ((self.session.frame, self.session.auto_key), self.code());
         let put = move |e: &mut Edit<'_>, change: Change| {
             let by = Step::of(change, middle, [100.0; 2], &place).matrix();
@@ -215,10 +261,17 @@ impl App {
             scale: own.scale,
             turn: own.turn,
             has_anchor: false,
+            is_mirrored: own.axes.is_mirrored(),
             deep: None,
             put,
         })
     }
+}
+
+/// The sides and the middle of the box around these corners, across and down.
+pub(super) fn sides_of(corners: [Point; 4]) -> [Vec<f64>; 2] {
+    let sides = |[x0, y0, x1, y1]: [f64; 4]| [vec![x0, f64::midpoint(x0, x1), x1], vec![y0, f64::midpoint(y0, y1), y1]];
+    around(corners).map(sides).unwrap_or_default()
 }
 
 /// What a box of handles stands around, as `Held` has it.
@@ -226,14 +279,16 @@ struct Around {
     matrix: Mat3,
     axes: Mat3,
     anchor: Point,
+    /// The same spot, in pixels of the layer.
+    spot: Point,
     scale: Point,
     turn: f64,
 }
 
 /// Several things have one box around them all, which is grown and turned around its middle.
-fn in_middle(whole: Rect, place: &Mat3) -> (Rect, (Around, Point)) {
+fn in_middle(whole: Rect, place: &Mat3) -> (Rect, Around) {
     let middle = [whole.center().x, whole.center().y];
     let matrix = place.after(&Mat3::moved(middle));
-    let own = Around { matrix, axes: matrix, anchor: [0.0; 2], scale: [100.0; 2], turn: 0.0 };
-    (whole - whole.center().to_vec2(), (own, middle))
+    let own = Around { matrix, axes: matrix, anchor: [0.0; 2], spot: middle, scale: [100.0; 2], turn: 0.0 };
+    (whole - whole.center().to_vec2(), own)
 }

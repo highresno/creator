@@ -416,6 +416,8 @@ impl Viewer {
     }
 
     fn take_hold(&mut self, desk: &mut Desk, stage: &Stage, (kind, held): (Kind, Held), by_key: bool, at: Pos2) {
+        // The anchor is that of the layer, also when the handles are on its shape.
+        let held = desk.app.held_layers().filter(|_| kind == Kind::Anchor).unwrap_or(held);
         let action = Action::new(kind, by_key, held, stage.to_comp(at));
         // At once, so that every command waits until it is over.
         let begun = desk.app.store.begin_drag(action.step(), desk.app.place());
@@ -478,7 +480,9 @@ impl Viewer {
 
     /// Everything about the layers that lies over the picture.
     fn marks(&self, ui: &Ui, app: &App, stage: &Stage, response: &Response, hot: Option<Kind>) {
-        let (painter, held) = (ui.painter(), app.held().filter(|h| has_gizmo(app, h)));
+        let is_anchor = self.action.as_ref().is_some_and(|a| a.kind == Kind::Anchor);
+        let held = if is_anchor { app.held_layers() } else { app.held() };
+        let (painter, held) = (ui.painter(), held.filter(|h| has_gizmo(app, h)));
         let is_bare = app.is_stroke_dragged();
         let held = held.filter(|_| !is_bare);
         let Some(comp) = app.comp() else { return };

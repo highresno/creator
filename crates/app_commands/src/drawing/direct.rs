@@ -1,6 +1,7 @@
 //! Picking and dragging what is there already: whole shapes with Selection; points, handles, sides and the ends of
 //! gradients with Direct selection.
 
+use super::held::sides_of;
 use super::make::is_outline;
 use super::snap::{caught, snapped};
 use super::{DragView, GuideLine, LINE_REACH, POINT_REACH, Pointer, SIDE_REACH, ToolShape, eighths, one_way};
@@ -11,10 +12,11 @@ use app_path::{
     Near, Part, PointAt, bend, convert_to_path, flip, is_corner, is_smooth, move_points, nearest, point_at, set_handle,
 };
 use app_project::content::Path;
-use app_project::{Address, Edit, EditError, Expressions, ItemId, LayerId, Thing, Value};
+use app_project::{Address, Edit, EditError, Expressions, ItemId, LayerId, LayerKind, Thing, Value};
 use app_time::Frame;
 use kurbo::Affine;
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 use std::sync::Arc;
 
 type Points = BTreeMap<ItemId, BTreeSet<PointAt>>;
@@ -27,13 +29,19 @@ pub(super) struct Start {
     inverse: Mat3,
 }
 
+/// Let go without moving: only this one stays picked.
+pub(super) enum Tap {
+    Shape(ItemId),
+    Layer(LayerId),
+}
+
 pub(super) enum DirectDrag {
     Shapes {
         put: Put,
         /// What of them catches with Ctrl, in the comp.
         sides: [Vec<f64>; 2],
-        /// Let go without moving: only this one stays picked.
-        tap: Option<ItemId>,
+        tap: Option<Tap>,
+        step: &'static str,
     },
     Points {
         starts: Vec<(Start, BTreeSet<PointAt>)>,
@@ -194,26 +202,51 @@ impl App {
         Some(GradientLine { colors, ends: ENDS.map(|end| to_comp.point(values.pair(end).map(|n| n / 100.0))), to_comp })
     }
 
-    /// Selection on a shape of the open layer or mask: a click picks it, a drag moves all that are picked.
-    pub(super) fn press_on_shape(&mut self, pointer: &Pointer) -> Option<DirectDrag> {
-        let (holder, shape) = (self.holder()?, self.shape_under(pointer)?);
+    /// Selection on a shape of the open layer or mask: a click picks it, a drag moves what the handles are around. That
+    /// is the shapes that are picked, or the layer when none or all of them are. `under` = the layer there.
+    pub(super) fn press_on_shape(&mut self, pointer: &Pointer, under: Option<LayerId>) -> Option<DirectDrag> {
         let adds = pointer.held.shift || pointer.held.ctrl;
+        if self.has_drawings() && !adds {
+            return self.press_on_drawings(pointer, under);
+        }
+        let (holder, shape) = (self.holder()?, self.shape_under(pointer)?);
         let was = self.picked_shapes(holder);
-        if adds || !was.contains(&shape) {
+        let count = self.shape_items(holder).len();
+        // None of several is picked: he drags the layer, and only a click goes into it.
+        let is_whole = matches!(holder, Thing::Layer(_)) && was.is_empty() && count > 1 && !adds;
+        if !is_whole && (adds || !was.contains(&shape)) {
             self.pick_shape(holder, shape, adds);
         }
         if adds && was.contains(&shape) {
             return None;
         }
-        let tap = (!adds && was.len() > 1 && was.contains(&shape)).then_some(shape);
-        self.drag_shapes(holder, tap)
+        let is_one_of_many = !adds && was.len() > 1 && was.contains(&shape);
+        self.drag_held(holder, (is_whole || is_one_of_many).then_some(Tap::Shape(shape)))
     }
 
-    fn drag_shapes(&mut self, holder: Thing, tap: Option<ItemId>) -> Option<DirectDrag> {
+    /// Several layers are picked, and he presses on one that is drawn: they all go along.
+    fn press_on_drawings(&mut self, pointer: &Pointer, under: Option<LayerId>) -> Option<DirectDrag> {
+        let project = self.store.project();
+        let is_drawn = |l: &LayerId| project.layer(*l).is_some_and(|l| l.kind == LayerKind::Vector);
+        let open = || self.open_layer().filter(|_| self.shape_under(pointer).is_some());
+        let layer = under.filter(|l| self.is_target(*l) && is_drawn(l)).or_else(open)?;
+        self.drag_held(Thing::Layer(layer), Some(Tap::Layer(layer)))
+    }
+
+    fn drag_held(&mut self, holder: Thing, tap: Option<Tap>) -> Option<DirectDrag> {
+        self.session.last_shape = self.picked_shapes(holder).last().copied().or(self.session.last_shape);
+        // In a mask, or some of the shapes of a layer: they are what is held.
+        let is_layer = matches!(holder, Thing::Layer(_)) && self.moves_layers();
+        let Some(held) = self.held().filter(|_| is_layer) else { return self.drag_shapes(holder, tap) };
+        let step = crate::Operation::Move.step();
+        Some(DirectDrag::Shapes { put: Rc::clone(&held.put), sides: sides_of(held.corners()), tap, step })
+    }
+
+    fn drag_shapes(&mut self, holder: Thing, tap: Option<Tap>) -> Option<DirectDrag> {
         let picked = self.picked_shapes(holder);
         self.session.last_shape = picked.last().copied().or(self.session.last_shape);
         let (put, sides) = self.shapes_to_move(holder);
-        Some(DirectDrag::Shapes { put, sides, tap })
+        Some(DirectDrag::Shapes { put, sides, tap, step: "shape.move" })
     }
 
     pub(super) fn direct_press(
@@ -388,7 +421,7 @@ pub(super) fn path_point(shape: &ToolShape, at: PointAt) -> Option<&app_project:
 impl DirectDrag {
     fn step(&self) -> &'static str {
         match self {
-            Self::Shapes { .. } => "shape.move",
+            Self::Shapes { step, .. } => step,
             Self::Points { .. } => "shape.move_points",
             Self::Handle { .. } | Self::Corner { .. } => "shape.handle",
             Self::Side { .. } => "shape.side",
@@ -468,7 +501,8 @@ impl DirectDrag {
         }
         match self {
             _ if moved => {}
-            Self::Shapes { tap: Some(shape), .. } => app.pick_shapes([shape]),
+            Self::Shapes { tap: Some(Tap::Shape(shape)), .. } => app.pick_shapes([shape]),
+            Self::Shapes { tap: Some(Tap::Layer(layer)), .. } => app.pick_one(Some(layer), false),
             Self::Points { tap, .. } => app.session.points = tap,
             Self::Corner { start, at } => return app.flip_point(start.shape, at),
             Self::Side { .. } => app.session.points.clear(),

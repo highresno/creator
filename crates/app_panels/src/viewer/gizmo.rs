@@ -308,7 +308,7 @@ impl Gizmo<'_> {
         let from = (self.stage.to_screen(action.from) - center).angle().to_degrees();
         let (now, was) = (turned(self.held, action.axis), turned(&action.held, action.axis));
         // Seen from behind it goes the other way round.
-        let is_other = action.held.axes.is_mirrored() && !matches!(action.axis, Some(Way::X | Way::Y));
+        let is_other = action.held.is_mirrored && !matches!(action.axis, Some(Way::X | Way::Y));
         let to = from + if is_other { was - now } else { now - was } as f32;
         let round = arc(center, SWEEP, [from, from + (to - from).clamp(-360.0, 360.0)]);
         // Thin slices: a whole pie can be hollow, and that shape can not be filled in one go.
@@ -516,7 +516,20 @@ mod tests {
         let axes = Mat3::moved([400.0, 350.0]);
         let layer = super::super::transform::tests::a_layer();
         let (anchor, scale, turn) = ([100.0, 50.0], [100.0; 2], 0.0);
-        Held { layer, axes, bounds, matrix, anchor, scale, turn, has_anchor: true, has_box: true, deep: None, put }
+        Held {
+            layer,
+            axes,
+            bounds,
+            matrix,
+            anchor,
+            scale,
+            turn,
+            has_anchor: true,
+            is_mirrored: false,
+            has_box: true,
+            deep: None,
+            put,
+        }
     }
 
     #[test]

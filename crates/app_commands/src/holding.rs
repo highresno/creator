@@ -77,6 +77,8 @@ pub struct Held {
     pub turn: f64,
     /// Things without an anchor of their own turn around their middle.
     pub has_anchor: bool,
+    /// In a mirrored parent, and seen from behind, it turns the other way.
+    pub is_mirrored: bool,
     /// How it stands in space. `None` = it is flat.
     pub deep: Option<Deep>,
     /// The name of the step for undo, without what is done: `step.<name>_move`.
@@ -258,6 +260,7 @@ impl App {
             has_box: self.layer_corners(lead).is_some(),
             matrix: self.seen_matrix(lead)?,
             axes,
+            is_mirrored: axes.is_mirrored(),
             layer: lead,
             anchor: own.seen.anchor,
             scale: own.seen.scale,
@@ -404,6 +407,18 @@ impl Start {
         }
         let to = [0, 1].map(|i| self.written.anchor[i] + more[i] + shift[i]);
         e.change_value(&at, frame, &Value::Pair(to), auto)
+    }
+
+    /// The anchor goes to a spot in the layer without anything being seen of it. Only for a layer without keys.
+    pub(crate) fn anchor_to(&self, e: &mut Edit<'_>, to: Point) -> Result<(), EditError> {
+        let at = Address::layer(self.layer, "anchor");
+        let Some([x, y]) = e.project().prop(&at).and_then(|p| p.base.pair()) else { return Ok(()) };
+        let by = [to[0] - x, to[1] - y];
+        if by[0].hypot(by[1]) < 1e-6 {
+            return Ok(());
+        }
+        e.change_value(&at, Frame(0), &Value::Pair(to), false)?;
+        self.moves_always(e, [by[0], by[1], 0.0], Frame(0))
     }
 
     fn set(&self, e: &mut Edit<'_>, param: &str, value: &Value, how: (Frame, bool)) -> Result<(), EditError> {

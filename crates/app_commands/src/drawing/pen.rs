@@ -2,7 +2,7 @@
 //! What a press makes and the handles pulled out of it are one step.
 
 use super::make::{Drawing, Landed};
-use super::{POINT_REACH, Pointer, ToolShape, eighths};
+use super::{Middle, POINT_REACH, Pointer, ToolShape, eighths};
 use crate::App;
 use app_geom::{Mat3, Point};
 use app_path::{Form, NewShape, Part, PointAt, center_path, change_points, nearest, reverse, set_handle};
@@ -23,6 +23,8 @@ pub(super) struct PenDrag {
     /// The point in the comp, and from there to the shape.
     spot: Point,
     inverse: Mat3,
+    /// Of the layer of the line that grows.
+    middle: Option<Middle>,
 }
 
 enum What {
@@ -120,7 +122,7 @@ impl App {
             let inverse = self.target_matrix(target).inverse().unwrap_or(Mat3::IDENTITY);
             let spot = self.snap_point(pointer, &mut Vec::new());
             let what = What::New { drawing: self.drawing_on(target), at: inverse.point(spot), look: self.last_look() };
-            Some(PenDrag { what, spot, inverse })
+            Some(PenDrag { what, spot, inverse, middle: None })
         };
         let Some(mut drag) = drag else { return Ok(None) };
         if matches!(drag.what, What::New { .. }) {
@@ -152,7 +154,8 @@ impl App {
         let (last, id) = (last_of(shape)?, shape.id());
         let first = PointAt { point: 0, ..last };
         let inverse = shape.to_comp.inverse()?;
-        let drag = |what, spot| PenDrag { what, spot, inverse };
+        let middle = || Middle::of(self, self.store.project().holder(id)?);
+        let drag = |what, spot| PenDrag { what, spot, inverse, middle: middle() };
         if last.point > 0 && pointer.is_near(spot(shape, first), POINT_REACH) {
             return Some(drag(What::Close { shape: id, first }, spot(shape, first)));
         }
@@ -244,7 +247,7 @@ impl PenDrag {
                     }
                     pulled(&path, *new, pull)
                 };
-                change(e, *shape, code, add)
+                change(e, *shape, code, self.middle.as_ref(), add)
             }
             What::Close { shape, first } => {
                 let close = |path: &Path| {
@@ -258,7 +261,7 @@ impl PenDrag {
                         None => path,
                     }
                 };
-                change(e, *shape, code, close)
+                change(e, *shape, code, self.middle.as_ref(), close)
             }
             What::Again { shape, path, last } => {
                 let path = set_handle(path, *last, Part::After, [0.0; 2], false);
@@ -284,11 +287,13 @@ fn change(
     e: &mut Edit<'_>,
     shape: ItemId,
     code: Option<&dyn Expressions>,
+    middle: Option<&Middle>,
     change: impl Fn(&Path) -> Path,
 ) -> Result<Landed, EditError> {
     change_points(e, shape, code, change)?;
     center_path(e, shape)?;
     center_own_layer(e, shape)?;
+    middle.map_or(Ok(()), |m| m.keep(e))?;
     Ok(Landed::default())
 }
 

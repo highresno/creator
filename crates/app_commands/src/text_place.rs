@@ -1,6 +1,7 @@
 //! Where a text stands when it becomes larger or smaller: it grows out from its middle for as long as the anchor is
 //! there, and it does not move when it gets a box or loses it.
 
+use crate::drawing::Middle;
 use crate::places::follows;
 use crate::{App, holding::Start};
 use app_project::{Address, Edit, EditError, Eval, LayerId, LayerKind, Moment, Project, Thing, Value, schema};
@@ -18,11 +19,20 @@ pub(crate) enum Stays {
     /// It is the anchor: the layer is seen where it was.
     InPlace(Box<Start>),
     Text(TextPlace),
+    /// It says where a shape is, and the anchor of the layer is in the middle of them all.
+    Around(Middle),
 }
 
 impl Stays {
     pub fn of(app: &App, at: &Address) -> Self {
-        let Thing::Layer(layer) = at.owner else { return Self::Free };
+        let layer = match at.owner {
+            Thing::Layer(layer) => layer,
+            Thing::Item(shape) if Middle::depends_on(at.param.as_str()) => {
+                let middle = app.store.project().holder(shape).and_then(|h| Middle::of(app, h));
+                return middle.map_or(Self::Free, Self::Around);
+            }
+            _ => return Self::Free,
+        };
         if matches!(at.param.as_str(), "anchor" | "anchor_z") {
             return app.start(layer, &[]).map_or(Self::Free, |start| Self::InPlace(Box::new(start)));
         }
