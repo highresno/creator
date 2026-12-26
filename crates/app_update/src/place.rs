@@ -2,6 +2,7 @@
 //! is closed: puts the new one in place, starts it, and waits for it to say that it is up. If it never does, the old
 //! one is put back and started.
 
+use crate::before;
 use crate::state::State;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
@@ -39,9 +40,10 @@ pub fn is_up() {
     }
 }
 
-/// Starts the copy that does the rest. The app must close now.
-pub(crate) fn hand_over(program: &Path) -> io::Result<()> {
+/// Starts the copy that does the rest. The app must close now. `his_work` = the files a new version may write to.
+pub(crate) fn hand_over(program: &Path, his_work: &[PathBuf]) -> io::Result<()> {
     let folder = folder_of(program);
+    before::tell(&folder, his_work);
     let old = folder.join("previous.exe");
     fs::copy(program, &old)?;
     Command::new(&old).arg(FINISH).arg(program).spawn().map(drop)
@@ -69,6 +71,11 @@ fn change(program: &Path, old: &Path, time: Duration) {
     if let Err(why) = &placed {
         log::error!("the new version could not be put in place: {why}");
     }
+    // Not before the old one has let go of its file: it writes his work down on the way out.
+    let copies = placed.is_ok().then(|| before::copy(&folder));
+    if let Some(Err(why)) = &copies {
+        log::error!("his work could not be copied before the update: {why}");
+    }
     let up = placed.is_ok() && comes_up(program, &folder, time);
     // Read now: the new one may have written in it as well.
     let mut state = State::read(&folder);
@@ -77,6 +84,11 @@ fn change(program: &Path, old: &Path, time: Duration) {
     } else if placed.is_ok() {
         state.did_not_come_up();
         let _ = again_and_again(|| put(old, program));
+        if let Some(Ok(copies)) = &copies
+            && let Err(why) = before::put_back(copies)
+        {
+            log::error!("his work as it was could not be put back: {why}");
+        }
     } else {
         state.was_not_placed();
     }
@@ -153,15 +165,20 @@ mod tests {
         script(&program, &says("old"));
         fs::copy(&program, &old).unwrap();
         if !next.is_empty() {
-            script(&waiting(&updates), &format!("{}\n{next}", says("new")));
+            let writes = "echo new | tr -d '\\n' > \"$(dirname \"$0\")/work\"";
+            script(&waiting(&updates), &format!("{}\n{writes}\n{next}", says("new")));
         }
         let entry = Entry { commit: "c2".into(), channel: Channel::Experimental, at: 1, words: vec!["new".into()] };
         State { coming: Some(entry), ..State::default() }.write(&updates);
+        fs::write(folder.join("work"), "old").unwrap();
+        before::tell(&updates, &[folder.join("work")]);
         change(&program, &old, Duration::from_secs(1));
         // The last one that was started may still be writing.
         std::thread::sleep(Duration::from_millis(300));
         let ran = fs::read_to_string(folder.join("ran")).unwrap_or_default().replace('\n', " ");
         let state = State::read(&updates);
+        let work = fs::read_to_string(folder.join("work")).unwrap();
+        assert_eq!(work, if state.history.is_empty() { "old" } else { "new" }, "his work goes with the version");
         fs::remove_dir_all(&folder).unwrap();
         (state, ran)
     }

@@ -95,7 +95,9 @@ pub fn keys_go_through_the_list(files: &[File]) -> Vec<Problem> {
 /// Whatever is written in a panel and is not a code name is something Magnus would see.
 pub fn words_come_from_the_table(files: &[File]) -> Vec<Problem> {
     let mut out = Vec::new();
-    for file in files.iter().filter(|f| in_ui(f) && !f.path.starts_with(KEYS) && !is_for_an_ai(f)) {
+    for file in
+        files.iter().filter(|f| in_ui(f) && !f.path.starts_with(KEYS) && !is_for_an_ai(f) && f.path != HOW_IT_WAS_BUILT)
+    {
         let never_seen = |l: &str| ["log::", "include_", "env::var", "Program::new("].iter().any(|w| l.contains(w));
         for (i, line) in file.app_lines().filter(|(_, l)| !never_seen(l)) {
             for text in line.split('"').skip(1).step_by(2).filter(|t| !is_code(t)) {
@@ -122,6 +124,9 @@ const FROM_OUTSIDE: [&str; 9] = [
 
 /// What is said to an AI and to other programs. He never sees it: what he sees is still in the table.
 const FOR_AN_AI: [&str; 4] = ["crates/app_ai/", "crates/app_bridge/", "crates/app_line/", "crates/video_app/src/ai/"];
+
+/// The names of what a build is told, in capitals as the system has them.
+const HOW_IT_WAS_BUILT: &str = "crates/video_app/src/this_build.rs";
 
 fn is_for_an_ai(file: &File) -> bool {
     FOR_AN_AI.iter().any(|folder| file.path.starts_with(folder))

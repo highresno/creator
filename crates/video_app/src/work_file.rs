@@ -152,6 +152,11 @@ impl WorkFile {
         self.file.as_deref()
     }
 
+    /// The app's own folder.
+    pub fn own_folder(&self) -> &Path {
+        &self.folder
+    }
+
     /// Where dialogs for projects open.
     pub fn projects_folder(&self) -> PathBuf {
         let beside = self.file.as_deref().and_then(Path::parent);
@@ -471,17 +476,7 @@ fn read_last(folder: &Path, last: &Path, news: &mut Vec<&'static str>) -> Option
 /// belong to his file any more, so the copy never writes there.
 pub fn take_work_along(from: &Path, to: &Path) {
     let last = last(to);
-    let open = |file: PathBuf| match app_format::open(&file) {
-        Ok(work) => Some(work),
-        Err(why) => {
-            log::error!("{} does not come along: {why}", file.display());
-            None
-        }
-    };
-    let begun = fs::read_dir(from.join("autosave")).into_iter().flatten().filter_map(|e| Some(e.ok()?.path()));
-    let begun = begun.filter(|file| file.extension().is_some_and(|e| e == EXTENSION));
-    let works = last.exists().then(|| last.clone()).into_iter().chain(begun).filter_map(open);
-    let Some(work) = works.max_by_key(|w| w.about.number) else {
+    let Some(work) = newest(&last, &from.join("autosave")) else {
         let _ = fs::remove_file(last);
         return;
     };
@@ -489,6 +484,25 @@ pub fn take_work_along(from: &Path, to: &Path) {
         log::error!("the work in the copy could not be set free: {why}");
         let _ = fs::remove_file(last);
     }
+}
+
+/// The work in an app's folder, also when it has not been closed. Nothing there is touched.
+pub fn newest_work(folder: &Path) -> Option<Opened> {
+    newest(&last(folder), &folder.join("autosave"))
+}
+
+fn newest(last: &Path, autosaves: &Path) -> Option<Opened> {
+    let open = |file: PathBuf| match app_format::open(&file) {
+        Ok(work) => Some(work),
+        Err(why) => {
+            log::error!("{} does not come along: {why}", file.display());
+            None
+        }
+    };
+    let begun = fs::read_dir(autosaves).into_iter().flatten().filter_map(|e| Some(e.ok()?.path()));
+    let begun = begun.filter(|file| file.extension().is_some_and(|e| e == EXTENSION));
+    let works = last.exists().then(|| last.to_path_buf()).into_iter().chain(begun).filter_map(open);
+    works.max_by_key(|w| w.about.number)
 }
 
 #[cfg(test)]

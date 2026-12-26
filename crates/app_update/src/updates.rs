@@ -1,15 +1,18 @@
 use crate::builds::{Build, Channel, Note};
 use crate::fetch::{self, FetchFault};
+use crate::local::{BuildFault, Source};
+use crate::place;
 use crate::state::{Entry, State};
-use crate::{own_build, place};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Where the builds are: a folder for each channel, with `build.json` and the program.
 const BUILDS: &str = "https://github.com/highresno/creator/releases/download";
+/// When it is built here, a change is there as soon as it is pushed.
+const EVERY_LOCAL: Duration = Duration::from_secs(15);
 const EVERY_EXPERIMENTAL: Duration = Duration::from_secs(60);
 const EVERY_STABLE: Duration = Duration::from_secs(6 * 3600);
 
@@ -23,6 +26,13 @@ pub enum Step {
         all: u64,
     },
     Verifying,
+    /// The files of the change are laid out, to be built here.
+    Fetching,
+    /// `parts` = how many have been built. Those that have not changed are not counted.
+    Building {
+        parts: u32,
+        seconds: u64,
+    },
     /// Ready: the window saves everything, calls [`Updates::hand_over`] and closes.
     Restarting,
 }
@@ -34,6 +44,8 @@ pub enum Fault {
     Damaged,
     /// It could not be written beside the program.
     Disk,
+    /// This one could not be built here.
+    NotBuilt(String),
     /// This one did not come up, so the old one is back.
     WentBack(String),
 }
@@ -51,6 +63,12 @@ pub struct Look {
     pub checked: Option<u64>,
     /// The newest build of `channel`, when it is known.
     pub newest: Option<Build>,
+    /// Where the newest one could not be built here: the newest that is built and tested, when it has something new.
+    pub finished: Option<Build>,
+    /// The one that is being put in place.
+    pub taking: Option<Build>,
+    /// The last one that could not be built here.
+    pub not_built: Option<String>,
     pub step: Step,
     pub fault: Option<Fault>,
     pub history: Vec<Entry>,
@@ -76,9 +94,11 @@ impl Look {
         self.next().map_or(&[], |b| b.since(commit))
     }
 
-    /// It is taken without asking, when he has said so: never another channel, never one that has crashed.
+    /// It is taken without asking, when he has said so: never another channel, never one that has crashed or could
+    /// not be built.
     pub fn may_come_by_itself(&self) -> bool {
-        self.automatic && !self.is_switch() && self.next().is_some_and(|b| !self.bad.contains(&b.commit))
+        let is_known_bad = |b: &Build| self.bad.contains(&b.commit) || self.not_built.as_ref() == Some(&b.commit);
+        self.automatic && !self.is_switch() && self.next().is_some_and(|b| !is_known_bad(b))
     }
 }
 
@@ -87,6 +107,8 @@ enum Ask {
     Channel(Channel),
     Automatic(bool),
     Update,
+    /// The one from the net, when the newest can not be built here.
+    Finished,
     Dismiss,
 }
 
@@ -105,12 +127,11 @@ type Wake = Box<dyn Fn() + Send>;
 const PART_IS_OLD: Duration = Duration::from_secs(3600);
 
 impl Updates {
-    /// `wake` = something new can be seen.
-    pub fn start(wake: impl Fn() + Send + 'static) -> Self {
-        let (Some((channel, commit)), Ok(program)) = (own_build(), std::env::current_exe()) else {
-            return Self::default();
-        };
-        Self::start_with(BUILDS, (channel, commit), program, Box::new(wake))
+    /// `own` = the channel and commit of this program. Without them it does not update itself. `wake` = something new can
+    /// be seen.
+    pub fn start(own: Option<(Channel, &str)>, wake: impl Fn() + Send + 'static) -> Self {
+        let (Some(own), Ok(program)) = (own, std::env::current_exe()) else { return Self::default() };
+        Self::start_with(BUILDS, own, program, Box::new(wake))
     }
 
     fn start_with(builds: &str, installed: (Channel, &str), program: PathBuf, wake: Wake) -> Self {
@@ -134,12 +155,14 @@ impl Updates {
         };
         state.write(&folder);
         let (asks, asked) = channel();
+        let source = Source::beside(&program);
         let updates = Self { look: Arc::new(Mutex::new(look)), asks: Some(asks), program, ..Self::default() };
         let worker = Worker {
             look: updates.look.clone(),
             canceled: updates.canceled.clone(),
             builds: builds.to_owned(),
             folder,
+            source,
             wake,
         };
         std::thread::spawn(move || worker.run(&asked));
@@ -180,6 +203,21 @@ impl Updates {
         self.ask(Ask::Update);
     }
 
+    /// Takes [`Look::finished`].
+    pub fn take_finished(&self) {
+        self.canceled.store(false, Ordering::Relaxed);
+        self.ask(Ask::Finished);
+    }
+
+    /// Opens what was said while the last one was built.
+    pub fn show_log(&self) {
+        let Some(source) = Source::beside(&self.program) else { return };
+        let opener = if cfg!(windows) { "explorer" } else { "xdg-open" };
+        if let Err(why) = std::process::Command::new(opener).arg(source.log()).spawn() {
+            log::error!("the log of the build could not be shown: {why}");
+        }
+    }
+
     pub fn cancel(&self) {
         self.canceled.store(true, Ordering::Relaxed);
     }
@@ -191,12 +229,13 @@ impl Updates {
     /// When the step is `Restarting` but the work could not be saved: everything goes on as before.
     pub fn stay(&self) {
         let mut look = lock(&self.look);
-        (look.step, look.fault) = (Step::Idle, Some(Fault::Disk));
+        (look.step, look.taking, look.fault) = (Step::Idle, None, Some(Fault::Disk));
     }
 
-    /// When the step is `Restarting` and all is saved. The app closes when this is `true`.
-    pub fn hand_over(&self) -> bool {
-        let done = place::hand_over(&self.program);
+    /// When the step is `Restarting` and all is saved. The app closes when this is `true`. A copy of the files in
+    /// `his_work` is made first, and comes back with this version if the new one does not come up.
+    pub fn hand_over(&self, his_work: &[PathBuf]) -> bool {
+        let done = place::hand_over(&self.program, his_work);
         if let Err(why) = &done {
             log::error!("the update could not be put in place: {why}");
             self.stay();
@@ -214,6 +253,8 @@ struct Worker {
     canceled: Arc<AtomicBool>,
     builds: String,
     folder: PathBuf,
+    /// The project, when it lies here to be built.
+    source: Option<Source>,
     wake: Wake,
 }
 
@@ -221,7 +262,9 @@ impl Worker {
     fn run(&self, asks: &Receiver<Ask>) {
         self.check();
         loop {
-            let every = match lock(&self.look).channel {
+            let channel = lock(&self.look).channel;
+            let every = match channel {
+                Channel::Experimental if self.source(channel).is_some() => EVERY_LOCAL,
                 Channel::Experimental => EVERY_EXPERIMENTAL,
                 Channel::Stable => EVERY_STABLE,
             };
@@ -246,19 +289,47 @@ impl Worker {
                 // He pressed twice: the one that has come must not be written over.
                 Ok(Ask::Update) if lock(&self.look).step != Step::Idle => {}
                 Ok(Ask::Update) => {
-                    let fault = match self.fetch() {
-                        Ok(()) | Err(None) => None,
-                        Err(fault) => fault,
+                    let (channel, build) = {
+                        let look = lock(&self.look);
+                        (look.channel, look.next().cloned())
                     };
-                    self.change(|l| {
-                        if l.step != Step::Restarting {
-                            l.step = Step::Idle;
-                        }
-                        l.fault = fault;
+                    let source = self.source(channel);
+                    self.take(build, |build| match source {
+                        Some(source) => self.build(source, build),
+                        None => self.fetch(channel, build),
                     });
+                }
+                Ok(Ask::Finished) => {
+                    let build = lock(&self.look).finished.clone();
+                    self.take(build, |build| self.fetch(Channel::Experimental, build));
                 }
             }
         }
+    }
+
+    /// Only Experimental is built here.
+    fn source(&self, channel: Channel) -> Option<&Source> {
+        self.source.as_ref().filter(|_| channel == Channel::Experimental)
+    }
+
+    /// `how` puts the program beside the one that runs. Nothing else is touched. `Err(None)` = he canceled.
+    fn take(&self, build: Option<Build>, how: impl FnOnce(&Build) -> Result<(), Option<Fault>>) {
+        let Some(build) = build else { return };
+        self.change(|l| (l.taking, l.fault) = (Some(build.clone()), None));
+        let done = how(&build);
+        if done.is_ok() {
+            let (channel, words) = {
+                let look = lock(&self.look);
+                let installed = look.installed.as_ref().map_or("", |(_, commit)| commit);
+                (look.channel, build.since(installed).iter().map(|n| n.words.clone()).collect())
+            };
+            let coming = Entry { commit: build.commit.clone(), channel, at: now(), words };
+            State { coming: Some(coming), ..State::read(&self.folder) }.write(&self.folder);
+        }
+        self.change(|l| {
+            l.step = if done.is_ok() { Step::Restarting } else { Step::Idle };
+            (l.taking, l.fault) = (l.taking.take().filter(|_| done.is_ok()), done.err().flatten());
+        });
     }
 
     fn change(&self, how: impl FnOnce(&mut Look)) {
@@ -282,6 +353,9 @@ impl Worker {
     fn check(&self) -> bool {
         let channel = lock(&self.look).channel;
         self.change(|l| l.checking = true);
+        if let Some(source) = self.source(channel) {
+            return self.check_source(source);
+        }
         let found = match fetch::text(&self.url(channel, "build.json")) {
             Ok(text) => Some(Build::read(&text)),
             Err(FetchFault::NotThere) => Some(None),
@@ -297,16 +371,68 @@ impl Worker {
         answered
     }
 
-    /// The program beside the one that runs. Nothing else is touched. `Err(None)` = he canceled.
-    fn fetch(&self) -> Result<(), Option<Fault>> {
-        let (channel, build, words) = {
-            let look = lock(&self.look);
-            let words = look.new_notes().iter().map(|n| n.words.clone()).collect();
-            (look.channel, look.next().cloned(), words)
-        };
-        let Some(build) = build else { return Ok(()) };
+    /// What has been pushed, whether or not the tests are through. `false` = the net did not answer.
+    fn check_source(&self, source: &Source) -> bool {
+        let known = lock(&self.look).newest.as_ref().map(|b| b.commit.clone());
+        let head = source.head();
+        let newest = head.as_ref().filter(|h| known.as_ref() != Some(h)).and_then(|_| source.newest());
+        let answered = head.is_some() && (newest.is_some() || head == known);
+        self.change(|l| {
+            l.checking = false;
+            if answered {
+                l.checked = Some(now());
+            }
+            if newest.is_some() {
+                // What could not be built is not the newest any more.
+                (l.newest, l.finished) = (newest, None);
+                l.fault.take_if(|f| matches!(f, Fault::NotBuilt(_)));
+            }
+        });
+        answered
+    }
+
+    fn build(&self, source: &Source, build: &Build) -> Result<(), Option<Fault>> {
+        self.change(|l| l.step = Step::Fetching);
+        let began = Instant::now();
+        let mut shown = None;
+        let built = source.build(&build.commit, |parts| {
+            let step = Step::Building { parts, seconds: began.elapsed().as_secs() };
+            if shown.replace(step) != Some(step) {
+                self.change(|l| l.step = step);
+            }
+            !self.canceled.load(Ordering::Relaxed)
+        });
+        match built {
+            Ok(program) => {
+                let next = place::waiting(&self.folder);
+                std::fs::copy(&program, &next).map_err(|why| {
+                    log::error!("{} could not be copied: {why}", program.display());
+                    Some(Fault::Disk)
+                })?;
+                make_runnable(&next);
+                Ok(())
+            }
+            Err(BuildFault::Canceled) => Err(None),
+            Err(BuildFault::Failed) => {
+                log::error!("{} could not be built, see {}", build.commit, source.log().display());
+                let finished = self.finished();
+                self.change(|l| (l.finished, l.not_built) = (finished, Some(build.commit.clone())));
+                Err(Some(Fault::NotBuilt(build.commit.clone())))
+            }
+        }
+    }
+
+    /// The one GitHub has built and tested, when it is newer than this program.
+    fn finished(&self) -> Option<Build> {
+        let build = Build::read(&fetch::text(&self.url(Channel::Experimental, "build.json")).ok()?)?;
+        let (_, installed) = lock(&self.look).installed.clone()?;
+        let is_newer = build.commit != installed && build.notes.iter().any(|n| n.commit == installed);
+        is_newer.then_some(build)
+    }
+
+    fn fetch(&self, channel: Channel, build: &Build) -> Result<(), Option<Fault>> {
         let next = place::waiting(&self.folder);
-        self.change(|l| (l.step, l.fault) = (Step::Downloading { done: 0, all: build.bytes }, None));
+        self.change(|l| l.step = Step::Downloading { done: 0, all: build.bytes });
         // Under a name of its own: a download that was left behind can never change one that is checked.
         let part = next.with_extension(format!("{}.part", std::process::id()));
         let came = fetch::file(&self.url(channel, &build.file), &part, |done| {
@@ -324,9 +450,6 @@ impl Worker {
         }
         std::fs::rename(&part.0, &next).map_err(|_| Some(Fault::Disk))?;
         make_runnable(&next);
-        let coming = Entry { commit: build.commit.clone(), channel, at: now(), words };
-        State { coming: Some(coming), ..State::read(&self.folder) }.write(&self.folder);
-        self.change(|l| l.step = Step::Restarting);
         Ok(())
     }
 }
@@ -372,6 +495,7 @@ fn now() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::local::tests::{GOOD, pushed};
     use std::fs;
 
     struct Scene {
@@ -382,6 +506,10 @@ mod tests {
     impl Scene {
         /// The net is a folder here.
         fn new(name: &str, sum: Option<&str>) -> Self {
+            Self::with(name, sum, |_| {})
+        }
+
+        fn with(name: &str, sum: Option<&str>, before: impl FnOnce(&Path)) -> Self {
             let folder = std::env::temp_dir().join(format!("app_updates_{name}_{}", std::process::id()));
             let _ = fs::remove_dir_all(&folder);
             let (net, own) = (folder.join("net/build-experimental"), folder.join("own"));
@@ -391,6 +519,7 @@ mod tests {
             let sum = sum.map_or_else(|| fetch::sha256(&net.join("new.exe")).unwrap(), str::to_owned);
             let notes = ["c2", "c1"].map(|c| Note { commit: c.into(), words: c.into(), made: 1 }).to_vec();
             let build = Build { commit: "c2".into(), file: "new.exe".into(), bytes: 15, sha256: sum, notes };
+            before(&folder);
             fs::write(net.join("build.json"), serde_json::to_string(&build).unwrap()).unwrap();
             let builds = format!("file://{}", folder.join("net").display()).replace('\\', "/");
             let installed = (Channel::Experimental, "c1");
@@ -455,6 +584,44 @@ mod tests {
         scene.updates.choose(Channel::Stable);
         let look = scene.until(|l| l.channel == Channel::Stable && l.checked.is_some() && !l.checking);
         assert!(look.next().is_none() && look.is_switch());
+    }
+
+    #[test]
+    #[cfg_attr(windows, ignore = "the recipe is a script for sh here")]
+    fn with_the_project_beside_it_the_newest_is_built_here() {
+        let scene = Scene::with("local", None, |folder| _ = pushed(folder, "The first one", GOOD));
+        let look = scene.until(|l| l.next().is_some());
+        assert_ne!(look.next().unwrap().commit, "c2", "what is pushed counts, not what lies on the net");
+        scene.updates.update();
+        let look = scene.until(|l| l.step == Step::Restarting);
+        let next = fs::read_to_string(scene.folder.join("own/updates/next.exe")).unwrap();
+        assert_eq!(next, format!("built {}\n", look.taking.unwrap().commit));
+        assert!(State::read(&scene.folder.join("own/updates")).coming.is_some());
+    }
+
+    #[test]
+    #[cfg_attr(windows, ignore = "the recipe is a script for sh here")]
+    fn when_it_can_not_be_built_the_one_from_the_net_can_be_taken() {
+        let scene = Scene::with("broken", None, |folder| _ = pushed(folder, "Broken", "exit 1"));
+        scene.updates.set_automatic(true);
+        scene.until(Look::may_come_by_itself);
+        scene.updates.update();
+        let look = scene.until(|l| l.fault.is_some());
+        assert!(matches!(look.fault, Some(Fault::NotBuilt(_))) && look.step == Step::Idle);
+        assert!(!look.may_come_by_itself(), "not again and again");
+        assert_eq!(look.finished.unwrap().commit, "c2");
+        let mended = pushed(&scene.folder, "Mended", GOOD);
+        scene.updates.check();
+        let look = scene.until(|l| l.next().is_some_and(|b| b.commit == mended));
+        assert!(look.fault.is_none() && look.finished.is_none() && look.may_come_by_itself());
+        pushed(&scene.folder, "Broken again", "exit 1");
+        scene.updates.check();
+        scene.until(|l| l.next().is_some_and(|b| b.commit != mended));
+        scene.updates.update();
+        scene.until(|l| l.finished.is_some());
+        scene.updates.take_finished();
+        scene.until(|l| l.step == Step::Restarting);
+        assert_eq!(fs::read_to_string(scene.folder.join("own/updates/next.exe")).unwrap(), "the new program");
     }
 
     fn parts(folder: &Path) -> usize {

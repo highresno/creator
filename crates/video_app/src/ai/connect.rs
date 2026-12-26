@@ -13,7 +13,7 @@ const BRIDGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/bridge"));
 const BRIDGE_FILE: &str = if cfg!(windows) { "app_bridge.exe" } else { "app_bridge" };
 
 fn is_experimental() -> bool {
-    app_update::own_build().is_some_and(|(channel, _)| channel == Channel::Experimental)
+    crate::own_build().is_some_and(|(channel, _)| channel == Channel::Experimental)
 }
 
 /// What the AI's programs file it under. Stable and Experimental can both be connected.

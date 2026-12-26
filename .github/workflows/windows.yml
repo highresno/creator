@@ -140,13 +140,15 @@ jobs:
         env:
           CHANNEL: ${{ github.ref_name == 'main' && 'stable' || 'experimental' }}
           GH_TOKEN: ${{ github.token }}
-  # The line he pastes, in the PowerShell that comes with Windows.
+  # The line he pastes, in the PowerShell that comes with Windows, where nothing can be built. `local_build.yml` tries the rest.
   setup:
     needs: publish
     if: github.ref_name == 'experimental'
     runs-on: windows-latest
     steps:
       - shell: powershell
+        env:
+          CREATE_ONLY_FINISHED: 1
         run: |
           irm https://raw.githubusercontent.com/highresno/creator/experimental/setup.ps1 | iex
           Start-Sleep 10
