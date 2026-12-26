@@ -163,7 +163,7 @@ fn space_is_looked_at_from_outside_and_walked_around() {
     }
     bench.settle();
     let filmed = bench.picture("space_filmed");
-    bench.key(Modifiers::NONE, Key::Num0);
+    bench.key(Modifiers::NONE, Key::Num5);
     bench.settle();
     assert!(bench.window().desk.app.free_view().is_some());
     let outside = bench.picture("space_from_outside");
@@ -192,6 +192,31 @@ fn a_camera_has_its_own_values_and_is_seen_as_the_frame_it_films() {
     bench.point(900.0, 760.0);
     bench.press_right(900.0, 840.0);
     bench.picture("space_new_layers");
+}
+
+#[test]
+fn num_5_goes_in_and_out_of_3d_and_num_0_only_to_the_camera() {
+    // Without Num Lock Windows says Clear for 5 and Insert for 0.
+    for (lock, five, zero) in [("on", Key::Num5, Key::Num0), ("off", Key::Clear, Key::Insert)] {
+        let mut bench = deep_solid();
+        bench.point(MIDDLE[0], MIDDLE[1]);
+        let is_free = |bench: &mut Bench| bench.window().desk.app.free_view().is_some();
+        press_side(&mut bench, zero, Key::Num0);
+        assert!(!is_free(&mut bench), "0 never goes into 3D, Num Lock {lock}");
+        assert_eq!(bench.window().desk.why_not("view.camera").map(|r| r.0), Some("already_there"));
+        for wanted in [true, false, true] {
+            press_side(&mut bench, five, Key::Num5);
+            assert_eq!(is_free(&mut bench), wanted, "Num Lock {lock}");
+        }
+        bench.picture(&format!("space_num_5_{lock}"));
+        press_side(&mut bench, zero, Key::Num0);
+        assert!(!is_free(&mut bench), "0 goes to the camera, Num Lock {lock}");
+        // Straight from a side is in the 3D view too.
+        press_side(&mut bench, Key::Num1, Key::Num1);
+        assert!(is_free(&mut bench));
+        press_side(&mut bench, five, Key::Num5);
+        assert!(!is_free(&mut bench), "5 goes out from a side too, Num Lock {lock}");
+    }
 }
 
 /// A number key at the side as Windows says it, with Num Lock and without.
@@ -223,8 +248,6 @@ fn the_number_keys_at_the_side_look_from_a_side_with_num_lock_and_without() {
         assert_eq!(seen, [[0.0, 0.0, 1.0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, -1.0, 0.0]], "Num Lock {lock}");
         press_side(&mut bench, zero, Key::Num0);
         assert!(!is_free(&mut bench), "back to the camera, Num Lock {lock}");
-        press_side(&mut bench, zero, Key::Num0);
-        assert!(is_free(&mut bench), "and out again, Num Lock {lock}");
     }
 }
 
@@ -265,7 +288,7 @@ fn from_outside() -> Bench {
     set(&mut bench, "scale", Value::Pair([60.0; 2]));
     set(&mut bench, "solid_color", Value::Color([0.8, 0.2, 0.2, 1.0]));
     bench.window().desk.app.pick_one(None, false);
-    bench.key(Modifiers::NONE, Key::Num0);
+    bench.key(Modifiers::NONE, Key::Num5);
     bench.settle();
     bench
 }
@@ -343,7 +366,7 @@ fn a_drag_of_the_small_film_ends_when_he_leaves_the_3d_view() {
         bench.key(Modifiers::NONE, Key::Num0);
         assert!(bench.window().desk.app.free_view().is_none());
         bench.let_go(to);
-        bench.key(Modifiers::NONE, Key::Num0);
+        bench.key(Modifiers::NONE, Key::Num5);
         assert!(bench.window().desk.app.free_view().is_some());
         assert_eq!(corner_picture(&mut bench), before);
     }

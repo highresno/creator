@@ -507,6 +507,7 @@ command.timeline.show_opacity	9	not_verified	app_commands/tests/timeline.rs::one
 command.timeline.show_position	9	not_verified	app_commands/tests/timeline.rs::one_value_opens_alone_or_beside_the_others_on_every_picked_layer
 command.timeline.show_rotation	9	not_verified	app_commands/tests/timeline.rs::one_value_opens_alone_or_beside_the_others_on_every_picked_layer
 command.timeline.show_scale	9	not_verified	app_commands/tests/timeline.rs::one_value_opens_alone_or_beside_the_others_on_every_picked_layer
+command.view.camera	9	not_verified	video_app/tests/window/space.rs::num_5_goes_in_and_out_of_3d_and_num_0_only_to_the_camera
 command.view.camera_here	9	not_verified	app_commands/tests/space_moves.rs::space_is_seen_from_outside_and_the_camera_goes_there
 command.view.free_3d	9	not_verified	app_commands/tests/space_moves.rs::the_free_view_is_only_for_what_stands_in_space
 command.view.front	9	not_verified	video_app/tests/window/space.rs::the_number_keys_at_the_side_look_from_a_side_with_num_lock_and_without

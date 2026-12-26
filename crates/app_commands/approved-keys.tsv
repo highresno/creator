@@ -157,7 +157,8 @@ viewer	P	Pen: click = corner, drag = curve
 viewer	A	Direct selection: single points and handles
 viewer	B	Brush
 viewer	E	Eraser
-viewer	Num 0	Camera view / free 3D view
+viewer	Num 5	3D view on / off
+viewer	Num 0	Camera view
 viewer	Ctrl+Alt+Num 0	Camera to the free 3D view
 viewer	Z	While moving, scaling or rotating a 3D layer: lock to Z
 viewer	PageUp	One frame back

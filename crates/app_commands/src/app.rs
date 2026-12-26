@@ -289,6 +289,8 @@ pub enum ViewRequest {
     EditGuide(RulerGuideId),
     /// See the layers and cameras from outside, or through the camera again.
     TurnFreeView,
+    /// The picture of the comp, wherever he looks from now.
+    LookThroughCamera,
     /// Look straight at the layers in space from a side.
     LookFrom(Side),
     /// The camera goes to where he looks from.

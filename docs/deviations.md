@@ -185,6 +185,7 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Masks, effects and thin outlines are drawn in the plane of a 3D layer and then seen in perspective | The prototype stretched a finished flat picture, which got soft near the camera | yes |
 | 2026-12-26 | In the 3D view the middle button walks around and Shift with it pans. In the picture of the comp both pan, and only the 3D button or a key goes out | Magnus asked for it, as in Blender; the prototype had them the other way round, and Shift went out by itself | yes |
 | 2026-12-26 | Num 1, 3, 7 and 9 look at 3D layers from the front, right, top and the opposite side, without perspective. Num 1 is 100% only without 3D layers | Magnus asked for the keys of Blender | yes |
+| 2026-12-26 | Num 5 goes in and out of the 3D view, and Num 0 always to the picture of the camera | Magnus asked for it; in the prototype Num 0 did both | yes |
 | 2026-12-26 | The number keys at the side work without Num Lock too | As in Blender | yes |
 | 2026-12-24 | G, S and R on flat and 3D layers picked together do the same to all of them; Z leaves the flat ones | The same on all that are picked | yes |
 | 2026-12-24 | Rows of values open downwards: the clip they belong to stays where it is, and only goes up when they would not be seen | The prototype pushed the clips up from under his pointer | yes |

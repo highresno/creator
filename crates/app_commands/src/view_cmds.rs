@@ -35,6 +35,7 @@ pub fn commands() -> Vec<Command> {
             needs: Need::Check(from_outside),
             ..turn("view.camera_picture", |view| &mut view.camera_picture.is_on)
         },
+        ask("view.camera", Need::Check(can_look_through_camera), ViewRequest::LookThroughCamera),
         ask("view.front", Need::Check(can_look_freely), ViewRequest::LookFrom(Side::Front)),
         ask("view.right", Need::Check(can_look_freely), ViewRequest::LookFrom(Side::Right)),
         ask("view.top", Need::Check(can_look_freely), ViewRequest::LookFrom(Side::Top)),
@@ -100,6 +101,11 @@ fn has_space(app: &App) -> Result<(), Reason> {
 fn can_look_freely(app: &App) -> Result<(), Reason> {
     has_space(app)?;
     when(!app.session.view.clean, "in_clean_view")
+}
+
+fn can_look_through_camera(app: &App) -> Result<(), Reason> {
+    can_look_freely(app)?;
+    when(app.free_view().is_some(), "already_there")
 }
 
 fn from_outside(app: &App) -> Result<(), Reason> {

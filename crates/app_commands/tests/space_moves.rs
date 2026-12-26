@@ -235,7 +235,7 @@ fn from_a_side_there_is_no_perspective_until_he_walks_on() {
     assert!((large(&flat) - large(&deep)).abs() < 1e-6);
     assert!(*app.store.project() == film, "nothing in the film is changed");
     registry.run("view.clean", &mut app).unwrap();
-    for id in ["view.free_3d", "view.front", "view.right", "view.top", "view.opposite"] {
+    for id in ["view.free_3d", "view.camera", "view.front", "view.right", "view.top", "view.opposite"] {
         assert_eq!(registry.why_not(id, &app).map(|r| r.0), Some("in_clean_view"));
     }
 }

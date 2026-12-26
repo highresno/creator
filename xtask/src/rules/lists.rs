@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 const KEYS: &str = "crates/app_commands/approved-keys.tsv";
 /// Of the list as he approved it last.
-const KEYS_ARE: u64 = 0x8a6ff26e3a24632c;
+const KEYS_ARE: u64 = 0x8abec4caf440e0c7;
 
 /// A line in the list of keys is something Magnus has said, not something the code needs.
 pub fn approved_keys_are_his(files: &[File]) -> Vec<Problem> {

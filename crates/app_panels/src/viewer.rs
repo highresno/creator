@@ -616,6 +616,7 @@ impl Viewer {
                 }
             }
             ViewRequest::TurnFreeView if desk.app.free_view().is_some() => desk.app.look_through_camera(),
+            ViewRequest::LookThroughCamera => desk.app.look_through_camera(),
             ViewRequest::TurnFreeView => desk.app.look_freely(false),
             ViewRequest::LookFrom(side) => {
                 let Some((comp, size)) = desk.app.comp().map(|c| (c.id, c.size)) else { return true };

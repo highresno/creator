@@ -484,6 +484,7 @@ value.remove_driver	yes
 value.select_driven	yes
 value.unexpose	yes
 view.actual_pixels	no	it only changes what he sees
+view.camera	no	it only changes what he sees
 view.camera_here	no	it only changes what he sees
 view.camera_picture	no	it only changes what he sees
 view.clean	no	it only changes what he sees
