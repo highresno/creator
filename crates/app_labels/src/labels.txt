@@ -559,6 +559,7 @@ command.value.remove_driver = Remove driver | driver, unlink, remove
 command.value.select_driven = Select driven | driver, driven, select, followers
 command.view.actual_pixels = 100%, actual pixels | 100%, 1:1, zoom, actual
 command.view.camera_here = Camera to this view | 3d, camera, align, view, here
+command.view.camera_picture = Camera picture | 3d, camera, film, preview, corner, picture in picture, pip, small
 command.view.clean = Clean view | clean, clean view, preview, hide, overlays, outlines, handles, guides, gizmo, fullscreen, presentation
 command.view.dots = Canvas dots | dots, background, board
 command.view.frame_all = Frame everything | frame, everything, all

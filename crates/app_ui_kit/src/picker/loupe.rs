@@ -16,6 +16,8 @@ pub const SEEN: u32 = 11;
 pub struct Probe {
     /// A place in the picture, 0 to 1 both ways.
     pub wanted: Option<[f64; 2]>,
+    /// It is about the small film in the corner of the viewer.
+    pub is_beside: bool,
     /// [`SEEN`] times [`SEEN`] pixels around a place.
     pub seen: Option<([f64; 2], Vec<[f32; 4]>)>,
 }

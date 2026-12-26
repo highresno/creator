@@ -5,12 +5,12 @@ use app_commands::App;
 use app_cutout::{CutoutLink, WithCutouts};
 use app_denoise::{CleanLink, CleanSetup, WithClean};
 use app_media::MediaPool;
-use app_panels::{ShownPicture, WantedPicture};
+use app_panels::{ShownPicture, ShownPictures, WantedPicture};
 use app_project::graph::Spot;
 use app_project::{CompId, Project};
 use app_render::{
-    Engine, Files, FreeLook, Gpu, Job, Look, MediaPictures, NoMedia, Reading, SeenNode, Shot, Sources, Texture,
-    Watched, WatchedNode,
+    Engine, Files, Finished, FreeLook, Gpu, Job, Look, MediaPictures, NoMedia, Reading, SeenNode, Shot, Sources,
+    Texture, Watched, WatchedNode,
 };
 use app_scenes::{SceneLink, WithScenes};
 use app_text::Fonts;
@@ -48,10 +48,9 @@ pub struct EnginePicture {
     media: Arc<dyn MediaPictures>,
     /// How many pictures of files have come.
     arrived: Arc<AtomicU64>,
-    asked: Option<Asked>,
-    shown: Option<ShownPicture>,
-    /// The same picture, to read colours from.
-    newest: Option<Arc<Texture>>,
+    main: Place,
+    /// The film in the corner, while he looks at space from outside.
+    film: Place,
     /// He is so near that each pixel has its edges.
     has_edges: bool,
     reading: Option<Reading>,
@@ -66,6 +65,15 @@ pub struct EnginePicture {
     late_since: Option<Instant>,
     /// The card could not make a picture, and he has not been told yet.
     has_failed: bool,
+}
+
+/// One picture on screen.
+#[derive(Default)]
+struct Place {
+    asked: Option<Asked>,
+    shown: Option<ShownPicture>,
+    /// The same picture, to read colours from. While it is held here nothing else is drawn in its place.
+    newest: Option<Arc<Texture>>,
 }
 
 /// What the way to the clean copies was told last.
@@ -116,9 +124,8 @@ impl EnginePicture {
             ctx: ctx.clone(),
             media,
             arrived,
-            asked: None,
-            shown: None,
-            newest: None,
+            main: Place::default(),
+            film: Place::default(),
             has_edges: false,
             reading: None,
             thumbnails,
@@ -212,14 +219,14 @@ impl EnginePicture {
         gpu(&self.state)
     }
 
-    /// Asks when something has changed, and gives the newest picture there is.
-    pub fn picture(&mut self, desk: &mut Desk, wanted: WantedPicture) -> Option<ShownPicture> {
+    /// Asks when something has changed, and gives the newest pictures there are.
+    pub fn picture(&mut self, desk: &mut Desk, wanted: WantedPicture) -> ShownPictures {
         let turned = std::mem::replace(&mut self.has_edges, wanted.has_edges) != wanted.has_edges;
         self.take_finished(desk);
-        if let (true, Some(picture), Some(shown)) = (turned, self.newest.clone(), self.shown)
-            && let Some(texture) = self.on_screen(&picture)
+        if let (true, Some(picture), Some(shown)) = (turned, self.main.newest.clone(), self.main.shown)
+            && let Some(texture) = self.on_screen(&picture, &self.main, wanted.has_edges)
         {
-            self.shown = Some(ShownPicture { texture, ..shown });
+            self.main.shown = Some(ShownPicture { texture, ..shown });
         }
         // The viewer shows layers, also while he works in Render.
         let at_hand = desk.app.session.nodes.turn_to(None);
@@ -242,19 +249,22 @@ impl EnginePicture {
                 still,
                 ..Shot::new(comp, app.session.frame.0 as f64)
             };
-            let round = app.media_round();
-            let arrived = self.arrived.load(Ordering::Relaxed);
-            let is_same = |a: &Asked| {
-                (a.round, &a.shot) == (round, &shot)
-                    && Arc::ptr_eq(&a.project, app.seen_project())
-                    && Arc::ptr_eq(&a.fonts, &app.fonts)
-                    && !(a.is_waiting && a.arrived != arrived)
-            };
-            if !self.asked.as_ref().is_some_and(is_same) {
-                let (fonts, sources) = (app.fonts.clone(), self.sources(app));
-                self.engine.ask(Job { project: Arc::clone(app.seen_project()), shot: shot.clone(), sources });
-                let project = Arc::clone(app.seen_project());
-                self.asked = Some(Asked { project, round, shot, fonts, arrived, is_waiting: false });
+            // What the viewer would show if he looked through the camera, without what helps him draw.
+            let film = wanted.film.map(|divide| Shot {
+                divide,
+                free: None,
+                look: Look { watched: None, ..shot.look.clone() },
+                onion: None,
+                painting: None,
+                still: false,
+                is_beside: true,
+                ..shot.clone()
+            });
+            self.ask(app, shot);
+            match film {
+                Some(film) => self.ask(app, film),
+                None if self.film.asked.take().is_some() => self.engine.drop_beside(),
+                None => {}
             }
         }
         desk.app.session.nodes.turn_to(Some(at_hand));
@@ -262,7 +272,31 @@ impl EnginePicture {
         if let Some(left) = waited.and_then(|w| LATE.checked_sub(w)) {
             self.ctx.request_repaint_after(left);
         }
-        self.shown.map(|s| ShownPicture { is_late: waited.is_some_and(|w| w >= LATE), ..s })
+        let main = self.main.shown.map(|s| ShownPicture { is_late: waited.is_some_and(|w| w >= LATE), ..s });
+        ShownPictures { main, film: self.film.shown.filter(|_| wanted.film.is_some()) }
+    }
+
+    /// Unless it is just what was asked for last.
+    fn ask(&mut self, app: &App, shot: Shot) {
+        let (round, arrived) = (app.media_round(), self.arrived.load(Ordering::Relaxed));
+        let is_same = |a: &Asked| {
+            (a.round, &a.shot) == (round, &shot)
+                && Arc::ptr_eq(&a.project, app.seen_project())
+                && Arc::ptr_eq(&a.fonts, &app.fonts)
+                && !(a.is_waiting && a.arrived != arrived)
+        };
+        if self.place_of(&shot).asked.as_ref().is_some_and(is_same) {
+            return;
+        }
+        let (fonts, sources) = (app.fonts.clone(), self.sources(app));
+        self.engine.ask(Job { project: Arc::clone(app.seen_project()), shot: shot.clone(), sources });
+        let project = Arc::clone(app.seen_project());
+        let place = self.place_of(&shot);
+        place.asked = Some(Asked { project, round, shot, fonts, arrived, is_waiting: false });
+    }
+
+    fn place_of(&mut self, shot: &Shot) -> &mut Place {
+        if shot.is_beside { &mut self.film } else { &mut self.main }
     }
 
     /// Fetches the pixels he looks at. It takes a moment: they come with one of the next pictures of the window.
@@ -275,7 +309,8 @@ impl EnginePicture {
             }
             self.reading = None;
         }
-        if let (Some(at), Some(picture)) = (probe.wanted.take(), &self.newest) {
+        let newest = if probe.is_beside { &self.film.newest } else { &self.main.newest };
+        if let (Some(at), Some(picture)) = (probe.wanted.take(), newest) {
             let gpu = Gpu { device: self.state.device.clone(), queue: self.state.queue.clone(), name: String::new() };
             self.reading = Some(Reading::start(&gpu, picture, at, SEEN));
         }
@@ -309,37 +344,48 @@ impl EnginePicture {
     }
 
     fn take_finished(&mut self, desk: &mut Desk) {
-        let Some(finished) = self.engine.finished() else { return };
-        if let Some(asked) = self.asked.as_mut().filter(|a| a.shot == finished.shot) {
+        while let Some(finished) = self.engine.finished() {
+            self.take(desk, finished);
+        }
+    }
+
+    fn take(&mut self, desk: &mut Desk, finished: Finished) {
+        let is_main = !finished.shot.is_beside;
+        if let Some(asked) = self.place_of(&finished.shot).asked.as_mut().filter(|a| a.shot == finished.shot) {
             asked.is_waiting = finished.is_waiting;
         }
-        self.late_since = finished.is_waiting.then(|| self.late_since.unwrap_or_else(Instant::now));
-        self.show_nodes(desk, finished.nodes);
+        if is_main {
+            self.late_since = finished.is_waiting.then(|| self.late_since.unwrap_or_else(Instant::now));
+            self.show_nodes(desk, finished.nodes);
+        }
         let picture = match finished.picture {
             Ok(picture) => picture,
             Err(why) => {
-                self.has_failed = true;
+                self.has_failed |= is_main;
                 return log::error!("no picture of frame {}: {why}", finished.shot.frame);
             }
         };
         // At a cut the last picture stands until the next film is here. It is asked for again when it comes.
-        if finished.has_hole && self.shown.is_some_and(|s| s.comp == finished.shot.comp) {
+        let before = self.place_of(&finished.shot).shown;
+        if finished.has_hole && before.is_some_and(|s| s.comp == finished.shot.comp) {
             return;
         }
-        let Some(texture) = self.on_screen(&picture) else { return };
+        let (place, has_edges) = if is_main { (&self.main, self.has_edges) } else { (&self.film, false) };
+        let Some(texture) = self.on_screen(&picture, place, has_edges) else { return };
         let area = finished.shot.free.map(|f| f.area);
-        self.shown = Some(ShownPicture { texture, comp: finished.shot.comp, area, is_late: false });
-        self.newest = Some(picture);
+        let shown = ShownPicture { texture, comp: finished.shot.comp, area, is_late: false };
+        let place = self.place_of(&finished.shot);
+        (place.shown, place.newest) = (Some(shown), Some(picture));
     }
 
     /// Gives the picture to the window, in the place of the one before.
-    fn on_screen(&self, picture: &Texture) -> Option<TextureId> {
+    fn on_screen(&self, picture: &Texture, place: &Place, has_edges: bool) -> Option<TextureId> {
         let view = &picture.view()?;
         let (device, mut painter) = (&self.state.device, self.state.renderer.write());
-        let mag_filter = if self.has_edges { wgpu::FilterMode::Nearest } else { wgpu::FilterMode::Linear };
+        let mag_filter = if has_edges { wgpu::FilterMode::Nearest } else { wgpu::FilterMode::Linear };
         let sampler =
             wgpu::SamplerDescriptor { mag_filter, min_filter: wgpu::FilterMode::Linear, ..Default::default() };
-        Some(match self.shown {
+        Some(match place.shown {
             Some(ShownPicture { texture, .. }) => {
                 painter.update_egui_texture_from_wgpu_texture_with_sampler_options(device, view, sampler, texture);
                 texture

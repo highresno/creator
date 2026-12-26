@@ -34,6 +34,11 @@ impl Path {
         true
     }
 
+    /// How much of the viewer it takes at the top.
+    pub fn height(&self) -> f32 {
+        self.row.map_or(0.0, |row| row.height())
+    }
+
     pub fn show(&mut self, ui: &mut Ui, desk: &mut Desk, open: Rect) {
         let route = desk.app.route();
         let deeper = route.last().map(|s| desk.app.comps_in(s.comp)).unwrap_or_default();

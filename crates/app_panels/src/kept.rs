@@ -81,7 +81,9 @@ impl Kept {
         let place = |at: Option<[f32; 2]>| at.filter(|at| at.iter().all(|n| n.is_finite()));
         let (settings_at, export_at) = (place(self.settings_at), place(self.export_at));
         let scenes_at = place(self.scenes_at);
-        let view = ViewSettings { guide_opacity: self.view.guide_opacity.clamp(0.0, 1.0), ..self.view };
+        let camera_picture = self.view.camera_picture.sound();
+        let guide_opacity = self.view.guide_opacity.clamp(0.0, 1.0);
+        let view = ViewSettings { guide_opacity, camera_picture, ..self.view };
         let part_list = self.part_list.sound();
         Self {
             layouts: self.layouts.sound(),

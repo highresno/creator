@@ -143,6 +143,7 @@ pub struct ViewSettings {
     /// The drawings before and after the one on the picked paint layer are seen faintly.
     pub onion: bool,
     pub ruler_guides_locked: bool,
+    pub camera_picture: CameraPicture,
     /// The ruler guide that is picked. May be gone; ask `App::picked_guide`.
     #[serde(skip)]
     pub picked_guide: Option<RulerGuideId>,
@@ -161,8 +162,36 @@ impl Default for ViewSettings {
             ruler_guides: true,
             onion: false,
             ruler_guides_locked: false,
+            camera_picture: CameraPicture::default(),
             picked_guide: None,
         }
+    }
+}
+
+/// The film as the camera sees it, small in a corner of the viewer while he looks at space from outside.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CameraPicture {
+    pub is_on: bool,
+    /// The corner it is in.
+    pub at_right: bool,
+    pub at_bottom: bool,
+    /// How wide it is, as a part of the viewer.
+    pub wide: f32,
+}
+
+impl Default for CameraPicture {
+    fn default() -> Self {
+        Self { is_on: true, at_right: true, at_bottom: true, wide: 0.25 }
+    }
+}
+
+impl CameraPicture {
+    /// Read from a file, it may be anything.
+    #[must_use]
+    pub fn sound(self) -> Self {
+        let wide = if self.wide.is_finite() { self.wide.clamp(0.0, 1.0) } else { Self::default().wide };
+        Self { wide, ..self }
     }
 }
 

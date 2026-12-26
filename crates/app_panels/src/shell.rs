@@ -37,6 +37,14 @@ pub struct ShownPicture {
     pub is_late: bool,
 }
 
+/// What the engine has for the viewer now.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct ShownPictures {
+    pub main: Option<ShownPicture>,
+    /// The film as the camera sees it, for the corner while he looks at space from outside.
+    pub film: Option<ShownPicture>,
+}
+
 /// The picture the viewer needs.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WantedPicture {
@@ -46,6 +54,8 @@ pub struct WantedPicture {
     pub has_edges: bool,
     /// Space seen from outside, and the part of that picture that is on the screen.
     pub free: Option<(View, Bounds)>,
+    /// He also sees the film small in a corner: its halving.
+    pub film: Option<u32>,
 }
 
 /// Everything on screen that is not the project: views, open lists, sizes.
@@ -71,7 +81,7 @@ pub struct Shell {
 }
 
 impl Shell {
-    pub fn show(&mut self, ui: &mut Ui, desk: &mut Desk, picture: Option<ShownPicture>) {
+    pub fn show(&mut self, ui: &mut Ui, desk: &mut Desk, pictures: ShownPictures) {
         frames::begin(ui.ctx(), desk);
         carry::begin(ui.ctx());
         self.viewer.begin();
@@ -103,7 +113,7 @@ impl Shell {
                 Panel::Properties => {}
             });
             inside(ui, room.body, which.code(), |ui| match which {
-                Panel::Viewer => viewer.body(ui, desk, room.body, picture),
+                Panel::Viewer => viewer.body(ui, desk, room.body, pictures),
                 Panel::Timeline => timeline.body(ui, desk, room.body),
                 Panel::Properties => properties.body(ui, desk, room.body),
                 Panel::Media => media.body(ui, desk, room.body),

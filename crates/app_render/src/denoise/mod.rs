@@ -184,7 +184,7 @@ impl Renderer {
         size: [u32; 2],
     ) -> Result<RgbaImage, RenderError> {
         self.films.begin_small();
-        self.passes.begin();
+        self.passes.begin(false);
         let films = &mut self.films;
         let made = self.passes.watched(|passes| {
             let of = Frames { media, item, closely: false };

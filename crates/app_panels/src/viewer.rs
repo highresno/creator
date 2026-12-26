@@ -1,6 +1,7 @@
 //! The picture of the comp, moved around freely on an endless board, with handles, rulers and guides over it.
 
 mod cropping;
+mod film;
 mod gizmo;
 mod guides;
 pub(crate) mod lines;
@@ -11,7 +12,7 @@ mod snap;
 pub(crate) mod stage;
 mod transform;
 
-use crate::shell::{ShownPicture, WantedPicture};
+use crate::shell::{ShownPictures, WantedPicture};
 use crate::viewer_tools::Tools;
 use crate::{comp_menus, media_drop};
 use app_commands::holding::Held;
@@ -31,6 +32,7 @@ use app_ui_kit::{
     pos2, rename, vec2,
 };
 use cropping::{Cropping, Taken};
+use film::Film;
 use gizmo::Gizmo;
 use path::Path;
 use rulers::Rulers;
@@ -49,6 +51,8 @@ const ROOM: f64 = 0.06;
 const SMOOTH_TO: f64 = 4.001;
 /// The picture of space is asked for in whole tiles of this many texels, so a small pan needs no new one.
 const TILE: f64 = 64.0;
+/// Between the edge of the viewer and what stands in its corners.
+const AROUND: f32 = 16.0;
 
 #[derive(Default)]
 pub struct Viewer {
@@ -69,6 +73,7 @@ pub struct Viewer {
     spent: bool,
     rulers: Rulers,
     cropping: Cropping,
+    film: Film,
     path: Path,
     tools: Tools,
 }
@@ -118,15 +123,15 @@ fn pick_under_handle(ctx: &app_ui_kit::Context, desk: &mut Desk, stage: &Stage, 
 impl Viewer {
     pub fn wanted(&self, app: &App) -> WantedPicture {
         let zoom = f64::from(self.camera.zoom());
-        let halvings = (1.0 / zoom.clamp(1e-3, 1.0)).log2().floor() as u32;
-        let divide = 1 << halvings.min(6);
+        let divide = halved(zoom);
         let area = |stage: Stage| {
             let ([l, t], [r, b]) = (stage.to_comp(stage.body.min), stage.to_comp(stage.body.max));
             let tile = TILE * f64::from(divide);
             let (from, to) = (|n: f64| (n / tile).floor() * tile, |n: f64| (n / tile).ceil() * tile);
             [from(l), from(t), to(r), to(b)]
         };
-        WantedPicture { divide, has_edges: zoom > SMOOTH_TO, free: app.free_view().zip(self.stage.map(area)) }
+        let film = self.film.zoom().map(halved);
+        WantedPicture { divide, has_edges: zoom > SMOOTH_TO, free: app.free_view().zip(self.stage.map(area)), film }
     }
 
     /// 1 = a pixel on the screen for every pixel of the comp.
@@ -138,10 +143,12 @@ impl Viewer {
     pub fn begin(&mut self) {
         self.stage = None;
         self.is_seen = false;
+        self.film.begin();
     }
 
     /// After them. What goes on ends when the viewer is no longer there to go on with it.
     pub fn end(&mut self, desk: &mut Desk) {
+        self.film.end(&mut desk.app.session.view.camera_picture);
         if !self.is_seen && desk.app.typing().is_some() {
             let done = desk.app.leave_typing();
             desk.check(done);
@@ -189,10 +196,16 @@ impl Viewer {
             let button = Button::new(&icon).on(desk.app.free_view().is_some());
             command_button(ui, desk, button, "view.free_3d", left);
         }
+        if desk.app.free_view().is_some() {
+            left = left.translate(vec2(-tokens::CONTROL_SMALL - 2.0, 0.0));
+            let icon = icons::of_command("view.camera_picture");
+            let button = Button::new(&icon).on(desk.app.session.view.camera_picture.is_on);
+            command_button(ui, desk, button, "view.camera_picture", left);
+        }
         menus::color_view_button(ui, desk, left.left_center() - vec2(tokens::SPACE_1, 0.0));
     }
 
-    pub fn body(&mut self, ui: &mut Ui, desk: &mut Desk, body: Rect, picture: Option<ShownPicture>) {
+    pub fn body(&mut self, ui: &mut Ui, desk: &mut Desk, body: Rect, pictures: ShownPictures) {
         let response = ui.interact(body, ui.scope_id().with("board"), Sense::click_and_drag());
         ui.painter().rect_filled(body, tokens::SQUARE, tokens::bg());
         self.is_seen = true;
@@ -211,6 +224,7 @@ impl Viewer {
             checker(ui.painter(), sheet);
         }
         let mut place = sheet;
+        let picture = pictures.main;
         if let Some(picture) = picture.filter(|p| p.comp == comp.id) {
             let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
             if let Some([l, t, r, b]) = picture.area {
@@ -226,7 +240,9 @@ impl Viewer {
             }
         }
         self.tools.type_keys(ui, desk);
-        let sampled = self.action.is_none() && picker::sample(ui, desk, place);
+        let film_there = self.film.under_pointer(ui);
+        desk.probe.is_beside = film_there.is_some();
+        let sampled = self.action.is_none() && picker::sample(ui, desk, film_there.unwrap_or(place));
         let hot = if sampled { None } else { self.use_pointer(ui, desk, &stage, &response) };
         if Tools::is_quiet(&desk.app) {
             show_tool(ui, desk, &response);
@@ -244,6 +260,14 @@ impl Viewer {
             }
             self.tiles(ui, desk, &stage, is_late);
             self.path.show(ui, desk, stage.open);
+            if is_free {
+                // Under the row of comps.
+                let room = stage.open.shrink(AROUND);
+                let room = room.with_min_y(room.top() + self.path.height());
+                let film = pictures.film.filter(|p| p.comp == comp.id);
+                let is_busy = self.action.is_some() || self.spent || sampled;
+                self.spent |= self.film.show(ui, desk, room, film, is_busy);
+            }
         }
         media_drop::over_picture(ui, desk, body);
         menus::show(ui, desk);
@@ -491,7 +515,7 @@ impl Viewer {
 
     fn tiles(&mut self, ui: &Ui, desk: &mut Desk, stage: &Stage, is_late: bool) {
         let id = ui.scope_id();
-        let corner = pos2(stage.open.left() + 16.0, stage.open.bottom() - 48.0);
+        let corner = stage.open.left_bottom() + vec2(AROUND, -AROUND - tokens::TILE);
         let first = Rect::from_min_size(corner, vec2(tokens::TILE, tokens::TILE));
         let fit = Button::new("fit").look(Look::Tile).icon_size(tokens::ICON_LARGE);
         command_button(ui, desk, fit, "view.frame_comp", first);
@@ -597,6 +621,12 @@ impl Viewer {
         let at = ui.ctx().pointer_latest_pos().unwrap_or(ui.max_rect().center());
         pie::open(ui.ctx(), pie_id(), at);
     }
+}
+
+/// The largest halving that still gives a pixel for every pixel on the screen.
+fn halved(zoom: f64) -> u32 {
+    let halvings = (1.0 / zoom.clamp(1e-3, 1.0)).log2().floor() as u32;
+    1 << halvings.min(6)
 }
 
 fn pie_id() -> Id {
