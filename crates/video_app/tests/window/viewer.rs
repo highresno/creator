@@ -3,7 +3,7 @@
 
 use crate::bench::{Bench, Seen};
 use app_commands::Guide;
-use app_project::{Address, Axis, ColorView, Value};
+use app_project::{Address, Axis, ColorView, Thing, Value};
 use egui::{Key, Modifiers, PointerButton, pos2};
 
 const MIDDLE: [f32; 2] = [608.0, 345.0];
@@ -458,4 +458,36 @@ fn an_empty_layer_is_seen_also_when_it_is_not_picked() {
     let middle = (560..620).flat_map(|x| (300..400).map(move |y| (x, y)));
     let violet = middle.filter(|(x, y)| seen.at(*x, *y)[2] > 200).count();
     assert!((14..=40).contains(&violet), "a small cross: {violet}");
+}
+
+#[test]
+fn the_picture_is_smooth_up_to_400_percent_and_nearer_each_pixel_has_its_edges() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("noise.mov");
+    crate::denoise::film(&path);
+    let mut bench = Bench::open();
+    bench.window().dropped(vec![path]);
+    bench.until("the film is in", |bench| bench.window().desk.app.store.project().media().count() == 1);
+    let media = bench.window().desk.app.store.project().media().next().unwrap().id;
+    bench.window().desk.app.session.media.pick([Thing::Media(media)]);
+    bench.window().desk.run("media.new_comp");
+    // The lines between the pixels are something else.
+    bench.window().desk.app.session.view.pixel_grid = false;
+    bench.settle();
+    bench.point(MIDDLE[0], MIDDLE[1]);
+    // How many of the pixels on the screen are the same as the one beside them.
+    let mut same = |key, name| {
+        bench.key(Modifiers::NONE, key);
+        bench.settle();
+        let seen = bench.picture(name);
+        let places = (300..340).flat_map(|y| (600..700).map(move |x| (x, y)));
+        places.filter(|(x, y)| seen.at(*x, *y) == seen.at(x + 1, *y)).count()
+    };
+    let (twice, four, eight) = (
+        same(Key::Num2, "viewer_200_percent"),
+        same(Key::Num4, "viewer_400_percent"),
+        same(Key::Num8, "viewer_800_percent"),
+    );
+    assert!(twice < 800 && four < 1600, "{twice} and {four} of 4000 are alike");
+    assert!(eight > 3300, "only {eight} of 4000 are alike");
 }

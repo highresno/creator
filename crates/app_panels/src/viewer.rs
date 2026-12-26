@@ -44,6 +44,9 @@ const REACH: f64 = 4.0;
 const WALK: f32 = 0.35;
 /// Room for the arrows around what is framed in space, as a part of it.
 const ROOM: f64 = 0.06;
+/// Up to so many pixels on the screen for each of the comp the picture is smooth. Nearer, each pixel has its edges. A hair
+/// more than 4, so 400 % is smooth.
+const SMOOTH_TO: f64 = 4.001;
 /// The picture of space is asked for in whole tiles of this many texels, so a small pan needs no new one.
 const TILE: f64 = 64.0;
 
@@ -123,7 +126,7 @@ impl Viewer {
             let (from, to) = (|n: f64| (n / tile).floor() * tile, |n: f64| (n / tile).ceil() * tile);
             [from(l), from(t), to(r), to(b)]
         };
-        WantedPicture { divide, free: app.free_view().zip(self.stage.map(area)) }
+        WantedPicture { divide, has_edges: zoom > SMOOTH_TO, free: app.free_view().zip(self.stage.map(area)) }
     }
 
     /// 1 = a pixel on the screen for every pixel of the comp.

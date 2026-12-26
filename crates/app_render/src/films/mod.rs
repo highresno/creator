@@ -55,6 +55,8 @@ struct Key {
     is_distance: bool,
     /// As the camera wrote it, not light.
     is_stored: bool,
+    /// From the film itself, where there is a light copy of it too.
+    is_original: bool,
 }
 
 struct Kept {
@@ -72,6 +74,9 @@ pub(crate) struct Films {
     noises: Noises,
     /// The memory that is needed for the originals of films in this picture.
     originals: usize,
+    /// The frames that are taken from the film itself in this picture, and in the one before.
+    sharp: HashSet<(MediaId, Frame)>,
+    was_sharp: HashSet<(MediaId, Frame)>,
     /// The last one that was here, for each layer.
     last: HashMap<(LayerId, MediaId), Key>,
     clock: u64,
@@ -102,6 +107,7 @@ impl Films {
         self.wanted.clear();
         (self.is_waiting, self.has_hole) = (false, false);
         self.originals = 0;
+        self.sharp.clear();
         self.fault = None;
     }
 
@@ -116,6 +122,7 @@ impl Films {
         let mut seen = HashSet::new();
         self.wanted.retain(|w| seen.insert((w.item.id, w.frame)));
         if !self.is_small {
+            self.was_sharp = std::mem::take(&mut self.sharp);
             media.prepare(self.wanted.drain(..).map(|w| (w.item, w.frame)).collect());
         }
         if let Some(card) = &mut self.card {
@@ -178,33 +185,24 @@ impl Films {
             is_soft,
             is_distance,
             is_stored: false,
+            is_original: false,
         };
         let place = (ask.layer, item.id);
-        let closely = if ask.closely { media.original(item, key.frame) } else { None };
-        self.is_waiting |= ask.closely && closely.is_none();
-        // One that can not be read just now is no reason to show nothing, when there is a light copy of it.
-        let closely = closely.filter(|answer| answer.is_ok());
-        let answer = closely.or_else(|| match self.is_small {
+        let into = Into::Light { profile, is_soft, is_distance };
+        if media.is_light(item) && !self.is_small {
+            let key = Key { is_original: true, ..key.clone() };
+            if let Some(picture) = self.original(passes, media, ask, (&key, into)) {
+                self.last.insert(place, key);
+                return Some(picture);
+            }
+        }
+        let answer = match self.is_small {
             true => media.picture_for_list(item, key.frame),
             false => media.picture(item, key.frame),
-        });
+        };
         match answer {
             Some(Ok(source)) => {
-                let picture = match self.found(&key).filter(|k| k.source.as_ptr() == Arc::as_ptr(&source)) {
-                    Some(kept) => kept.picture.clone(),
-                    None => {
-                        let picture = self.card.get_or_insert_with(|| FilmPass::new(&passes.gpu)).draw(
-                            passes,
-                            &source,
-                            item.facts.size,
-                            ask.detail,
-                            Into::Light { profile, is_soft, is_distance },
-                        );
-                        let (source, used) = (Arc::downgrade(&source), self.clock);
-                        self.kept.insert(key.clone(), Kept { picture: picture.clone(), source, used });
-                        picture
-                    }
-                };
+                let picture = self.drawn(passes, &source, ask, (&key, into));
                 if !self.is_small {
                     self.last.insert(place, key);
                 }
@@ -230,6 +228,52 @@ impl Films {
                 picture
             }
         }
+    }
+
+    /// The film itself in the place of its light copy. `None` = he does not stand still, or it is not here yet, can not be
+    /// read or has no room: then the light copy is good enough.
+    fn original(
+        &mut self,
+        passes: &mut Passes,
+        media: &dyn MediaPictures,
+        ask: &Ask<'_>,
+        (key, into): (&Key, Into),
+    ) -> Option<Picture> {
+        // He changes something in the picture he stood at. It must not get coarser each time.
+        let frame = (ask.item.id, key.frame);
+        if !ask.closely && !self.was_sharp.contains(&frame) {
+            return None;
+        }
+        if !self.have_room(&Frames { media, item: ask.item, closely: true }, key.frame, 0) {
+            return None;
+        }
+        self.sharp.insert(frame);
+        match media.original(ask.item, key.frame) {
+            Some(Ok(source)) => Some(self.drawn(passes, &source, ask, (key, into))),
+            Some(Err(_)) => None,
+            None => {
+                self.is_waiting = true;
+                self.found(key).map(|kept| kept.picture.clone())
+            }
+        }
+    }
+
+    /// The picture on the card, drawn if it is not there already.
+    fn drawn(
+        &mut self,
+        passes: &mut Passes,
+        source: &Arc<app_media::Picture>,
+        ask: &Ask<'_>,
+        (key, into): (&Key, Into),
+    ) -> Picture {
+        if let Some(kept) = self.found(key).filter(|k| k.source.as_ptr() == Arc::as_ptr(source)) {
+            return kept.picture.clone();
+        }
+        let card = self.card.get_or_insert_with(|| FilmPass::new(&passes.gpu));
+        let picture = card.draw(passes, source, ask.item.facts.size, ask.detail, into);
+        let (source, used) = (Arc::downgrade(source), self.clock);
+        self.kept.insert(key.clone(), Kept { picture: picture.clone(), source, used });
+        picture
     }
 
     fn found(&mut self, key: &Key) -> Option<&Kept> {

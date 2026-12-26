@@ -196,12 +196,13 @@ fn it_works_on_the_film_and_not_on_what_other_effects_made_of_it() {
 }
 
 /// A film with a light copy, and what was asked for.
-struct Two {
-    light: Vec<Arc<Picture>>,
-    film: Mutex<Vec<Arc<Picture>>>,
-    clean: Mutex<HashMap<i64, Arc<Picture>>>,
-    asked: Mutex<Vec<Cleaning>>,
-    room: usize,
+#[derive(Default)]
+pub struct Two {
+    pub light: Vec<Arc<Picture>>,
+    pub film: Mutex<Vec<Arc<Picture>>>,
+    pub clean: Mutex<HashMap<i64, Arc<Picture>>>,
+    pub asked: Mutex<Vec<Cleaning>>,
+    pub room: usize,
 }
 
 impl MediaPictures for Two {

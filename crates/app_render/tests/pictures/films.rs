@@ -1,5 +1,6 @@
 //! Films and pictures from files, held up against `app_media::to_rgba` and `app_color`, which say what is right.
 
+use crate::denoise::Two;
 use crate::graphs::Graph;
 use crate::scene::{RED, SIZE, Scene, near};
 use app_media::{Chroma, Coding, Layout, Matrix, MediaError, Picture, to_rgba};
@@ -340,4 +341,45 @@ fn a_picture_that_breaks_the_drawing_costs_that_one_alone() {
         }
     };
     assert_eq!([1.0, 3.0, 4.0].map(&mut made), [Ok(()), Err(true), Ok(())]);
+}
+
+#[test]
+fn when_he_stands_still_a_film_is_not_shown_from_its_light_copy() {
+    let mut scene = Scene::new();
+    let layer = film(&mut scene, Files::of(grey(200)), SIZE);
+    let right = scene.light();
+    let two = |room| Arc::new(Two { light: vec![Arc::new(grey(50))], room, ..Two::default() });
+    let files = two(usize::MAX);
+    scene.sources.media = files.clone();
+    let coarse = scene.light();
+    assert_ne!(coarse, right);
+
+    // Not read yet: the light copy until it is here.
+    let still = Shot { still: true, ..scene.shot() };
+    assert_eq!(scene.light_as(&still), coarse);
+    assert!(scene.renderer.is_waiting());
+    files.film.lock().unwrap().push(Arc::new(grey(200)));
+    assert_eq!(scene.light_as(&still), right);
+    assert!(!scene.renderer.is_waiting());
+    // He drags a value: it does not get coarser under his hand.
+    assert_eq!(scene.light(), right);
+    // Also when he makes the layer so small that fewer of its pixels are needed.
+    scene.set(Thing::Layer(layer), "scale", Value::Pair([40.0, 40.0]));
+    let middle = |seen: app_render::Pixels| seen.at(SIZE[0] / 2, SIZE[1] / 2);
+    let [small, whole] = [middle(scene.light()), right.at(SIZE[0] / 2, SIZE[1] / 2)];
+    assert!((small[0] - whole[0]).abs() < 1e-3, "{small:?} {whole:?}");
+    scene.set(Thing::Layer(layer), "scale", Value::Pair([100.0, 100.0]));
+    assert_eq!(scene.light_as(&still), right);
+    // It is no longer in the memory, but still on the card.
+    files.film.lock().unwrap().clear();
+    assert_eq!(scene.light_as(&still), right);
+
+    // Without room the originals would push each other out for ever.
+    let files = two(1 << 10);
+    files.film.lock().unwrap().push(Arc::new(grey(200)));
+    let mut scene = Scene::new();
+    film(&mut scene, Files::of(grey(200)), SIZE);
+    scene.sources.media = files;
+    assert_eq!(scene.light_as(&Shot { still: true, ..scene.shot() }), coarse);
+    assert!(!scene.renderer.is_waiting());
 }

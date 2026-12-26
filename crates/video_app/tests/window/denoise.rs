@@ -11,8 +11,8 @@ use std::path::Path;
 
 const SIZE: [u32; 2] = [640, 360];
 
-/// Soft hills of colour with much noise over them.
-fn film(path: &Path) {
+/// Soft hills of colour with much noise over them, 640 by 360.
+pub fn film(path: &Path) {
     let (kind, color) = (FilmKind::Prores422Hq, FilmColor::Rec709);
     let spec = FilmSpec {
         size: SIZE,

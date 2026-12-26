@@ -42,6 +42,8 @@ pub struct ShownPicture {
 pub struct WantedPicture {
     /// The largest halving that still gives a pixel for every pixel on the screen.
     pub divide: u32,
+    /// He is so near that he wants to see each pixel, and not a smooth picture.
+    pub has_edges: bool,
     /// Space seen from outside, and the part of that picture that is on the screen.
     pub free: Option<(View, Bounds)>,
 }
