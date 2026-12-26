@@ -13,7 +13,7 @@ Rust crates from crates.io are listed by `Cargo.lock`.
 | `zip` | A project file with finished cutouts in it | MIT |
 | `trash` | Putting files in the Recycle Bin | MIT |
 | `winsafe` | Which drives Windows has, their names and free space | MIT |
-| Hugeicons Free 4.5.0 | The icons (`app_ui_kit/src/icons.txt`) | MIT |
+| Hugeicons Free 4.5.0 | The icons (`app_ui_kit/src/icons.txt`), except what we drew ourselves in its style | MIT |
 | Magnus Sans 0.1, based on Inter | The letters and numbers of the app, and what a new text begins with. Its licence is in `crates/app_text/assets/` | SIL OFL 1.1 |
 | Google Sans Code | The code of a value (`app_ui_kit/assets`) | SIL OFL 1.1 |
 | `kurbo` | Curves: length, cutting, strokes, dashes | Apache-2.0 or MIT |

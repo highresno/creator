@@ -361,3 +361,4 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-26 | Something carried that rests on a tab for a moment brings that panel forward | Assets and the timeline may lie behind each other | yes |
 | 2026-12-26 | A picture on the strength of Displace moves each pixel by its own strength | Mixed from a few strengths, as in the prototype, everything was seen several times | yes |
 | 2026-12-26 | A new effect, Clean Matte, for the edge of masks, roto, keys and what is filmed on black. It is no node. Reasons in `docs/decisions/0029-clean-matte.md` | He asked for it, decided the points on cards and pressed Bygg | yes |
+| 2026-12-26 | 27 effects and their nodes have other icons: 22 drawn for Create, 5 others from Hugeicons | Many shared an icon with something else, or it said something else. He saw all of them and approved them | yes |
