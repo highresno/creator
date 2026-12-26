@@ -26,6 +26,7 @@ use app_ui_kit::icons;
 use app_ui_kit::paint::{checker, frame, standing_line, text, width};
 use app_ui_kit::panel::small_button;
 use app_ui_kit::pointer::{self, Moved, moved};
+use app_ui_kit::round;
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{
     Align2, Desk, Id, Painter, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, cursors, keys, menu, picker, pie,
@@ -111,7 +112,7 @@ fn has_gizmo(app: &App, held: &Held) -> bool {
 /// A click on a handle, without a drag, is for another layer that is under it.
 fn pick_under_handle(ctx: &app_ui_kit::Context, desk: &mut Desk, stage: &Stage, action: &Action) -> bool {
     let from = stage.to_screen(action.from);
-    let is_click = ctx.pointer_latest_pos().is_some_and(|at| at.distance(from) < tokens::GRAB);
+    let is_click = round::place(ctx).is_some_and(|at| at.distance(from) < tokens::GRAB);
     let under = layer_under(&desk.app, stage, from).filter(|l| is_click && !desk.app.session.picked.contains(l));
     let Some(layer) = under else { return false };
     let done = desk.app.store.cancel_drag();
@@ -388,7 +389,7 @@ impl Viewer {
                 return None;
             }
             if pressed.is_some() {
-                self.take_hold(desk, stage, (kind, held), false, at);
+                self.take_hold(desk, stage, (kind, held), false, round::beyond(ui.ctx(), at));
                 return None;
             }
         } else if let Some(at) =
@@ -434,7 +435,12 @@ impl Viewer {
             let done = desk.app.store.cancel_drag();
             desk.check(done);
         }
-        if let Some(at) = ctx.pointer_latest_pos() {
+        // An anchor is put on a place he points at.
+        let at = match action.kind {
+            Kind::Anchor => ctx.pointer_latest_pos().map(|at| round::beyond(ctx, at)),
+            _ => round::place(ctx),
+        };
+        if let Some(at) = at {
             let keys = Helds { straight: keys::straight(ctx), steps: keys::in_steps(ctx), evenly: keys::evenly(ctx) };
             let moving = desk.app.targets();
             let places = |axis| snap::places(&desk.app, axis, &moving, None);
@@ -555,7 +561,8 @@ impl Viewer {
                 };
                 if let Some(held) = desk.app.held().filter(|_| self.action.is_none()) {
                     // From where the pointer is, also outside the viewer: it goes on from there.
-                    self.take_hold(desk, &stage, (kind, held), true, pointer.unwrap_or(middle));
+                    let from = round::beyond(ui.ctx(), pointer.unwrap_or(middle));
+                    self.take_hold(desk, &stage, (kind, held), true, from);
                 }
             }
             ViewRequest::TurnFreeView if desk.app.free_view().is_some() => desk.app.look_through_camera(),
