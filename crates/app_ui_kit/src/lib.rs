@@ -28,6 +28,7 @@ pub mod pointer;
 mod quick_press;
 pub mod rename;
 pub mod reorder;
+pub mod round;
 pub mod rows;
 pub mod scroll;
 pub mod search_box;

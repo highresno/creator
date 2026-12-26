@@ -273,6 +273,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | The button in the corner of a panel that ends a solo | `corner::show` | `crates/app_panels/src/corner.rs` |
 | Search windows | `SearchBox` with a list of `Hit`. The commands: `search.rs` in app_panels, with `Habits` for recent and pinned | `search_box.rs` |
 | A setting with steps | `slider::steps`; Backspace over it = normal. The greys of the window are functions (`tokens::surface()`), as he sets how light they are | `slider.rs`, `tokens/surfaces.rs` |
+| Pulling without an end: the pointer comes in again at the other side of the window | `round::pulled` for how far, `round::place` for where | `round.rs` |
 | Wheel, middle button and Alt / Ctrl with them | `pointer::moved` | `pointer.rs` |
 | Something longer than its panel | `scroll::down` | `scroll.rs` |
 | Small pictures of files, in any list | `small_pictures::draw` | `small_pictures.rs` |

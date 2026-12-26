@@ -47,6 +47,44 @@ fn the_arrow_of_an_axis_is_dragged_and_z_goes_straight_away() {
     assert!(number(&mut bench, "position_z") > 300.0);
 }
 
+/// The hand goes on to the right, out of the window, and in again from the left as the app sent the pointer.
+fn over_the_side(bench: &mut Bench, y: f32) {
+    let right = bench.harness.ctx.viewport_rect().right();
+    bench.point(right - 1.0, y);
+    bench.point(4.0, y);
+}
+
+#[test]
+fn what_is_dragged_goes_on_when_the_pointer_comes_in_at_the_other_side() {
+    let mut bench = deep_solid();
+    let (arrow, y) = ([MIDDLE[0] + 21.0, MIDDLE[1] - 21.0], MIDDLE[1] - 21.0);
+    bench.carry(arrow, [arrow[0] + 200.0, y]);
+    let near = number(&mut bench, "position_z");
+    over_the_side(&mut bench, y);
+    let side = number(&mut bench, "position_z");
+    bench.point(204.0, y);
+    let far = number(&mut bench, "position_z");
+    assert!(near > 100.0 && side > near, "{near} {side}");
+    assert!((far - side - near).abs() < 2.0, "200 points are as far on both sides: {near} {side} {far}");
+    bench.let_go([204.0, y]);
+    assert_eq!(number(&mut bench, "position_z"), far);
+    // The next one begins where the pointer is.
+    bench.key(Modifiers::CTRL, Key::Z);
+    bench.drag(arrow, [arrow[0] + 200.0, y]);
+    assert!((number(&mut bench, "position_z") - near).abs() < 1.0);
+    // With a key it is the same, and the right button takes it back.
+    let before = number(&mut bench, "position_z");
+    bench.point(700.0, y);
+    bench.key(Modifiers::NONE, Key::G);
+    bench.key(Modifiers::NONE, Key::Z);
+    over_the_side(&mut bench, y);
+    let side = number(&mut bench, "position_z");
+    bench.point(204.0, y);
+    assert!(side > before && number(&mut bench, "position_z") > side);
+    bench.click(PointerButton::Secondary, pos2(204.0, y));
+    assert_eq!(number(&mut bench, "position_z"), before);
+}
+
 #[test]
 fn r_and_an_axis_tilts_it_and_z_moves_it_by_a_number() {
     let mut bench = deep_solid();
