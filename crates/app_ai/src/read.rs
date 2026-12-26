@@ -411,8 +411,13 @@ fn owner_is_small(project: &Project, owner: Thing) -> bool {
 fn keys(prop: &Prop) -> Json {
     let one = |k: &app_project::Key| {
         let soft = |handles: &[app_project::Handle]| handles.iter().any(|h| h.time > 0.0);
+        let swing = k.swings.iter().flatten().next().map(|s| match s.kind {
+            app_project::SwingKind::Spring => json!("spring"),
+            app_project::SwingKind::Bounce => json!("bounce"),
+        });
         let ease = match (k.hold, soft(&k.before), soft(&k.after)) {
             (true, ..) => json!("hold"),
+            _ if swing.is_some() => swing.unwrap_or_default(),
             (_, true, true) => json!("both"),
             (_, true, false) => json!("in"),
             (_, false, true) => json!("out"),

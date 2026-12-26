@@ -7,7 +7,7 @@ use app_project::content::{BrushStroke, Contour, Curves, Drawing, Font, Gradient
 use app_project::{
     Address, Driver, Edit, EditError, EntryKind, Expression, Family, FileAbout, Filing, Filter, Handle, LayerKind,
     MediaFacts, MediaKind, Name, NewMedia, Place, Prop, Resolution, Rule, ScenePass, SceneSource, SoundAbout, Span,
-    Store, Thing, Value,
+    Store, Swing, SwingKind, Thing, Value,
 };
 use app_time::{Fps, Frame};
 use std::fs;
@@ -19,6 +19,17 @@ fn everything() -> Store {
     let mut store = Store::default();
     store.edit("setup", Place::default(), fill).unwrap();
     store
+}
+
+fn ease_a_movement(e: &mut Edit<'_>, position: &Address) -> Result<(), EditError> {
+    e.add_key(position, Frame(0))?;
+    e.set_key(position, Frame(50), &Value::Pair([0.1, -3.5]))?;
+    let ease = Handle { time: 0.3, value: 0.0 };
+    e.prop(position)?.keys[0].after = vec![ease; 2];
+    e.set_key(position, Frame(80), &Value::Pair([10.0, 20.0]))?;
+    let swing = Swing { kind: SwingKind::Bounce, size: 0.4, times: 2, reversed: true };
+    e.prop(position)?.keys[1].swings = vec![None, Some(swing)];
+    Ok(())
 }
 
 fn fill(e: &mut Edit<'_>) -> Result<(), EditError> {
@@ -68,10 +79,7 @@ fn fill(e: &mut Edit<'_>) -> Result<(), EditError> {
     e.layer(nested)?.source_start = 0.5;
     e.layer(nested)?.place = 1;
     let position = Address::layer(solid, "position");
-    e.add_key(&position, Frame(0))?;
-    e.set_key(&position, Frame(50), &Value::Pair([0.1, -3.5]))?;
-    let ease = Handle { time: 0.3, value: 0.0 };
-    e.prop(&position)?.keys[0].after = vec![ease; 2];
+    ease_a_movement(e, &position)?;
     let follow = Driver { component: Some(1), source: position, source_component: Some(0) };
     e.add_driver(&Address::layer(video, "scale"), follow)?;
     let code =
@@ -159,6 +167,28 @@ fn files_from_every_version_still_open() {
         })
         .collect();
     assert!((1..=FORMAT).all(|f| formats.contains(&f)), "every format needs a test file");
+}
+
+/// The movement he made before handles were shares: both numbers of the position, eased out of the first key.
+#[test]
+fn a_movement_from_format_1_is_the_same_on_every_frame() {
+    let file = path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files/format-1.create");
+    let store = open(&file).unwrap().store;
+    let project = store.project();
+    let is_eased = |at: &Address| project.prop(at).is_some_and(|p| p.keys.iter().any(|k| !k.after.is_empty()));
+    let all = project.comps().flat_map(|c| c.layers().map(|l| Address::layer(l.id, "position")));
+    let at = all.into_iter().find(is_eased).unwrap();
+    let Value::Pair([x, y]) = project.value(&at, Frame(20)).unwrap() else { panic!() };
+    // As that version drew it: the time is 3(1-t)²t·0.3 + 3(1-t)t² + t³ = 0.4, the way 3(1-t)t² + t³.
+    let t = (0..=1_000_000).map(|i| f64::from(i) / 1e6);
+    let t = t.min_by_key(|t| {
+        let s = 1.0 - t;
+        (((3.0 * s * s * t * 0.3 + 3.0 * s * t * t + t * t * t) - 0.4).abs() * 1e12) as u64
+    });
+    let t = t.unwrap();
+    let done = 3.0 * (1.0 - t) * t * t + t * t * t;
+    assert!((x - (960.0 + (0.1 - 960.0) * done)).abs() < 0.01, "{x}");
+    assert!((y - (540.0 + (-3.5 - 540.0) * done)).abs() < 0.01, "{y}");
 }
 
 #[test]

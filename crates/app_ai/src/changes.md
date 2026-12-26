@@ -14,7 +14,7 @@ Layers
 
 Values
 - set {on: owner, values: {value: ...}, at?} – at = the frame that gets a keyframe, for a value that has them
-- key {value: "layer:12/position", keys: [{at, to, ease? linear|in|out|both|hold, strength? 0..1}]} – in = arrives softly, out = leaves softly
+- key {value: "layer:12/position", keys: [{at, to, ease? linear|in|out|both|hold|spring|bounce, strength? 0..1}]} – in = arrives softly, out = leaves softly, spring and bounce = on the way to the next one
 - move_keys {value, by, at?[]}; remove_keys {value, at[]}; clear_keys {value, at?}
 - reset {value}; expression {value, code? (left out = none)} – JavaScript with the After Effects names
 - follow {value, source? value (left out = no more), component?, source_component?}

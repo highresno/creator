@@ -1,6 +1,6 @@
 //! A parameter over time. The same type for transform, effects, nodes, text, shapes, masks and cameras.
 
-use crate::{Address, KeyId, Thing, Value};
+use crate::{Address, Ease, KeyId, Swing, Thing, Value};
 use app_time::Frame;
 use serde::{Deserialize, Serialize};
 
@@ -19,16 +19,25 @@ pub struct Key {
     /// How it arrives here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub before: Vec<Handle>,
+    /// It swings or bounces on its way to the next key, instead of the handles. One for each number, empty = none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub swings: Vec<Option<Swing>>,
 }
 
-/// The end of a curve handle, counted from its key.
+/// The end of a curve handle, counted from its key towards the neighbour. In shares, so a key that is moved or gets
+/// another value keeps the shape. Between two equal values nothing moves, whatever the handles are.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Handle {
-    /// 0..1 of the time to the neighbour key, so moving a key keeps the shape.
+    /// 0..1 of the time.
     pub time: f64,
-    /// In the numbers of the value. For a value without numbers (a path): the share of the way to the neighbour.
+    /// 0..1 of the change. Below 0 it goes the wrong way first, above 1 it shoots past.
     pub value: f64,
+}
+
+impl Handle {
+    /// Straight at the other key.
+    const NONE: Self = Self { time: 0.0, value: 0.0 };
 }
 
 /// Copies another value, 1:1. `component` picks one number of a pair (0 = x), `None` copies the whole value.
@@ -96,14 +105,25 @@ pub struct Prop {
 
 impl Key {
     pub fn new(id: KeyId, frame: Frame, value: Value) -> Self {
-        Self { id, frame, value, hold: false, after: Vec::new(), before: Vec::new() }
+        Self { id, frame, value, hold: false, after: Vec::new(), before: Vec::new(), swings: Vec::new() }
+    }
+
+    /// One curve for each number, and one for a value without numbers.
+    fn curves(&self) -> usize {
+        self.value.numbers().len().max(1)
+    }
+
+    /// Goes evenly to the next key and comes evenly from the one before.
+    pub fn is_even(&self) -> bool {
+        self.after.is_empty() && self.before.is_empty() && self.swings.iter().all(Option::is_none)
     }
 
     fn handles_fit(&self) -> bool {
-        let one_each = self.value.numbers().len().max(1);
-        let fit = |h: &Vec<Handle>| h.is_empty() || h.len() == one_each;
+        let fits = |count: usize| count == 0 || count == self.curves();
         let real = |h: &Handle| (0.0..=1.0).contains(&h.time) && h.value.is_finite();
-        fit(&self.after) && fit(&self.before) && self.after.iter().chain(&self.before).all(real)
+        [self.after.len(), self.before.len(), self.swings.len()].into_iter().all(fits)
+            && self.after.iter().chain(&self.before).all(real)
+            && self.swings.iter().flatten().all(Swing::is_sound)
     }
 }
 
@@ -148,11 +168,9 @@ impl Prop {
         self.held = None;
     }
 
-    /// The value and all its keys so many times as large, handles too.
+    /// The value and all its keys so many times as large.
     pub(crate) fn scale_by(&mut self, times: f64) {
         self.values_mut().for_each(|value| *value = value.map(|_, n| n * times));
-        let handles = self.keys.iter_mut().flat_map(|k| k.after.iter_mut().chain(&mut k.before));
-        handles.for_each(|handle| handle.value *= times);
     }
 
     /// The value from base and keys. For fields, engine and export ask `Eval`: drivers and expressions come on top.
@@ -174,6 +192,36 @@ impl Prop {
         let Some(to) = next.filter(|_| !from.hold) else { return from.value.clone() };
         let amount = (frame - from.frame.0 as f64) / (to.frame - from.frame).0 as f64;
         between(from, to, amount)
+    }
+
+    /// How it goes from this key to the next, for one number of the value (0 for one without). `None` = no next key.
+    pub fn ease(&self, from: KeyId, component: usize) -> Option<Ease> {
+        let at = self.keys.iter().position(|k| k.id == from)?;
+        Some(ease_between(self.keys.get(at)?, self.keys.get(at + 1)?, component))
+    }
+
+    /// Gives the way from this key to the next another ease. `component` = one number of it, `None` = all. Hold is for
+    /// all of them. `false` = there is no next key.
+    pub fn set_ease(&mut self, from: KeyId, component: Option<usize>, ease: Ease) -> bool {
+        let Some(at) = self.keys.iter().position(|k| k.id == from) else { return false };
+        let Some([leave, arrive]) = self.keys.get_mut(at..at + 2) else { return false };
+        leave.hold = ease == Ease::Hold;
+        if leave.hold || !ease.is_sound() {
+            return true;
+        }
+        let mut all: Vec<Ease> = (0..leave.curves()).map(|i| ease_between(leave, arrive, i)).collect();
+        let chosen = all.iter_mut().enumerate().filter(|(i, _)| component.is_none_or(|c| c == *i));
+        chosen.for_each(|(_, one)| *one = ease);
+        (leave.after, arrive.before, leave.swings) = Default::default();
+        if all.iter().any(|one| matches!(one, Ease::Swing(_))) {
+            leave.swings = all.iter().map(|one| if let Ease::Swing(s) = one { Some(*s) } else { None }).collect();
+        }
+        if !all.iter().all(|one| one.is_linear() || matches!(one, Ease::Swing(_))) {
+            let handles = |f: fn([f64; 4]) -> Handle| all.iter().map(|one| f(one.handles())).collect();
+            leave.after = handles(|[x1, y1, ..]| Handle { time: x1, value: y1 });
+            arrive.before = handles(|[.., x2, y2]| Handle { time: 1.0 - x2, value: 1.0 - y2 });
+        }
+        true
     }
 
     /// Sets the value of the key on this frame. `new` is the id for a key that is not there yet.
@@ -238,48 +286,38 @@ impl Prop {
     }
 }
 
+/// How one number gets from this key to the next one.
+fn ease_between(from: &Key, to: &Key, component: usize) -> Ease {
+    if from.hold {
+        return Ease::Hold;
+    }
+    if let Some(swing) = from.swings.get(component).copied().flatten() {
+        return Ease::Swing(swing);
+    }
+    let (leave, arrive) = (from.after.get(component), to.before.get(component));
+    if leave.or(arrive).is_none() {
+        return Ease::LINEAR;
+    }
+    let (out, back) = (leave.copied().unwrap_or(Handle::NONE), arrive.copied().unwrap_or(Handle::NONE));
+    Ease::Curve([out.time, out.value, 1.0 - back.time, 1.0 - back.value])
+}
+
 fn between(from: &Key, to: &Key, amount: f64) -> Value {
-    if from.after.is_empty() && to.before.is_empty() {
+    if from.after.is_empty() && to.before.is_empty() && from.swings.is_empty() {
         return from.value.mix(&to.value, amount);
     }
-    let curve = |i: usize, a: f64, b: f64| {
-        let straight = Handle { time: 0.0, value: 0.0 };
-        let (leave, arrive) = (from.after.get(i), to.before.get(i));
-        // A side without a handle points straight at the other key.
-        let (out, back) = (leave.copied().unwrap_or(straight), arrive.copied().unwrap_or(straight));
-        let t = solve(out.time, 1.0 - back.time, amount);
-        bezier(a, a + out.value, b + back.value, b, t)
-    };
+    let done = |component| ease_between(from, to, component).at(amount);
     if from.value.numbers().is_empty() {
-        return from.value.mix(&to.value, curve(0, 0.0, 1.0));
+        return from.value.mix(&to.value, done(0));
     }
     let goal = to.value.numbers();
-    from.value.map(|i, a| goal.get(i).map_or(a, |b| curve(i, a, *b)))
-}
-
-fn bezier(a: f64, b: f64, c: f64, d: f64, t: f64) -> f64 {
-    let s = 1.0 - t;
-    s * s * s * a + 3.0 * s * s * t * b + 3.0 * s * t * t * c + t * t * t * d
-}
-
-/// Where on the curve the time is `x`. Time only goes forward (handles stay inside 0..1), so halving always finds it.
-fn solve(p1: f64, p2: f64, x: f64) -> f64 {
-    let (mut low, mut high) = (0.0, 1.0);
-    for _ in 0..40 {
-        let middle = f64::midpoint(low, high);
-        if bezier(0.0, p1, p2, 1.0, middle) < x {
-            low = middle;
-        } else {
-            high = middle;
-        }
-    }
-    f64::midpoint(low, high)
+    from.value.map(|i, a| goal.get(i).map_or(a, |b| a + (b - a) * done(i)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::AnyId;
+    use crate::{AnyId, SwingKind};
 
     fn number(prop: &Prop, frame: f64) -> f64 {
         prop.keyed_value(frame).number().unwrap()
@@ -313,8 +351,40 @@ mod tests {
         prop.keys[1].before = vec![Handle { time: 0.5, value: 0.0 }];
         assert!(number(&prop, 2.0) < 15.0 && number(&prop, 8.0) > 85.0);
         assert!((number(&prop, 5.0) - 50.0).abs() < 1e-6);
-        prop.keys[1].before = vec![Handle { time: 0.5, value: 80.0 }];
+        prop.keys[1].before = vec![Handle { time: 0.5, value: -0.8 }];
         assert!(number(&prop, 8.0) > 100.0);
+    }
+
+    #[test]
+    fn an_ease_keeps_its_shape_when_the_keys_get_other_values() {
+        for ease in [Ease::Curve([0.5, -0.2, 0.2, 1.4]), Ease::Swing(Swing::new(SwingKind::Spring)), Ease::Hold] {
+            let mut prop = keyed(&[(0, 0.0), (10, 100.0), (20, 50.0)]);
+            let [first, _, last] = [0, 1, 2].map(|i| prop.keys[i].id);
+            assert!(prop.set_ease(first, None, ease) && !prop.set_ease(last, None, ease));
+            assert!(prop.ease(first, 0).unwrap().is_like(&ease));
+            let share = number(&prop, 6.0) / 100.0;
+            prop.set_key(Frame(10), Value::Number(-8.0), last);
+            assert!((number(&prop, 6.0) + 8.0 * share).abs() < 1e-9);
+            assert!((number(&prop, 15.0) - 21.0).abs() < 1e-9, "the next stretch is as it was");
+            prop.set_ease(first, None, Ease::LINEAR);
+            assert!(prop.keys.iter().all(|k| k.is_even() && !k.hold), "even is written as nothing");
+            assert_eq!(prop.fault(|_| true), None);
+        }
+    }
+
+    #[test]
+    fn one_number_can_go_its_own_way() {
+        let mut prop = Prop::fixed(Value::Pair([0.0; 2]));
+        let [a, b] = [1, 2].map(KeyId::from_number);
+        prop.set_key(Frame(0), Value::Pair([0.0; 2]), a);
+        prop.set_key(Frame(10), Value::Pair([10.0; 2]), b);
+        let soft = Ease::Curve([0.8, 0.0, 0.9, 0.2]);
+        prop.set_ease(a, Some(1), soft);
+        assert!(prop.ease(a, 0).unwrap().is_linear() && prop.ease(a, 1).unwrap().is_like(&soft));
+        prop.set_ease(a, Some(0), Ease::Swing(Swing::new(SwingKind::Bounce)));
+        assert!(prop.ease(a, 1).unwrap().is_like(&soft), "the other one stays");
+        assert_eq!(prop.keyed_value(10.0), Value::Pair([10.0; 2]));
+        assert_eq!(prop.fault(|_| true), None);
     }
 
     #[test]

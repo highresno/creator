@@ -282,8 +282,10 @@ impl Edit<'_> {
         }
         let same = to.part.is_none() && old.base.same_kind(&new.base) && from_spec.unit == to_spec.unit;
         if !same {
-            // Handles and what it follows are counted in the old numbers.
-            new.keys.iter_mut().for_each(|k| (k.before, k.after) = Default::default());
+            // What it follows is counted in the old numbers, and there is one curve for each of them.
+            if old.base.numbers().len() != new.base.numbers().len() {
+                new.keys.iter_mut().for_each(|k| (k.before, k.after, k.swings) = Default::default());
+            }
             (new.drivers, new.expression) = (Vec::new(), None);
         }
         let rates = [Thing::Item(from), Thing::Item(to.node)].map(|t| self.project.fps_of(t));

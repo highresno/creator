@@ -3,7 +3,7 @@
 use super::{Done, Given, When, Work, said};
 use crate::refs::written_address;
 use crate::values::nearest;
-use app_project::{Address, Driver, Handle, Thing, Value};
+use app_project::{Address, Driver, Handle, Swing, SwingKind, Thing, Value};
 use app_text::FontStyle;
 use app_time::Frame;
 use serde::Deserialize;
@@ -49,6 +49,9 @@ enum Ease {
     Both,
     /// It stays until the next one.
     Hold,
+    /// On the way to the next one it swings past, or bounces.
+    Spring,
+    Bounce,
 }
 
 #[derive(Debug, Deserialize)]
@@ -188,6 +191,12 @@ impl Keys {
                 made.hold = key.ease == Ease::Hold;
                 made.after = soft(matches!(key.ease, Ease::Out | Ease::Both));
                 made.before = soft(matches!(key.ease, Ease::In | Ease::Both));
+                let kind = match key.ease {
+                    Ease::Spring => Some(SwingKind::Spring),
+                    Ease::Bounce => Some(SwingKind::Bounce),
+                    _ => None,
+                };
+                made.swings = kind.map_or_else(Vec::new, |kind| vec![Some(Swing::new(kind)); count]);
             }
         }
         Ok(())

@@ -8,6 +8,7 @@ mod animation;
 mod check;
 mod check_change;
 pub mod content;
+mod ease;
 mod edit;
 mod error;
 mod eval;
@@ -28,6 +29,7 @@ mod thing;
 mod value;
 
 pub use animation::{Driver, Expression, Handle, Key, Prop};
+pub use ease::{Ease, Swing, SwingKind};
 pub use edit::{Between, CopyTo, Edit, Laid, Lands, SwapTo};
 pub use error::EditError;
 pub use eval::{Eval, Expressions, Fault, Memory, Moment, Runner, Values};

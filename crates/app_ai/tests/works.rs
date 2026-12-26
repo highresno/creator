@@ -95,13 +95,18 @@ fn many_changes_are_one_step_and_undo_gives_the_same_project_back() {
 
 #[test]
 fn what_was_asked_for_can_be_read_again() {
-    let (mut bench, _, made) = titles();
+    let (mut bench, request, made) = titles();
     let one = bench.read(&Bench::made(&made, "one"));
     assert_eq!((&one["name"], &one["kind"], &one["frames"]), (&json!("One"), &json!("text"), &json!([0, 100])));
     let position = &one["values"]["position"];
     let keys =
         json!([{ "at": 0, "value": [-400, 300], "ease": "out" }, { "at": 12, "value": [960, 300], "ease": "in" }]);
     assert_eq!(position["keyframes"], keys);
+    let on = format!("{}/opacity", Bench::made(&made, "one"));
+    let keys = json!([{ "at": 20, "to": 0, "ease": "spring" }, { "at": 30, "to": 100, "ease": "linear" }]);
+    bench.change(request, json!([{ "do": "key", "value": on, "keys": keys }])).unwrap();
+    let one = bench.read(&Bench::made(&made, "one"));
+    assert_eq!(one["values"]["opacity"]["keyframes"][0]["ease"], json!("spring"));
     let two = bench.read(&Bench::made(&made, "two"));
     assert_eq!((&two["frames"], &two["values"]["font_size"]), (&json!([10, 100]), &json!(90)));
     assert_eq!(two["effects"][0]["values"]["radius"], json!(12));

@@ -161,7 +161,7 @@ fn path_over_time(edit: &Edit<'_>, shape: ItemId, run: Option<&dyn Expressions>)
     let props: Vec<&Prop> = FORM_NUMBERS.iter().filter_map(|p| project.prop(&at(shape, p))).collect();
     let moving: Vec<&&Prop> = props.iter().filter(|p| p.is_animated()).collect();
     let is_driven = props.iter().any(|p| !p.drivers.is_empty() || p.expression.as_ref().is_some_and(|e| e.enabled));
-    let is_straight = |p: &Prop| p.keys.iter().all(|k| k.after.is_empty() && k.before.is_empty());
+    let is_straight = |p: &Prop| p.keys.iter().all(app_project::Key::is_even);
     let frames: Vec<Frame> = match moving.as_slice() {
         _ if is_driven => (comp.range.start.0..comp.range.end.0).map(Frame).collect(),
         [] => Vec::new(),
