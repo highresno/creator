@@ -43,6 +43,11 @@ impl Stage {
         (at * self.pixels_per_point).round() / self.pixels_per_point + vec2(half, half)
     }
 
+    /// One pixel of his screen, in points.
+    pub fn pixel(&self) -> f32 {
+        1.0 / self.pixels_per_point
+    }
+
     pub fn sheet(&self, [w, h]: [u32; 2]) -> Rect {
         Rect::from_min_max(self.corner, self.to_screen([f64::from(w), f64::from(h)]))
     }

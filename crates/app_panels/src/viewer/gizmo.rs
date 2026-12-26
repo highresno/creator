@@ -244,7 +244,7 @@ impl Gizmo<'_> {
             tiny_frame(painter, stage, &fit, tokens::accent());
             return;
         }
-        Line::new(1.0, tokens::accent()).edge(1.5).closed(painter, &corners.map(|p| stage.sharp(p)));
+        Line::thin(stage, tokens::accent()).closed(painter, &corners.map(|p| stage.sharp(p)));
         if !matches!(kind, Some(Kind::Move | Kind::Anchor)) {
             self.handles(painter, &fit);
         }
@@ -445,9 +445,7 @@ pub fn cross(painter: &Painter, stage: &Stage, at: Point, line: Stroke) {
 fn tiny_frame(painter: &Painter, stage: &Stage, fit: &Fit, color: Color32) {
     let Rect { min, max } = fit.frame();
     let rect = Rect::from_min_max(stage.sharp(min), stage.sharp(max));
-    for (wide, color) in [(2.75, tokens::HALO), (1.25, color)] {
-        painter.rect_stroke(rect, tokens::RADIUS, Stroke::new(wide, color), StrokeKind::Middle);
-    }
+    painter.rect_stroke(rect, tokens::RADIUS, Stroke::new(stage.pixel(), color), StrokeKind::Middle);
 }
 
 /// A thin line around a layer that shows no handles. It has more or fewer corners where a part is behind who looks.
@@ -459,11 +457,11 @@ pub fn outline(painter: &Painter, stage: &Stage, layer: &[Point], color: Color32
     let tiny = corners.as_array::<4>().map(|c| Fit::new(*c)).filter(Fit::is_tiny);
     let points = tiny.map_or(corners, |fit| box_points(fit.frame()).into());
     let points: Vec<_> = points.into_iter().map(|p| stage.sharp(p)).collect();
-    let stroke = Stroke::new(tokens::HAIRLINE, color);
+    let line = Line::thin(stage, color);
     if dashed {
-        dashes(painter, &ring(&points), stroke, DASH);
+        line.dashed(painter, &ring(&points), DASH);
     } else {
-        painter.add(around(&points, stroke));
+        line.closed(painter, &points);
     }
 }
 

@@ -129,6 +129,22 @@ impl App {
         self.store.drag_that_changes(at).is_some_and(|name| name == "step.anchor" || steps.contains(&name))
     }
 
+    /// He is pulling at the stroke of what is picked, and must see it without lines over it.
+    pub fn is_stroke_dragged(&self) -> bool {
+        const STROKE: [&str; 3] = ["stroke", "text_stroke", "dash"];
+        if !self.store.is_dragging() {
+            return false;
+        }
+        let layers = self.session.picked.iter().map(|l| Thing::Layer(*l));
+        let mut owners = layers.chain(self.session.parts.iter().map(|i| Thing::Item(*i)));
+        let project = self.store.project();
+        owners.any(|owner| {
+            let specs = project.specs(owner);
+            let mut of_stroke = specs.iter().filter(|s| STROKE.iter().any(|word| s.key.starts_with(word)));
+            of_stroke.any(|s| self.store.drag_that_changes(&Address::new(owner, &s.key)).is_some())
+        })
+    }
+
     /// How the two numbers of this value hang together now. `None` = each goes alone.
     pub fn link_of(&self, at: &Address) -> Option<Tie> {
         let project = self.store.project();

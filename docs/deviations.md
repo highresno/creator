@@ -305,3 +305,4 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | The curve of a value with code is red where the code does not work, and is worked out a little at a time | The prototype showed nothing there, and the window must never wait | yes |
 | 2026-12-24 | `U` opens values with an expression too, and the value search finds them with "expression", also those that do not work | There was no way to see where the code was | yes |
 | 2026-12-24 | Copy expression and Paste expression, on all picked layers. A name in it means what has that name where it is pasted | As in After Effects | yes |
+| 2026-12-26 | The lines of shapes and masks and the box around what is picked are one pixel of the screen without a dark edge, and gone while a stroke is pulled at | They lay over the stroke, so he could not see it | yes |
