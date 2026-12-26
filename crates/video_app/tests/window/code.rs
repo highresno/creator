@@ -181,3 +181,82 @@ fn an_equals_sign_begins_code_in_the_timeline_and_is_no_part_of_it() {
     enter(&mut bench);
     assert_eq!(code(&mut bench, &at), "12");
 }
+
+const OPACITY: [f32; 2] = [1497.0, 205.0];
+
+fn pull(bench: &mut Bench) {
+    bench.carry(WHIP, OPACITY);
+    bench.let_go(OPACITY);
+}
+
+#[test]
+fn a_line_pulled_again_takes_the_place_of_the_last_one() {
+    let (mut bench, at) = open_with(&["layer.new_solid"], "");
+    for _ in 0..3 {
+        pull(&mut bench);
+    }
+    enter(&mut bench);
+    let one = code(&mut bench, &at);
+    assert_eq!(one.matches("opacity").count(), 1, "{one}");
+
+    bench.press(CODE[0], CODE[1]);
+    pull(&mut bench);
+    enter(&mut bench);
+    assert_eq!(code(&mut bench, &at), one, "opened, and not written in");
+
+    bench.press(CODE[0], CODE[1]);
+    bench.write(" + ");
+    pull(&mut bench);
+    pull(&mut bench);
+    enter(&mut bench);
+    assert_eq!(code(&mut bench, &at), format!("{one} + {one}"), "after what he wrote, and once");
+    assert_eq!(bench.window().desk.app.value_now(&at), Some(Value::Number(200.0)));
+}
+
+#[test]
+fn a_line_goes_in_where_he_placed_the_caret_and_over_what_he_marked() {
+    let (mut bench, at) = open_with(&["layer.new_solid"], "1 + 22");
+    enter(&mut bench);
+    bench.press(CODE[0], CODE[1]);
+    bench.key(Modifiers::SHIFT, Key::ArrowLeft);
+    bench.key(Modifiers::SHIFT, Key::ArrowLeft);
+    pull(&mut bench);
+    enter(&mut bench);
+    let made = code(&mut bench, &at);
+    assert!(made.starts_with("1 + ") && made.ends_with("opacity"), "{made}");
+
+    let (mut bench, at) = open_with(&["layer.new_solid"], " + 5");
+    bench.key(Modifiers::NONE, Key::Home);
+    pull(&mut bench);
+    enter(&mut bench);
+    let made = code(&mut bench, &at);
+    assert!(made.starts_with("transform") && made.ends_with(" + 5"), "{made}");
+}
+
+#[test]
+fn code_is_one_line_until_he_writes_in_it() {
+    let long = "thisComp.layer(1).transform.opacity * 2 + time";
+    let (mut bench, at) = open_with(&["layer.new_solid"], long);
+    bench.picture("code_open");
+    enter(&mut bench);
+    let before = code(&mut bench, &at);
+    bench.point(700.0, 300.0);
+    bench.picture("code_folded");
+    // A press lower than the one line is beside it, and opens nothing.
+    bench.press(CODE[0], CODE[1] + 30.0);
+    bench.write("7");
+    assert_eq!(code(&mut bench, &at), before);
+    bench.press(CODE[0], CODE[1]);
+    bench.picture("code_open_again");
+    bench.write(" + 1");
+    // A press beside it folds it and keeps it.
+    bench.press(700.0, 300.0);
+    assert_eq!(code(&mut bench, &at), format!("{before} + 1"));
+
+    let (mut bench, _) = open_with(&["layer.new_solid"], "var a = 1;");
+    bench.key(Modifiers::SHIFT, Key::Enter);
+    bench.write("a + nothing");
+    enter(&mut bench);
+    bench.point(CODE[0], CODE[1]);
+    bench.picture("code_folded_wrong");
+}

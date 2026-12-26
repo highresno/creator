@@ -116,13 +116,20 @@ pub struct CodeKeys {
     pub step: i32,
 }
 
-/// Several lines of code. `caret` follows him; `put` places it and gives the field the keyboard. `true` = he clicked
-/// somewhere else.
-pub(crate) fn code(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, caret: &mut usize, put: bool) -> bool {
+/// Several lines of code. `marked` follows him: where what he marks begins, and the caret. `put` places it and gives the
+/// field the keyboard. Did he click somewhere else, and does he press in the field?
+pub(crate) fn code(
+    ui: &mut Ui,
+    id: Id,
+    rect: Rect,
+    text: &mut String,
+    marked: &mut [usize; 2],
+    put: bool,
+) -> (bool, bool) {
     use egui::text::{CCursor, CCursorRange};
     if put {
         let mut state = TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
-        state.cursor.set_char_range(Some(CCursorRange::one(CCursor::new(*caret))));
+        state.cursor.set_char_range(Some(CCursorRange::two(CCursor::new(marked[0]), CCursor::new(marked[1]))));
         TextEdit::store_state(ui.ctx(), id, state);
         ui.ctx().memory_mut(|m| m.request_focus(id));
     }
@@ -156,12 +163,14 @@ pub(crate) fn code(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, caret: &m
         ui.scroll_to_rect(Rect::from_min_size(egui::pos2(rect.left(), top), line.size()), None);
     }
     if let Some(range) = shown.cursor_range {
-        *caret = range.primary.index.into();
+        *marked = [range.secondary.index.into(), range.primary.index.into()];
     }
-    !put && shown.response.lost_focus()
+    let pressed_in = shown.response.is_pointer_button_down_on();
+    (!put && shown.response.lost_focus(), pressed_in)
 }
 
-/// The same code when he does not write in it. Gives how the letters lie, and from where.
+/// The first line of the same code when he does not write in it, with `…` when there is more. Gives how the letters lie,
+/// and from where.
 pub(crate) fn code_at_rest(ui: &Ui, rect: Rect, text: &str, on: bool) -> (std::sync::Arc<egui::Galley>, egui::Pos2) {
     let inside = rect.shrink2(egui::vec2(tokens::SPACE_2, tokens::SPACE_1));
     let color = if on { tokens::TEXT } else { tokens::TEXT_MUTED };
@@ -170,6 +179,7 @@ pub(crate) fn code_at_rest(ui: &Ui, rect: Rect, text: &str, on: bool) -> (std::s
         let line = paint::hairline(color);
         job.sections.iter_mut().for_each(|s| s.format.strikethrough = line);
     }
+    job.wrap = egui::text::TextWrapping::truncate_at_width(inside.width());
     let galley = ui.painter().layout_job(job);
     ui.painter().with_clip_rect(rect.intersect(ui.clip_rect())).galley(inside.min, galley.clone(), color);
     (galley, inside.min)
