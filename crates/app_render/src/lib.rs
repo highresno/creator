@@ -9,6 +9,7 @@ mod compose;
 mod content;
 mod cutouts;
 mod deliver;
+mod denoise;
 mod effects;
 mod engine;
 mod error;
@@ -32,6 +33,7 @@ mod space;
 mod stack;
 
 pub use deliver::Delivery;
+pub use denoise::{CLEANED, CleanAsk, Cleaning};
 pub use engine::{Engine, Finished, FinishedSmall, Job, SmallJob};
 pub use error::RenderError;
 pub use glance::Reading;

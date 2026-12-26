@@ -660,3 +660,7 @@ command.key.hold	5	not_verified	app_commands/tests/easing.rs::one_key_alone_is_i
 command.ease.open_panel	5	not_verified	video_app/tests/window/easing.rs::the_panel_opens_from_the_search_and_shows_the_picked_way
 command.tool.cutout	7	not_verified	app_commands/tests/cutouts.rs::the_first_stroke_makes_a_mask_with_a_cutout_of_the_film
 command.cutout.retry	7	not_verified	app_commands/tests/every_command.rs::white_does_something_and_grey_does_nothing
+effect.denoise	7	not_verified	app_render/tests/pictures/denoise.rs::the_noise_goes_and_what_is_in_the_picture_stays
+rule.denoise_only_on_films	7	not_verified	app_commands/tests/denoise.rs::it_goes_on_films_and_is_grey_without_one
+rule.denoise_comes_first	7	not_verified	app_commands/tests/denoise.rs::it_stands_before_all_that_changes_the_picture
+rule.clean_copies	7	not_verified	app_denoise/tests/copies.rs::clean_copies_are_made_and_seen_and_found_again

@@ -41,6 +41,11 @@ pub fn add_these(app: &mut App, files: &[(&str, MediaKind)]) -> Vec<Thing> {
 
 /// A film that is not on the disk.
 pub fn add_film(app: &mut App) {
+    add_films(app, 1);
+}
+
+/// So many clips of it, one after the other, all picked.
+pub fn add_films(app: &mut App, count: i64) {
     let (comp, track) = app.comp().map(|c| (c.id, c.tracks[0].id)).unwrap();
     let facts = MediaFacts {
         kind: MediaKind::Video,
@@ -51,10 +56,11 @@ pub fn add_film(app: &mut App) {
     };
     let made = app.store.edit("add", app.place(), |e| {
         let media = e.add_media("gone", "/nowhere/gone.mov", facts);
-        let span = Span { start: Frame(0), end: Frame(10) };
-        e.add_layer(comp, track, span, LayerKind::Video { media }, Name::Source)
+        let span = |n: i64| Span { start: Frame(20 * n), end: Frame(20 * n + 10) };
+        let clip = |n| e.add_layer(comp, track, span(n), LayerKind::Video { media }, Name::Source);
+        (0..count).map(clip).collect::<Result<Vec<_>, _>>()
     });
-    app.pick([made.unwrap()]);
+    app.pick(made.unwrap());
 }
 
 pub fn add_cutout(app: &mut App) {

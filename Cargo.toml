@@ -18,6 +18,7 @@ app_scenes = { path = "crates/app_scenes" }
 app_time = { path = "crates/app_time" }
 app_project = { path = "crates/app_project" }
 app_frames = { path = "crates/app_frames" }
+app_denoise = { path = "crates/app_denoise" }
 app_cutout = { path = "crates/app_cutout" }
 app_geom = { path = "crates/app_geom" }
 app_format = { path = "crates/app_format" }

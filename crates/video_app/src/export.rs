@@ -166,6 +166,11 @@ impl Films {
         }
     }
 
+    /// A film is being made.
+    pub fn is_busy(&self) -> bool {
+        self.running.is_some()
+    }
+
     fn take_next(&mut self, app: &mut App) -> Option<(Asked, ExportPlan)> {
         if let Some(plan) = self.waiting.take() {
             app.export.progress = ExportProgress::Working { done: 0, all: 0, left: None };

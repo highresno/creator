@@ -23,7 +23,7 @@ mod watch;
 mod writer;
 
 pub use convert::{RgbaImage, to_rgba};
-pub use copies::{CopyState, LightCopies, Weight, weigh};
+pub use copies::{CopyState, LightCopies, Weight, copy_size, weigh};
 pub use decode::{PictureStream, Shown};
 pub use details::{Details, PictureFacts, look_into};
 pub use endings::kind_of_ending;

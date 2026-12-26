@@ -3,16 +3,18 @@
 use crate::thumbnails::Thumbnails;
 use app_commands::App;
 use app_cutout::{CutoutLink, WithCutouts};
+use app_denoise::{CleanLink, CleanSetup, WithClean};
 use app_media::MediaPool;
 use app_panels::{ShownPicture, WantedPicture};
-use app_project::Project;
 use app_project::graph::Spot;
+use app_project::{CompId, Project};
 use app_render::{
     Engine, Files, FreeLook, Gpu, Job, Look, MediaPictures, NoMedia, Reading, SeenNode, Shot, Sources, Texture,
     Watched, WatchedNode,
 };
 use app_scenes::{SceneLink, WithScenes};
 use app_text::Fonts;
+use app_time::Frame;
 use app_ui_kit::picker::{Probe, SEEN};
 use app_ui_kit::tokens;
 use app_ui_kit::{Context, Desk, NodePicture};
@@ -33,6 +35,12 @@ pub fn graphics_setup() -> WgpuConfiguration {
 /// So long what is missing in the picture may take before it is said.
 const LATE: Duration = Duration::from_millis(300);
 
+/// He stands still when he has been at the same frame of the same project for so long. The film itself is then read, which
+/// would only be in the way while he looks for a place.
+const STILL: Duration = Duration::from_millis(150);
+/// Nothing is made in the background before he has stood still for so long.
+const RESTS: Duration = Duration::from_millis(700);
+
 pub struct EnginePicture {
     engine: Engine,
     state: RenderState,
@@ -46,10 +54,24 @@ pub struct EnginePicture {
     newest: Option<Arc<Texture>>,
     reading: Option<Reading>,
     thumbnails: Thumbnails,
+    /// Makes clean copies of films. `None` = they are cleaned when they are seen.
+    clean: Option<Arc<CleanLink>>,
+    /// What those were made after last.
+    told: Option<Told>,
+    /// Where he is, and since when.
+    at: Option<(Arc<Project>, CompId, Frame, Instant)>,
     /// Since when something in the picture on screen is missing or older than it should be.
     late_since: Option<Instant>,
     /// The card could not make a picture, and he has not been told yet.
     has_failed: bool,
+}
+
+/// What the way to the clean copies was told last.
+struct Told {
+    project: Arc<Project>,
+    at: Option<(CompId, Frame)>,
+    hold: bool,
+    round: u64,
 }
 
 /// What the newest picture was asked with. When it is no longer the same, another one is needed.
@@ -97,6 +119,9 @@ impl EnginePicture {
             newest: None,
             reading: None,
             thumbnails,
+            clean: None,
+            told: None,
+            at: None,
             late_since: None,
             has_failed: false,
         })
@@ -122,6 +147,63 @@ impl EnginePicture {
         self.media = Arc::new(WithCutouts::new(self.media.clone(), link.clone()));
     }
 
+    /// From now on films that are cleaned have copies on the disk that are clean already, so that they can be played.
+    pub fn link_clean(&mut self, setup: CleanSetup, pool: &Arc<MediaPool>) {
+        match CleanLink::start(setup, self.gpu(), pool.clone()) {
+            Ok(link) => {
+                let link = Arc::new(link);
+                self.media = Arc::new(WithClean::new(self.media.clone(), link.clone()));
+                self.clean = Some(link);
+            }
+            Err(why) => log::error!("no clean copies: {why}"),
+        }
+    }
+
+    /// Once in each frame. `is_busy` = a film is being made, which needs the card more. So does what plays.
+    pub fn look_after_clean(&mut self, app: &App, is_busy: bool) {
+        let Some(link) = &self.clean else { return };
+        // While he drags the project is not what it will be.
+        if app.store.is_dragging() {
+            self.told = None;
+            return link.hold();
+        }
+        let (project, round) = (app.store.project(), app.files.round());
+        let at = app.session.comp.map(|comp| (comp, app.session.frame));
+        // For a moment after he has moved the card is his.
+        let moved = self.at.as_ref().and_then(|(.., since)| RESTS.checked_sub(since.elapsed()));
+        if let Some(left) = moved.filter(|_| !app.session.playing) {
+            self.ctx.request_repaint_after(left);
+        }
+        let hold = app.session.playing || is_busy || moved.is_some();
+        // Where he is only counts when he stands still.
+        let is_known = |told: &Told| {
+            Arc::ptr_eq(&told.project, project) && (told.hold, told.round) == (hold, round) && (hold || told.at == at)
+        };
+        if !self.told.as_ref().is_some_and(is_known) {
+            link.follow(project, at, hold, round);
+            self.told = Some(Told { project: project.clone(), at, hold, round });
+        }
+    }
+
+    /// Nothing plays, and nothing he sees has changed for a moment.
+    fn stands_still(&mut self, app: &App, comp: CompId) -> bool {
+        let (project, frame) = (app.seen_project(), app.session.frame);
+        let is_same = |(p, c, f, _): &&(Arc<Project>, CompId, Frame, Instant)| {
+            Arc::ptr_eq(p, project) && (*c, *f) == (comp, frame) && !app.session.playing
+        };
+        let since = self.at.as_ref().filter(is_same).map(|(.., since)| *since);
+        let since = since.unwrap_or_else(|| {
+            let now = Instant::now();
+            self.at = Some((project.clone(), comp, frame, now));
+            now
+        });
+        let left = STILL.checked_sub(since.elapsed()).filter(|left| !left.is_zero());
+        if let (Some(left), false) = (left, app.session.playing) {
+            self.ctx.request_repaint_after(left);
+        }
+        left.is_none() && !app.session.playing
+    }
+
     /// The card, for another engine beside this one.
     pub fn gpu(&self) -> Gpu {
         gpu(&self.state)
@@ -135,6 +217,7 @@ impl EnginePicture {
         let watched = watched(desk);
         let app = &desk.app;
         if let Some(comp) = app.session.comp {
+            let still = self.stands_still(app, comp);
             let solo = app.session.nodes.solo.union(&app.solo_parts()).copied().collect();
             let look = Look { solo, shown: app.looked_at(), watched };
             let free = wanted.free.map(|(view, area)| FreeLook { view, area });
@@ -147,6 +230,7 @@ impl EnginePicture {
                 onion: app.onion(),
                 painting: app.painted_cutout().filter(|_| !app.session.view.clean).map(|part| (part, tint())),
                 behind: Some(tokens::behind_picture()),
+                still,
                 ..Shot::new(comp, app.session.frame.0 as f64)
             };
             let round = app.media_round();

@@ -25,15 +25,22 @@ const OPEN_FOR: Duration = Duration::from_secs(20);
 /// A fault is believed for so long before the file is tried again.
 const TRY_AGAIN: Duration = Duration::from_secs(5);
 const WORKERS: usize = 2;
-/// An export goes straight on, and needs only this part of the memory beside what the viewer has.
-const EXPORT_SHARE: usize = 4;
+/// An export goes straight on, and one frame is looked at closely: each needs only this part of the memory beside what the
+/// viewer has.
+const SHARE: usize = 3;
+/// So many originals may be waited for. He has gone on from those before.
+const MOST_LOOKS: usize = 24;
 /// Of the pictures decoded on the way to the wanted one, so many are kept: he may well step back.
 const KEPT_ON_THE_WAY: usize = 16;
+/// When he stands still these are only good for the frames around the one he looks at. More would push out some of those.
+const KEPT_WHEN_STILL: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Purpose {
     /// The light copy when there is one, and the picture before when one is broken.
     Watch,
+    /// The original, for the viewer when he stands still. The picture before when one is broken.
+    Look,
     /// Always the original, and an error when anything is wrong with it.
     Export,
 }
@@ -70,7 +77,7 @@ type Listener = Arc<dyn Fn() + Send + Sync>;
 struct State {
     cache: HashMap<Want, Kept>,
     /// Of the pictures in it, for each purpose.
-    bytes: [usize; 2],
+    bytes: [usize; 3],
     clock: u64,
     wishes: VecDeque<(Want, Keep)>,
     /// Being read right now.
@@ -136,6 +143,16 @@ impl MediaPool {
         self.wish(want, Keep::Whole)
     }
 
+    /// The memory for pictures asked for with this purpose.
+    pub fn room(&self, purpose: Purpose) -> usize {
+        room(purpose, self.shared.most_bytes)
+    }
+
+    /// What he watches of this film is a light copy.
+    pub fn has_copy(&self, film: &Path) -> bool {
+        self.shared.copies.as_ref().is_some_and(|copies| copies.ready(film).is_some())
+    }
+
     /// The same for a list, where each film shows one picture: those before it are not kept for stepping back.
     pub fn peek_one(&self, want: &Want) -> Option<Answer> {
         self.wish(want, Keep::One)
@@ -147,6 +164,13 @@ impl MediaPool {
         if answer.is_none() && !state.busy.contains(want) {
             state.wishes.retain(|(w, _)| w != want);
             state.wishes.push_front((want.clone(), keep));
+            if want.purpose == Purpose::Look {
+                let mut looks = 0;
+                state.wishes.retain(|(w, _)| {
+                    looks += usize::from(w.purpose == Purpose::Look);
+                    w.purpose != Purpose::Look || looks <= MOST_LOOKS
+                });
+            }
             self.shared.changed.notify_all();
         }
         answer
@@ -249,6 +273,10 @@ impl Kept {
     }
 }
 
+fn room(purpose: Purpose, most_bytes: usize) -> usize {
+    if purpose == Purpose::Watch { most_bytes } else { most_bytes / SHARE }
+}
+
 impl State {
     fn kept(&mut self, want: &Want) -> Option<Answer> {
         self.clock += 1;
@@ -261,7 +289,7 @@ impl State {
     }
 
     fn count_bytes(&mut self) {
-        self.bytes = [0; 2];
+        self.bytes = [0; 3];
         for (want, kept) in &self.cache {
             self.bytes[want.purpose as usize] += kept.bytes();
         }
@@ -271,7 +299,7 @@ impl State {
     fn keep(&mut self, want: Want, answer: Answer, most_bytes: usize) {
         self.clock += 1;
         let (purpose, new) = (want.purpose, want.clone());
-        let most_bytes = if purpose == Purpose::Export { most_bytes / EXPORT_SHARE } else { most_bytes };
+        let most_bytes = room(purpose, most_bytes);
         let kept = Kept { answer, used: self.clock, since: Instant::now() };
         let bytes = &mut self.bytes[purpose as usize];
         *bytes += kept.bytes();
@@ -390,7 +418,7 @@ impl Shared {
         }
         let light = match want.purpose {
             Purpose::Watch => self.copies.as_ref().and_then(|c| c.ready(&want.path)),
-            Purpose::Export => None,
+            Purpose::Look | Purpose::Export => None,
         };
         let source = light.unwrap_or_else(|| want.path.to_path_buf());
         state.clock += 1;
@@ -504,7 +532,7 @@ impl Shared {
             Some(reader) => reader,
             none => {
                 let reader = match want.purpose {
-                    Purpose::Watch => PictureReader::open(&job.source, fps)?,
+                    Purpose::Watch | Purpose::Look => PictureReader::open(&job.source, fps)?,
                     Purpose::Export => PictureReader::open_strict(&job.source, fps, facts.frames)?,
                 };
                 let is_copy = *job.source != *want.path;
@@ -512,9 +540,10 @@ impl Shared {
             }
         };
         let frame = Frame(want.frame.0.clamp(0, (facts.frames - 1).max(0)));
+        let most = if want.purpose == Purpose::Look { KEPT_WHEN_STILL } else { KEPT_ON_THE_WAY };
         reader.picture_with(frame, |frame, picture| {
             passed.push_back((frame, picture.clone()));
-            if passed.len() > KEPT_ON_THE_WAY {
+            if passed.len() > most {
                 passed.pop_front();
             }
         })
@@ -584,7 +613,20 @@ mod tests {
         drop(state);
         pool.keep_only(|_| false);
         let state = pool.shared.lock();
-        assert_eq!((state.cache.len(), state.bytes, state.wishes.len()), (0, [0; 2], 0));
+        assert_eq!((state.cache.len(), state.bytes, state.wishes.len()), (0, [0; 3], 0));
+    }
+
+    #[test]
+    fn only_the_originals_he_asked_for_last_are_waited_for() {
+        let pool = quiet();
+        pool.peek(&want(500, Purpose::Watch));
+        for n in 0..40 {
+            assert!(pool.peek(&want(n, Purpose::Look)).is_none());
+        }
+        let left = wishes(&pool);
+        let looks: Vec<_> = left.iter().filter(|(_, p)| *p == Purpose::Look).map(|(n, _)| *n).collect();
+        assert_eq!(looks, (40 - MOST_LOOKS as i64..40).rev().collect::<Vec<_>>());
+        assert_eq!(left.last(), Some(&(500, Purpose::Watch)));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 use super::Edit;
 use crate::schema;
-use crate::{EditError, Family, Home, Item, ItemId, Items, ParamKey, ParamSet, Thing};
+use crate::{Comp, EditError, Family, Home, Item, ItemId, Items, Layer, ParamKey, ParamSet, Project, Thing};
 use std::sync::Arc;
 
 impl Edit<'_> {
@@ -37,6 +37,19 @@ impl Edit<'_> {
         Ok(())
     }
 
+    /// After every change: what works on the film itself stands before all that changes it, wherever he has put it.
+    pub(crate) fn settle_firsts(&mut self, before: Option<&Project>) {
+        let is_new = |comp: &&Arc<Comp>| before.and_then(|b| b.comp(comp.id)).is_none_or(|old| !Arc::ptr_eq(old, comp));
+        let layers = self.project.comps().filter(is_new).flat_map(|comp| comp.layers());
+        let is_late = |layer: &&Arc<Layer>| !layer.items.of(Family::Effect).is_sorted_by_key(comes_later);
+        let late: Vec<_> = layers.filter(is_late).map(|layer| layer.id).collect();
+        for layer in late {
+            if let Ok(items) = self.items(Thing::Layer(layer)) {
+                items.of_mut(Family::Effect).sort_by_key(comes_later);
+            }
+        }
+    }
+
     /// A part, to switch it off or change its values. Adding and removing have their own functions.
     pub fn item(&mut self, id: ItemId) -> Result<&mut Item, EditError> {
         let holder = self.project.holder(id).ok_or(EditError::Missing("the part"))?;
@@ -71,8 +84,13 @@ impl Edit<'_> {
             }
         }
         self.settle_graphs(None);
+        self.settle_firsts(None);
         Ok(changed)
     }
+}
+
+fn comes_later(item: &Item) -> bool {
+    !schema::FIRST.contains(&item.kind.as_str())
 }
 
 pub(super) fn fit<'a, I: Iterator<Item = &'a schema::ParamSpec>>(

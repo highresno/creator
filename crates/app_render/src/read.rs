@@ -1,3 +1,5 @@
+use crate::passes::Passes;
+use crate::pool::LIGHT;
 use crate::recorded::Texture;
 use crate::{RenderError, Renderer};
 use std::sync::mpsc::{Receiver, channel};
@@ -79,6 +81,35 @@ impl Renderer {
         self.used.truncate(BUFFERS - 1);
         self.used.insert(0, buffer);
         Ok(())
+    }
+}
+
+impl Passes {
+    /// The numbers in a small picture, right in the middle of making another one. It waits for the card, so ask only for
+    /// what is kept then. `None` = the card does not answer.
+    pub(crate) fn numbers(&mut self, texture: &Texture) -> Option<Pixels> {
+        let room = self.made(texture);
+        let size @ [width, height] = room.size();
+        let line = width * LIGHT.block_copy_size(None).unwrap_or(8);
+        let row = line.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let buffer = self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: u64::from(row) * u64::from(height),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None };
+        self.encoder().copy_texture_to_buffer(
+            room.texture.as_image_copy(),
+            wgpu::TexelCopyBufferInfo { buffer: &buffer, layout },
+            wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        );
+        self.submit();
+        self.gpu.answer(&asked(&buffer))?.ok()?;
+        let bytes = buffer.slice(..).get_mapped_range().ok()?;
+        let rows = bytes.chunks(row as usize).filter_map(|r| r.get(..line as usize));
+        let rgba = rows.flat_map(|r| r.as_chunks::<2>().0).map(|b| half(u16::from_le_bytes(*b))).collect();
+        Some(Pixels { size, rgba })
     }
 }
 

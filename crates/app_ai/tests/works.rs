@@ -131,6 +131,7 @@ fn a_list_with_something_wrong_changes_nothing_and_says_what() {
         (json!({ "do": "set", "on": one, "values": { "align": "sideways" } }), "must be one of"),
         (json!({ "do": "set", "on": one, "values": { "font": "No Such Font" } }), "no font called"),
         (json!({ "do": "add_part", "on": one, "kind": "sparkle" }), "gaussian_blur"),
+        (json!({ "do": "add_part", "on": one, "kind": "denoise" }), "a film from a file"),
         (json!({ "do": "add_layer", "kind": "picture" }), "must be one of"),
         (json!({ "do": "paint_it_red" }), "unknown variant"),
         (json!({ "do": "trim", "layer": one, "begin": 4 }), "unknown field"),

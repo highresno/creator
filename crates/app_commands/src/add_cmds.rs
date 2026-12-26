@@ -1,8 +1,10 @@
 //! New comps, layers and effects.
 
 use crate::mask_cmds::some_picture;
+use crate::needs::when;
 use crate::value_rows::RowGroup;
-use crate::{ActsOn, App, Command, Need};
+use crate::{ActsOn, App, Command, Need, Reason};
+use app_cutout::is_film;
 use app_project::{
     Address, Comp, CompId, Edit, EditError, Family, ItemId, LayerId, LayerKind, Name, Project, Span, Thing, Value,
     ValueKind, schema,
@@ -31,7 +33,8 @@ pub fn commands() -> Vec<Command> {
     }
     for effect in schema::items(Family::Effect) {
         let id = format!("{}.{}", Family::Effect.code(), effect.key);
-        out.push(Command::new(id, Need::Check(some_picture), ActsOn::AllSelected, |app| add_effect(app, effect.key)));
+        let need = if schema::ON_FILMS.contains(&effect.key) { some_film } else { some_picture };
+        out.push(Command::new(id, Need::Check(need), ActsOn::AllSelected, |app| add_effect(app, effect.key)));
     }
     out
 }
@@ -125,8 +128,13 @@ pub(crate) fn set_main(e: &mut Edit<'_>, item: ItemId, kind: &str, number: Optio
     e.change_value(&Address::new(Thing::Item(item), &spec.key), Frame(0), &value, false)
 }
 
+fn some_film(app: &App) -> Result<(), Reason> {
+    Need::Targets.check(app)?;
+    when(schema::ON_FILMS.iter().any(|kind| !app.may_have_effect(kind).is_empty()), "no_film_picked")
+}
+
 fn add_effect(app: &mut App, kind: &str) -> Result<(), EditError> {
-    let (targets, number) = (app.with_picture(), app.typed_number.take());
+    let (targets, number) = (app.may_have_effect(kind), app.typed_number.take());
     let add = put_effect(app, kind, number);
     let new = app.store.edit("effect.add", app.place(), add)?;
     // Its values are what he wants next, and in Composite it has a row under its layer.
@@ -140,7 +148,7 @@ fn put_effect(
     kind: &str,
     number: Option<f64>,
 ) -> impl FnOnce(&mut Edit<'_>) -> Result<Vec<ItemId>, EditError> + use<> {
-    let (targets, kind) = (app.with_picture(), kind.to_owned());
+    let (targets, kind) = (app.may_have_effect(kind), kind.to_owned());
     let fps = app.comp().map_or(USUAL.1, |c| c.fps);
     move |e| {
         let new = targets.iter().map(|layer| e.add_item(Thing::Layer(*layer), Family::Effect, &kind));
@@ -154,6 +162,16 @@ fn put_effect(
 }
 
 impl App {
+    /// The picked layers this effect does something on.
+    fn may_have_effect(&self, kind: &str) -> Vec<LayerId> {
+        let mut layers = self.with_picture();
+        if schema::ON_FILMS.contains(&kind) {
+            let project = self.store.project();
+            layers.retain(|id| project.layer(*id).is_some_and(|layer| is_film(project, layer)));
+        }
+        layers
+    }
+
     /// Shows an effect on the picked layers before he has chosen it, with the number he has typed. `None` = no more.
     pub fn try_effect(&mut self, kind: Option<&str>, number: Option<f64>) {
         let tried = kind.map(|kind| self.store.tried(put_effect(self, kind, number)));

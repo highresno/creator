@@ -28,8 +28,9 @@ impl FrameStore {
     }
 
     /// Lets the oldest go until the rest fits. Those in `kept` stay. Asks the disk about everything, so do it rarely.
-    pub fn tidy(&self, kept: &HashSet<String>) -> io::Result<()> {
-        let Some(most) = self.most_bytes else { return Ok(()) };
+    /// Says if there is room for more: those that stay may be too many.
+    pub fn tidy(&self, kept: &HashSet<String>) -> io::Result<bool> {
+        let Some(most) = self.most_bytes else { return Ok(true) };
         let mut shelves = Vec::new();
         let mut all = 0;
         for entry in in_folder(&self.folder)? {
@@ -56,6 +57,18 @@ impl FrameStore {
                 Err(why) => log::info!("{} stays: {why}", path.display()),
             }
         }
+        Ok(all <= most)
+    }
+
+    /// Takes away what somebody was writing when the program ended. Only when nobody writes here now.
+    pub fn clear_parts(&self) -> io::Result<()> {
+        for shelf in in_folder(&self.folder)?.iter().filter(|e| e.path().is_dir()) {
+            for file in in_folder(&shelf.path())? {
+                if file.path().extension().is_some_and(|e| e == PART) {
+                    fs::remove_file(file.path())?;
+                }
+            }
+        }
         Ok(())
     }
 }
@@ -70,6 +83,16 @@ pub struct Shelf {
 impl Shelf {
     fn path(&self, frame: i64, kind: &str) -> PathBuf {
         self.folder.join(format!("{frame}.{kind}"))
+    }
+
+    /// Where a film of many frames, the first of them this one, is written by somebody else. It is there whole or not at
+    /// all too: write it beside its place, under a name that ends with `.part`.
+    pub fn place(&self, frame: i64, kind: &str) -> io::Result<PathBuf> {
+        if !self.folder.is_dir() {
+            fs::create_dir_all(&self.folder)?;
+            self.used();
+        }
+        Ok(self.path(frame, kind))
     }
 
     pub fn has(&self, frame: i64, kind: &str) -> bool {
@@ -87,11 +110,7 @@ impl Shelf {
 
     /// It is there whole or not at all, also when the power goes.
     pub fn write(&self, frame: i64, kind: &str, bytes: &[u8]) -> io::Result<()> {
-        if !self.folder.is_dir() {
-            fs::create_dir_all(&self.folder)?;
-            self.used();
-        }
-        let (path, part) = (self.path(frame, kind), self.path(frame, &format!("{kind}.{PART}")));
+        let (path, part) = (self.place(frame, kind)?, self.path(frame, &format!("{kind}.{PART}")));
         let mut file = fs::File::create(&part)?;
         file.write_all(bytes)?;
         file.sync_data()?;
@@ -173,7 +192,14 @@ mod tests {
                 .unwrap();
         }
         store.shelf("second").used();
-        store.tidy(&HashSet::from(["first".to_owned()])).unwrap();
+        assert!(store.tidy(&HashSet::from(["first".to_owned()])).unwrap());
+        let all = ["first", "second"].map(str::to_owned);
+        let small = FrameStore::new(folder.path(), Some(150));
+        assert!(!small.tidy(&HashSet::from(all)).unwrap(), "both are used, and there is no room for more");
+        let part = folder.path().join("first/8.edge.part");
+        fs::write(&part, "half").unwrap();
+        store.clear_parts().unwrap();
+        assert!(!part.exists());
         let left = |name| store.shelf(name).has(0, "edge");
         assert_eq!([left("first"), left("second"), left("third"), left("fourth")], [true, true, false, false]);
         FrameStore::new(folder.path(), None).tidy(&HashSet::new()).unwrap();

@@ -77,7 +77,7 @@ mod view_tools;
 
 pub use add_cmds::{NewLayer, add_new_layer};
 pub use app::{App, Copied, Notice, OnLine, Pointed, Session, ViewRequest, WhyStay, Zoom};
-pub use app_cutout::{CUTOUT, CutoutState, Stage as CutoutStage};
+pub use app_cutout::{CUTOUT, CutoutState, Stage as CutoutStage, is_film};
 pub use app_media::FilmKind;
 pub use brushes::{Brush, BrushPart, Brushes};
 pub use command::{ActsOn, Command, Refused};

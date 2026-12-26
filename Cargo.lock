@@ -298,6 +298,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "app_denoise"
+version = "0.1.0"
+dependencies = [
+ "app_browse",
+ "app_frames",
+ "app_media",
+ "app_project",
+ "app_render",
+ "app_time",
+ "log",
+ "tempfile",
+]
+
+[[package]]
 name = "app_export"
 version = "0.1.0"
 dependencies = [
@@ -4751,6 +4765,7 @@ dependencies = [
  "app_browse",
  "app_commands",
  "app_cutout",
+ "app_denoise",
  "app_export",
  "app_expr",
  "app_format",

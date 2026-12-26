@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 #[path = "every_command/files.rs"]
 mod files;
-use files::{add_cutout, add_files, add_film, add_scenes, add_sounds, add_these};
+use files::{add_cutout, add_files, add_film, add_films, add_scenes, add_sounds, add_these};
 
 fn scene(registry: &Registry, commands: &[&str], then: impl Fn(&mut App)) -> App {
     let mut app = App::default();
@@ -612,6 +612,7 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
             a.go_to(Frame(15));
         }),
         (&["comp.new"], |a| add_sounds(a, 4), &[], another_file),
+        (&["comp.new"], |a| add_films(a, 4), &[], nothing),
         (&four("layer.new_solid"), nothing, &[], nothing),
         (
             &four("layer.new_solid"),

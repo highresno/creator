@@ -33,6 +33,8 @@ pub(crate) struct Stage<'a> {
     pub graphs: &'a mut Kept,
     pub look: &'a Look,
     pub at_work: Option<LayerId>,
+    /// Nothing plays and nothing is moved: there is time for the films themselves.
+    pub is_still: bool,
     onion: Option<Thing>,
     pub painting: Option<(ItemId, [f64; 3])>,
     solo: Option<&'a BTreeSet<LayerId>>,
@@ -88,6 +90,7 @@ impl<'a> Stage<'a> {
             graphs,
             look,
             at_work,
+            is_still: shot.still,
             onion,
             painting,
             solo,

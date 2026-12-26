@@ -19,6 +19,9 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `matte` | Another layer's alpha or brightness as a part of a mask | same |
 | `cutout` | A person or a thing found in a film from what he painted on it, as a part of a mask. He reads "Roto brush" | same |
 | `hint` | One stroke of that brush: in or out, on one frame of the film | `crates/app_project/src/content/hints.rs` |
+| `denoise` | The effect that takes the noise out of a film | `crates/app_render/src/denoise/mod.rs` |
+| `clean copy` | A film with its noise taken out already, on the disk, to be played. A `light copy` is only smaller | `crates/app_denoise/src/link.rs` |
+| `numbers` (of a film) | What the camera wrote, before it is made into light | `crates/app_render/src/films/numbers.rs` |
 | `ink` | What an outline is filled or stroked with: a colour or a gradient | `crates/app_geom/src/draw.rs` |
 | `pen` | How a stroke goes: width, side, corners, ends, dashes | same |
 | `contour` | One line of a path, open or closed | `crates/app_project/src/content.rs` |

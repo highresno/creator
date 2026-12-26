@@ -237,9 +237,11 @@ mod tests {
 
     #[test]
     fn every_effect_he_can_add_is_drawn() {
-        // `crate::stack` cuts with a mask by itself. A graph is drawn by `crate::graph`.
+        // `crate::stack` cuts with a mask by itself. A graph is drawn by `crate::graph`, and `crate::denoise` needs more of
+        // the film than one picture.
         let all = schema::items(Family::Effect).iter().map(|i| i.key);
-        let mut described: Vec<_> = all.filter(|kind| !["mask", schema::GRAPH_EFFECT].contains(kind)).collect();
+        let mut described: Vec<_> =
+            all.filter(|kind| !["mask", schema::GRAPH_EFFECT, schema::DENOISE].contains(kind)).collect();
         let mut drawn: Vec<_> = DRAWERS.iter().map(|(kind, _)| *kind).collect();
         described.sort_unstable();
         drawn.sort_unstable();

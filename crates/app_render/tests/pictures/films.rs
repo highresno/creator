@@ -13,12 +13,12 @@ type Answer = Option<Result<Arc<Picture>, MediaError>>;
 /// Files that are only made up. `None` = not read yet.
 pub struct Files {
     answer: Mutex<Box<dyn Fn(Frame) -> Answer + Send>>,
-    wishes: Mutex<Vec<Frame>>,
+    pub wishes: Mutex<Vec<Frame>>,
     is_strict: bool,
 }
 
 impl Files {
-    fn new(answer: impl Fn(Frame) -> Answer + Send + 'static) -> Arc<Self> {
+    pub fn new(answer: impl Fn(Frame) -> Answer + Send + 'static) -> Arc<Self> {
         Arc::new(Self { answer: Mutex::new(Box::new(answer)), wishes: Mutex::default(), is_strict: false })
     }
 
@@ -27,7 +27,7 @@ impl Files {
         Self::new(move |_| Some(Ok(picture.clone())))
     }
 
-    fn now(&self, answer: impl Fn(Frame) -> Answer + Send + 'static) {
+    pub fn now(&self, answer: impl Fn(Frame) -> Answer + Send + 'static) {
         *self.answer.lock().unwrap() = Box::new(answer);
     }
 }

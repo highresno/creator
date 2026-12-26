@@ -159,6 +159,13 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Something slow for each frame of a film, kept on the disk: a name made of all that went into it, and a limit | `KeyMaker`, `FrameStore`, `Shelf` | `crates/app_frames/src/lib.rs` |
 | Fetching a file and checking what came | `app_update::fetch_file`, `sha256` | `crates/app_update/src/fetch.rs` |
 | What the roto brush has found in a film, how far it is, trying again | `CutoutLink`, in the app `App::cutouts` | `crates/app_cutout/src/link.rs` |
+| Taking the noise out of a frame of a film, with the frames around it | `Stage::denoise`, for a frame alone `Renderer::clean_frame` | `crates/app_render/src/denoise/mod.rs` |
+| The frames of a film as the camera wrote them, before they are light, and those around one | `Films::numbers`, `Frames::around` | `crates/app_render/src/films/numbers.rs` |
+| Films that are cleaned before they are played, on the disk | `CleanLink`, and `WithClean` around the other files | `crates/app_denoise/src/link.rs` |
+| Which frames of a film a layer shows | `Project::film_use` | `crates/app_project/src/film_use.rs` |
+| The original of a film for the viewer, when he stands still | `MediaPictures::original`, `Purpose::Look` | `crates/app_media/src/pool.rs` |
+| How large a copy of a film is that is only played | `copy_size` | `crates/app_media/src/copies.rs` |
+| Effects that only work on films, and those that always come first | `schema::ON_FILMS`, `schema::FIRST` | `crates/app_project/src/schema/effects.rs` |
 | How far it is, in words | `cutouts::words` | `crates/app_panels/src/cutouts.rs` |
 | Which frames of which scenes a comp needs, and which are not made yet | `runs`, `SceneLink::not_made` | `crates/app_scenes/src/runs.rs` |
 | The camera and the empties of a scene as layers | `Tracks::add_layers` | `crates/app_scenes/src/layers.rs` |

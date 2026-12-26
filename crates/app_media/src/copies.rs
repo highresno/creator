@@ -384,8 +384,9 @@ fn make(
     writer.finish()
 }
 
-/// Even numbers, never larger than the film, at least what the encoder takes.
-fn copy_size(size: [u32; 2]) -> [u32; 2] {
+/// How large a copy of a film is that is only played. Even numbers, never larger than the film, at least what the encoder
+/// takes.
+pub fn copy_size(size: [u32; 2]) -> [u32; 2] {
     let part = (f64::from(LONGEST) / f64::from(size[0].max(size[1]).max(1))).min(1.0);
     size.map(|n| ((f64::from(n) * part / 2.0).round() as u32 * 2).max(16))
 }
