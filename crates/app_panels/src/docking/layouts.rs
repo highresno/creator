@@ -1,7 +1,6 @@
 //! His layouts: named arrangements in the top bar, each with the one he saved and its own way back.
 
 use super::tree::{Arrangement, Node};
-use app_commands::Mode;
 use app_commands::keys::Panel;
 use app_project::Name;
 use serde::{Deserialize, Serialize};
@@ -69,12 +68,6 @@ pub struct Layout {
     pub now: Arrangement,
     /// What "Revert to saved" goes back to.
     pub saved: Arrangement,
-    /// `None` = in both, as all those he makes himself.
-    #[serde(default)]
-    only_in: Option<Mode>,
-    /// The modes where this was the open one when he left them.
-    #[serde(default)]
-    left_in: Vec<Mode>,
     #[serde(skip)]
     before: Vec<(LayoutStep, Arrangement)>,
     #[serde(skip)]
@@ -87,9 +80,6 @@ pub struct Layout {
 pub struct Layouts {
     all: Vec<Layout>,
     current: usize,
-    /// `None` = from a file of before there were modes.
-    #[serde(default)]
-    mode: Option<Mode>,
     #[serde(skip)]
     deleted: Option<Deleted>,
 }
@@ -104,20 +94,7 @@ struct Deleted {
 
 impl Layout {
     fn new(name: Name, arrangement: Arrangement) -> Self {
-        Self {
-            name,
-            saved: arrangement.clone(),
-            now: arrangement,
-            only_in: None,
-            left_in: Vec::new(),
-            before: Vec::new(),
-            after: Vec::new(),
-            told: None,
-        }
-    }
-
-    fn is_in(&self, mode: Mode) -> bool {
-        self.only_in.is_none_or(|only| only == mode)
+        Self { name, saved: arrangement.clone(), now: arrangement, before: Vec::new(), after: Vec::new(), told: None }
     }
 
     pub fn is_changed(&self) -> bool {
@@ -178,113 +155,80 @@ fn over_the_timeline(high: f32, above: Node) -> Node {
     Node::split(false, high, above, Node::area(Panel::Timeline))
 }
 
-/// Those there are from the start, as in the prototype.
-fn usual(mode: Mode) -> Vec<Layout> {
-    let own = |label: &str, root| {
-        let layout = Layout::new(Name::Word(label.into()), Arrangement::of(root));
-        Layout { only_in: Some(mode), ..layout }
-    };
-    let (viewer, properties) = (Node::area(Panel::Viewer), Node::area(Panel::Properties));
-    let beside = |part, left, right| Node::split(true, part, left, right);
-    match mode {
-        Mode::Edit => vec![
-            own("layout.cut", over_the_timeline(0.5, viewer.clone())),
-            own("layout.look", over_the_timeline(0.6, beside(0.76, viewer, properties))),
-        ],
-        Mode::Composite => vec![
-            own("layout.animate", over_the_timeline(0.68, beside(0.76, viewer.clone(), properties.clone()))),
-            own("layout.place", over_the_timeline(0.68, beside(0.24, properties, viewer.clone()))),
-            own("layout.viewer", viewer),
-        ],
-    }
+fn usual(word: &str, root: Node) -> Layout {
+    Layout::new(Name::Word(word.into()), Arrangement::of(root))
 }
 
-/// What the layouts were called before there were modes, and are now.
-const BEFORE_MODES: [(&str, &str); 3] =
+/// The viewer over the timeline, and nothing else.
+fn cut() -> Layout {
+    usual("layout.cut", over_the_timeline(0.5, Node::area(Panel::Viewer)))
+}
+
+/// What those from the start have been called before, and are now.
+const RENAMED: [(&str, &str); 3] =
     [("layout.edit", "layout.animate"), ("layout.panel_left", "layout.place"), ("layout.viewer_only", "layout.viewer")];
 
 impl Default for Layouts {
     fn default() -> Self {
-        let mode = Mode::default();
-        let all: Vec<_> = Mode::ALL.into_iter().flat_map(usual).collect();
-        let current = all.iter().position(|l| l.is_in(mode)).unwrap_or(0);
-        Self { all, current, mode: Some(mode), deleted: None }
+        let (viewer, properties) = (Node::area(Panel::Viewer), Node::area(Panel::Properties));
+        let beside = |part, left, right| over_the_timeline(0.68, Node::split(true, part, left, right));
+        let all = vec![
+            cut(),
+            usual("layout.animate", beside(0.76, viewer.clone(), properties.clone())),
+            usual("layout.place", beside(0.24, properties, viewer.clone())),
+            usual("layout.viewer", viewer),
+        ];
+        Self { all, current: 1, deleted: None }
     }
 }
 
 impl Layouts {
     /// From a file: those that make sense, and the usual ones when there are none.
     pub fn sound(mut self) -> Self {
-        let is_sound = |l: &Layout| l.now.is_sound() && l.saved.is_sound();
-        self.current = self.all.iter().take(self.current).filter(|l| is_sound(l)).count();
-        self.all.retain(is_sound);
+        self.keep(|l| l.now.is_sound() && l.saved.is_sound());
+        self.bring_up();
         if self.all.is_empty() {
             return Self::default();
         }
-        if self.mode.is_none() {
-            self.all.iter_mut().for_each(Self::with_mode);
-            self.put_first(usual(Mode::Edit));
-            self.mode = Some(Mode::Composite);
-        }
-        for mode in Mode::ALL {
-            if !self.all.iter().any(|l| l.is_in(mode)) {
-                self.put_first(usual(mode));
-            }
-        }
-        self.stay_in_mode();
+        self.current = self.current.min(self.all.len() - 1);
         self
     }
 
-    fn put_first(&mut self, layouts: Vec<Layout>) {
-        self.current += layouts.len();
-        self.all.splice(0..0, layouts);
+    /// The open one stays open, or else what stood after it.
+    fn keep(&mut self, stays: impl Fn(&Layout) -> bool) {
+        self.current = self.all.iter().take(self.current).filter(|l| stays(l)).count();
+        self.all.retain(stays);
     }
 
-    /// One from before there were modes: his own are in both.
-    fn with_mode(layout: &mut Layout) {
-        let Name::Word(word) = &layout.name else { return };
-        if let Some((_, now)) = BEFORE_MODES.iter().find(|(before, _)| **before == **word) {
-            layout.name = Name::Word((*now).into());
-            layout.only_in = Some(Mode::Composite);
+    /// Files from before Cut came, and from when Edit had a layout of its own that was nearly like Animate. What he has
+    /// done himself stays.
+    fn bring_up(&mut self) {
+        let mut is_old = false;
+        for layout in &mut self.all {
+            let Name::Word(word) = &layout.name else { continue };
+            if let Some((_, now)) = RENAMED.iter().find(|(before, _)| **before == **word) {
+                layout.name = Name::Word((*now).into());
+                is_old = true;
+            }
+        }
+        if is_old {
+            self.all.insert(0, cut());
+            self.current += 1;
+        }
+        let side_by_side = Node::split(true, 0.76, Node::area(Panel::Viewer), Node::area(Panel::Properties));
+        let look = usual("layout.look", over_the_timeline(0.6, side_by_side));
+        let was_open = self.all.get(self.current) == Some(&look);
+        self.keep(|l| *l != look);
+        let animate = Name::Word("layout.animate".into());
+        if let Some(near) = self.all.iter().position(|l| was_open && l.name == animate) {
+            self.current = near;
         }
     }
 
     /// For the file. The way back is only for as long as the app is open.
     pub fn without_steps(&self) -> Self {
-        let bare = |l: &Layout| Layout { before: Vec::new(), after: Vec::new(), told: None, ..l.clone() };
-        Self { all: self.all.iter().map(bare).collect(), deleted: None, ..*self }
-    }
-
-    pub fn mode(&self) -> Mode {
-        self.mode.unwrap_or_default()
-    }
-
-    /// Those of the mode he is in, by their places among all.
-    pub fn in_mode(&self) -> Vec<usize> {
-        let mode = self.mode();
-        self.all.iter().enumerate().filter(|(_, l)| l.is_in(mode)).map(|(n, _)| n).collect()
-    }
-
-    /// The layouts of this mode, with the one he had open there. Gives whether that is new.
-    pub fn enter(&mut self, mode: Mode) -> bool {
-        let old = self.mode();
-        if old == mode {
-            return false;
-        }
-        self.all.iter_mut().for_each(|l| l.left_in.retain(|m| *m != old));
-        self.current().left_in.push(old);
-        self.mode = Some(mode);
-        // The first one, when he has not been there before.
-        self.current = self.all.iter().position(|l| l.is_in(mode) && l.left_in.contains(&mode)).unwrap_or(0);
-        self.stay_in_mode();
-        true
-    }
-
-    /// The nearest that is in this mode is the open one.
-    fn stay_in_mode(&mut self) {
-        let shown = self.in_mode();
-        let near = shown.iter().copied().find(|n| *n >= self.current).or(shown.last().copied());
-        self.current = near.unwrap_or(0);
+        let bare = |l: &Layout| Layout { saved: l.saved.clone(), ..Layout::new(l.name.clone(), l.now.clone()) };
+        Self { all: self.all.iter().map(bare).collect(), current: self.current, deleted: None }
     }
 
     pub fn all(&self) -> &[Layout] {
@@ -330,18 +274,15 @@ impl Layouts {
         self.all.insert(self.current, Layout::new(name, now));
     }
 
-    /// Not the last one in any mode it is in.
     pub fn can_delete(&self) -> bool {
-        let Some(open) = self.all.get(self.current) else { return false };
-        let others = |mode: Mode| self.all.iter().enumerate().any(|(n, l)| n != self.current && l.is_in(mode));
-        Mode::ALL.into_iter().all(|mode| !open.is_in(mode) || others(mode))
+        self.all.len() > 1
     }
 
     pub fn delete(&mut self) {
         if self.can_delete() {
             let layout = self.all.remove(self.current);
             self.deleted = Some(Deleted { place: self.current, layout, steps: self.steps() });
-            self.stay_in_mode();
+            self.current = self.current.min(self.all.len() - 1);
         }
     }
 
@@ -363,10 +304,8 @@ impl Layouts {
         if self.has_just_deleted()
             && let Some(Deleted { place, layout, .. }) = self.deleted.take()
         {
-            let place = place.min(self.all.len());
-            let is_here = layout.is_in(self.mode());
-            self.all.insert(place, layout);
-            self.current = if is_here { place } else { self.current + usize::from(place <= self.current) };
+            self.current = place.min(self.all.len());
+            self.all.insert(self.current, layout);
             return;
         }
         self.current().undo();
@@ -427,10 +366,10 @@ mod tests {
         let mut all = Layouts::default();
         all.save_as_new();
         all.save_as_new();
-        assert_eq!((all.all().len(), all.current_place()), (7, 4));
-        all.rename(3, "  Mine ");
-        all.rename(4, " ");
-        assert_eq!(all.all()[3].name, Name::own("Mine"));
+        assert_eq!((all.all().len(), all.current_place()), (6, 3));
+        all.rename(2, "  Mine ");
+        all.rename(3, " ");
+        assert_eq!(all.all()[2].name, Name::own("Mine"));
         all.save_as_new();
         assert_eq!(all.current().name, Name::next("layout", std::iter::empty()));
     }
@@ -442,7 +381,7 @@ mod tests {
         all.current().change(LayoutStep::Close, |a| a.close(Panel::Timeline));
         let before = all.clone();
         all.delete();
-        assert!(all.can_undo() && all.all().len() == 4);
+        assert!(all.can_undo() && all.all().len() == 3);
         all.undo();
         assert_eq!(all, before);
         all.undo();
@@ -452,86 +391,72 @@ mod tests {
         all.open(2);
         all.current().change(LayoutStep::Close, |a| a.close(Panel::Viewer));
         all.undo();
-        assert_eq!((all.all().len(), all.can_undo()), (4, true));
+        assert_eq!((all.all().len(), all.can_undo()), (3, true));
         all.undo();
-        assert_eq!(all.all().len(), 5);
-    }
-
-    fn names(all: &Layouts) -> Vec<String> {
-        all.in_mode().iter().map(|n| app_labels::name(&all.all()[*n].name, None)).collect()
-    }
-
-    const EDIT: [&str; 2] = ["layout.cut", "layout.look"];
-    const COMPOSITE: [&str; 3] = ["layout.animate", "layout.place", "layout.viewer"];
-
-    /// The words these have now: any of them may change.
-    fn words(keys: &[&str]) -> Vec<String> {
-        keys.iter().map(|k| app_labels::text(k).to_owned()).collect()
+        assert_eq!(all.all().len(), 4);
     }
 
     #[test]
     fn the_last_layout_stays() {
         let mut all = Layouts::default();
         (0..5).for_each(|_| all.delete());
-        assert_eq!(names(&all).len(), 1);
-        assert!(!all.can_delete());
-        all.enter(Mode::Edit);
-        assert_eq!(names(&all), words(&EDIT), "those of the other mode are not his to lose here");
-        // One in both modes is not taken away when it is the only one in the other.
-        all.save_as_new();
-        assert_eq!((names(&all).len(), all.can_delete()), (3, true));
-        all.enter(Mode::Composite);
-        all.delete();
-        assert_eq!((names(&all).len(), all.can_delete()), (1, false));
-        all.enter(Mode::Edit);
-        assert!(!all.can_delete(), "Composite has only this one");
+        assert_eq!((all.all().len(), all.can_delete()), (1, false));
+    }
+
+    fn word(word: &str) -> Name {
+        Name::Word(word.into())
+    }
+
+    fn names(all: &Layouts) -> Vec<Name> {
+        all.all().iter().map(|l| l.name.clone()).collect()
     }
 
     #[test]
-    fn each_mode_opens_the_layout_he_left() {
-        let mut all = Layouts::default();
-        assert_eq!(names(&all), words(&COMPOSITE));
-        all.open(3);
-        assert!(all.enter(Mode::Edit) && !all.enter(Mode::Edit));
-        assert_eq!((names(&all), all.current_place()), (words(&EDIT), 0));
-        all.open(1);
-        all.enter(Mode::Composite);
-        assert_eq!(all.current_place(), 3);
-        let mut back = all.without_steps().sound();
-        assert_eq!((back.mode(), back.current_place()), (Mode::Composite, 3));
-        back.enter(Mode::Edit);
-        assert_eq!(back.current_place(), 1);
-    }
-
-    #[test]
-    fn layouts_from_before_the_modes_keep_what_he_did_to_them() {
-        let area = |panel| Node::area(panel);
-        let old = |name: Name, panel| Layout::new(name, Arrangement::of(area(panel)));
-        let word = |word: &str| Name::Word(word.into());
+    fn old_layouts_keep_what_he_did_to_them_and_cut_comes_first() {
+        let old = |name: Name, panel| Layout::new(name, Arrangement::of(Node::area(panel)));
         let all = [
             old(word("layout.edit"), Panel::Nodes),
             old(word("layout.panel_left"), Panel::Viewer),
             old(Name::own("Mine"), Panel::Media),
-            old(word("layout.viewer_only"), Panel::Viewer),
         ];
-        let mut all = Layouts { all: all.into(), current: 2, mode: None, deleted: None }.sound();
-        let with_mine = |mut all: Vec<String>, at| {
-            all.insert(at, "Mine".into());
-            all
-        };
-        assert_eq!(names(&all), with_mine(words(&COMPOSITE), 2));
-        assert_eq!(all.current().now, Arrangement::of(area(Panel::Media)), "the one he had open");
-        assert_eq!(all.all()[2].now, Arrangement::of(area(Panel::Nodes)));
-        all.enter(Mode::Edit);
-        assert_eq!(names(&all), with_mine(words(&EDIT), 2));
+        let mut all = Layouts { all: all.into(), current: 2, deleted: None }.sound();
+        assert_eq!(names(&all), [word("layout.cut"), word("layout.animate"), word("layout.place"), Name::own("Mine")]);
+        assert_eq!(all.current().name, Name::own("Mine"), "the one he had open");
+        assert_eq!(all.all()[1].now, Arrangement::of(Node::area(Panel::Nodes)));
+        assert_eq!(all.clone().sound(), all, "once is enough");
+        // Without any of those from the start he has put it up himself: nothing is added.
+        let own = Layouts { all: vec![old(Name::own("Mine"), Panel::Media)], current: 0, deleted: None };
+        assert_eq!(own.clone().sound(), own);
+    }
+
+    #[test]
+    fn look_goes_away_only_when_he_has_done_nothing_to_it() {
+        let above = Node::split(true, 0.76, Node::area(Panel::Viewer), Node::area(Panel::Properties));
+        let mut all = Layouts::default();
+        all.all.insert(1, usual("layout.look", over_the_timeline(0.6, above)));
+        all.open(4);
+        let mut now = all.clone().sound();
+        assert_eq!((names(&now), now.current().name.clone()), (names(&Layouts::default()), word("layout.viewer")));
+        all.open(1);
+        assert_eq!(all.clone().sound().current().name, word("layout.animate"), "the one that is nearly the same");
+        let mut moved = all.clone();
+        moved.reorder(&[1, 0, 2, 3, 4]);
+        assert_eq!(moved.sound().current().name, word("layout.animate"), "wherever it stands");
+        all.current().change(LayoutStep::Close, |a| a.close(Panel::Timeline));
+        let all = all.without_steps();
+        assert_eq!(all.clone().sound(), all);
+        let mut renamed = all;
+        renamed.revert();
+        renamed.rename(1, "Mine");
+        assert_eq!(renamed.without_steps().sound().all().len(), 5);
     }
 
     #[test]
     fn the_open_one_stays_open_when_they_are_sorted() {
         let mut all = Layouts::default();
-        all.open(4);
-        all.reorder(&[0, 1, 4, 2, 3]);
-        assert_eq!((all.current_place(), all.current().now.count()), (2, 1));
+        all.open(3);
+        all.reorder(&[0, 3, 1, 2]);
+        assert_eq!((all.current_place(), all.current().now.count()), (1, 1));
     }
 
     #[test]

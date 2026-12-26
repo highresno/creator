@@ -27,36 +27,34 @@ fn lit(bench: &mut Bench, name: &str, mode: Mode) -> usize {
 }
 
 #[test]
-fn a_mode_has_its_own_layouts_colour_and_open_tracks_and_changes_nothing_in_the_project() {
+fn a_mode_has_its_own_colour_and_open_tracks_and_changes_neither_the_panels_nor_the_project() {
     let (mut bench, [_, middle, ..]) = piled();
     bench.window().desk.app.pick([middle]);
     let revision = bench.window().desk.app.store.revision();
-    assert_eq!(names(&mut bench), ["layout.cut", "layout.look"].map(app_labels::text));
+    let all = ["layout.cut", "layout.animate", "layout.place", "layout.viewer"].map(app_labels::text);
+    assert_eq!(names(&mut bench), all);
     assert!(bench.find_left_of("Middle", 280.0).is_none(), "tracks are closed");
     track_row(&bench, 2);
     assert_eq!(lit(&mut bench, "mode_edit", Mode::Composite), 0);
-    assert!(lit(&mut bench, "mode_edit", Mode::Edit) > 300);
+    assert!(lit(&mut bench, "mode_edit", Mode::Edit) > 40);
     enter(&mut bench, Mode::Composite);
     assert_eq!(bench.window().desk.app.mode(), Mode::Composite);
-    assert_eq!(names(&mut bench), ["layout.animate", "layout.place", "layout.viewer"].map(app_labels::text));
+    assert_eq!(names(&mut bench), all);
     assert_eq!(lit(&mut bench, "mode_composite", Mode::Edit), 0);
     assert!(lit(&mut bench, "mode_composite", Mode::Composite) > 40);
     assert!(bench.find_left_of("Middle", 280.0).is_some(), "each layer has a row");
     assert!(bench.find_left_of("High", 280.0).is_some(), "a track with one layer is called what that is called");
-    // Another layout here, and the first one there.
+    // The panels stay as he has them, also those he has moved without saving.
+    let shown = |bench: &mut Bench| bench.window().shell.panels();
     bench.choose("layout.place");
     enter(&mut bench, Mode::Edit);
-    bench.choose("layout.look");
-    bench.picture("mode_edit_look");
-    let shown = |bench: &mut Bench| {
-        bench.window().shell.panels().iter().map(|(p, r)| (*p, r.left() < 100.0)).collect::<Vec<_>>()
-    };
-    let there = shown(&mut bench);
+    bench.picture("mode_edit_place");
+    let place = shown(&mut bench);
     enter(&mut bench, Mode::Composite);
     bench.picture("mode_composite_place");
-    assert_ne!(shown(&mut bench), there);
-    enter(&mut bench, Mode::Edit);
-    assert_eq!(shown(&mut bench), there);
+    assert_eq!(shown(&mut bench), place);
+    bench.choose("layout.cut");
+    assert_ne!(shown(&mut bench), place);
     let app = &bench.window().desk.app;
     assert_eq!((app.store.revision(), app.session.picked.len()), (revision, 1));
 }

@@ -70,7 +70,10 @@ fn read(text: &str, good: &str) -> (Kept, bool) {
     let spare: Map<String, Value> =
         if text == good { Map::new() } else { serde_json::from_str(good).unwrap_or_default() };
     let mut parts = Parts { all_is_lost: !whole, now: parts, spare };
+    mode_by_itself(&mut parts.now);
+    mode_by_itself(&mut parts.spare);
     let kept = Kept {
+        mode: part(&mut parts, &mut whole, "mode"),
         layouts: part(&mut parts, &mut whole, "layouts"),
         open_comps: part(&mut parts, &mut whole, "open_comps"),
         comp: part(&mut parts, &mut whole, "comp"),
@@ -89,8 +92,17 @@ fn read(text: &str, good: &str) -> (Kept, bool) {
     (kept.sound(), whole)
 }
 
+/// It stood with the layouts for as long as each mode had its own.
+fn mode_by_itself(parts: &mut Map<String, Value>) {
+    let old = parts.get("layouts").and_then(|l| l.get("mode")).filter(|m| !m.is_null()).cloned();
+    if let Some(mode) = old {
+        parts.entry("mode").or_insert(mode);
+    }
+}
+
 fn write(kept: &Kept) -> String {
     let parts = [
+        ("mode", value(&kept.mode)),
         ("layouts", value(&kept.layouts)),
         ("open_comps", value(&kept.open_comps)),
         ("comp", value(&kept.comp)),
@@ -164,18 +176,27 @@ mod tests {
     #[test]
     fn layouts_written_before_there_were_modes_are_read() {
         let mut parts: Value = serde_json::from_str(&write(&Kept::default())).unwrap();
-        let layouts = parts["layouts"].as_object_mut().unwrap();
-        layouts.remove("mode");
-        layouts["current"] = 0.into();
-        let all = layouts["all"].as_array_mut().unwrap();
-        all.drain(..2);
+        parts.as_object_mut().unwrap().remove("mode");
+        parts["layouts"]["current"] = 0.into();
+        let all = parts["layouts"]["all"].as_array_mut().unwrap();
+        all.remove(0);
         for (layout, name) in all.iter_mut().zip(["layout.edit", "layout.panel_left", "layout.viewer_only"]) {
             layout["name"] = serde_json::to_value(app_project::Name::Word(name.into())).unwrap();
-            for new in ["only_in", "left_in"] {
-                layout.as_object_mut().unwrap().remove(new).unwrap();
-            }
         }
         assert_eq!(read(&parts.to_string(), ""), (Kept::default(), true));
+    }
+
+    #[test]
+    fn what_was_written_when_each_mode_had_its_own_layouts_is_read() {
+        let kept = Kept { mode: app_commands::Mode::Edit, ..Kept::default() };
+        let mut parts: Value = serde_json::from_str(&write(&kept)).unwrap();
+        let mode = parts.as_object_mut().unwrap().remove("mode").unwrap();
+        parts["layouts"]["mode"] = mode.clone();
+        for layout in parts["layouts"]["all"].as_array_mut().unwrap() {
+            layout["only_in"] = mode.clone();
+            layout["left_in"] = Value::Array(vec![mode.clone()]);
+        }
+        assert_eq!(read(&parts.to_string(), ""), (kept, true));
     }
 
     #[test]

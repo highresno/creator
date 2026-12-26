@@ -29,6 +29,7 @@ app_update.workspace = true
 crc32fast = "1"
 eframe.workspace = true
 egui-wgpu.workspace = true
+winit = { version = "0.30", default-features = false }
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 log.workspace = true
 pollster.workspace = true

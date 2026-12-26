@@ -9,7 +9,7 @@ mod tree;
 pub use layouts::Layouts;
 
 use app_commands::keys::Panel;
-use app_commands::{LayoutFacts, LayoutRequest, Mode, Notice};
+use app_commands::{LayoutFacts, LayoutRequest, Notice};
 use app_ui_kit::panel::{self, Inside, TabAsk};
 use app_ui_kit::{Area, Context, CursorIcon, Desk, Id, LayerId, Order, PointerButton, Pos2, Rect, Response, Sense, Ui};
 use app_ui_kit::{keys, landing, menu, pos2, text_input, tokens, vec2};
@@ -257,13 +257,6 @@ impl Docking {
     /// One panel over all the others, or back.
     fn maximize(&mut self, panel: Option<Panel>) {
         self.maximized = if self.maximized.is_some() { None } else { panel };
-    }
-
-    /// He is in another mode: it has layouts of its own.
-    pub fn enter(&mut self, mode: Mode) {
-        if self.layouts.enter(mode) {
-            self.maximized = None;
-        }
     }
 
     pub fn open_layout(&mut self, n: usize) {

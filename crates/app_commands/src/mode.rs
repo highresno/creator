@@ -1,5 +1,5 @@
 //! The two ways of working on the same project: cutting and composing. A mode changes nothing in the project. It only says
-//! what he sees from the start: which tracks are open, which rows of values, the layouts and the colour of what is on.
+//! what he sees from the start: which tracks are open, which rows of values and the colour of what is on.
 
 use crate::needs::when;
 use crate::timeline::Folded;

@@ -84,6 +84,8 @@ fn a_layout_is_dragged_to_another_place() {
     let first = end - 6.0 - before.iter().map(wide).sum::<f32>() + 20.0;
     bench.drag([first, 20.0], [end - 30.0, 20.0]);
     let after = names(&mut bench);
-    assert_eq!(after, [before[1].clone(), before[2].clone(), before[0].clone()]);
+    let mut last = before.clone();
+    last.rotate_left(1);
+    assert_eq!(after, last);
     bench.picture("layouts_sorted");
 }

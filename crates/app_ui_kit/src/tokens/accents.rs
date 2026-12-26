@@ -31,6 +31,14 @@ pub fn accent_of(mode: Mode) -> Color32 {
     }
 }
 
+/// The sign of the app: the tile, and the three colours of the ring. As `crates/video_app/icon/`.
+pub fn brand() -> [Color32; 4] {
+    match NOW.get() {
+        Mode::Edit => [grey(0x38_26_1F), grey(0xE8_77_5C), grey(0xF7_A6_93), grey(0xFB_D5_CB)],
+        Mode::Composite => [grey(0x29_25_38), grey(0x9B_7F_E8), grey(0xB9_A5_F6), grey(0xDC_D2_FB)],
+    }
+}
+
 /// Words and signs on it.
 pub fn on_accent() -> Color32 {
     match NOW.get() {

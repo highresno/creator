@@ -15,6 +15,7 @@ mod one_window;
 mod picture;
 mod project_files;
 mod quick_work;
+mod sign;
 mod sound;
 mod this_build;
 mod thumbnails;

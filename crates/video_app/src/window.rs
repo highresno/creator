@@ -6,6 +6,7 @@ use crate::library_files::LibraryFiles;
 use crate::moving::Moving;
 use crate::one_window::Leaving;
 use crate::picture::EnginePicture;
+use crate::sign::Sign;
 use crate::sound::Sound;
 use crate::view_file::ViewFile;
 use crate::work_file::WorkFile;
@@ -36,6 +37,7 @@ pub struct Window {
     pub(crate) films: Films,
     pub(crate) ai: Option<AiLine>,
     sound: Sound,
+    sign: Sign,
     fonts: Receiver<Fonts>,
     view: Option<ViewFile>,
     began: Instant,
@@ -107,6 +109,7 @@ impl Window {
             come_along: Vec::new(),
             ai: None,
             sound,
+            sign: Sign::default(),
             fonts,
             view,
             began,
@@ -350,6 +353,7 @@ impl eframe::App for Window {
             picture.picture(&mut self.desk, wanted);
             picture.look_after_thumbnails(ui.ctx(), &mut self.desk);
         }
+        self.sign.show(self.desk.app.mode(), frame.winit_window().map(|w| &**w));
         self.keep_view(false);
         self.has_drawn = true;
     }

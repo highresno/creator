@@ -156,16 +156,13 @@ impl TopBar {
             self.renames = Some((n, name_of(&docking.layouts, n)));
         }
         let mut right = bar.right() - 8.0;
-        // Those of the mode he is in, by their places among all.
-        let here = docking.layouts.in_mode();
-        let names: Vec<_> = here.iter().map(|n| name_of(&docking.layouts, *n)).collect();
+        let names: Vec<_> = (0..docking.layouts.all().len()).map(|n| name_of(&docking.layouts, n)).collect();
         let room = bar.width() - NOT_LAYOUTS - self.modes_width;
         // A long name is cut in a narrow window, so that there is always room to take hold of it.
         let most = (room - tokens::TAB - tokens::SPACE_1 - 2.0).max(tokens::WINDOW_GRIP);
         let wide = |name: &String| (width(ui.painter(), name, Type::Menu) + 24.0).min(most);
         let widths: Vec<f32> = names.iter().map(wide).collect();
-        let open = here.iter().position(|n| *n == docking.layouts.current_place());
-        let shown = that_fit(&widths, open, room);
+        let shown = that_fit(&widths, Some(docking.layouts.current_place()), room);
         let mut stand: Vec<_> = shown
             .iter()
             .rev()
@@ -179,8 +176,7 @@ impl TopBar {
         stand.reverse();
         let list = ui.scope_id().with("layouts");
         let order = reorder::run(ui, list, Along::X, &stand);
-        let places: Vec<usize> = shown.iter().filter_map(|n| here.get(*n)).copied().collect();
-        for (place, (n, rect)) in places.iter().copied().zip(order.places.iter().copied()).enumerate() {
+        for (place, (n, rect)) in shown.iter().copied().zip(order.places.iter().copied()).enumerate() {
             let words = name_of(&docking.layouts, n);
             if let Some(new) = self.writing(ui, n, rect) {
                 docking.layouts.rename(n, &new);
@@ -207,13 +203,13 @@ impl TopBar {
             }
         }
         if let Some(new) = order.dropped {
-            docking.layouts.reorder(&in_all(docking.layouts.all().len(), &places, &new));
+            docking.layouts.reorder(&in_all(names.len(), &shown, &new));
         }
         if shown.len() < names.len() {
             let at = pos2(right - tokens::TAB, bar.top() + TAB_TOP);
             let arrow = Rect::from_min_size(at, vec2(tokens::TAB, tokens::TAB));
             let hidden =
-                names.iter().enumerate().filter(|(n, _)| !shown.contains(n)).map(|(n, name)| (here[n], name.as_str()));
+                names.iter().enumerate().filter(|(n, _)| !shown.contains(n)).map(|(n, name)| (n, name.as_str()));
             if let Some(n) = more(ui, "more_layouts", arrow, "menu.more_layouts", hidden) {
                 docking.open_layout(n);
             }

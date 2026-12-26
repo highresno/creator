@@ -46,7 +46,6 @@ pub const LABELS: [(&str, Color32); 8] = [
 ];
 /// The knob of a slider in the settings.
 pub const SLIDER_KNOB: f32 = 12.0;
-pub const BRAND: [Color32; 4] = [grey(0x29_25_38), grey(0x9B_7F_E8), grey(0xB9_A5_F6), grey(0xDC_D2_FB)];
 
 // ---------- the picture ----------
 pub const CHECKER_SIZE: f32 = 8.0;

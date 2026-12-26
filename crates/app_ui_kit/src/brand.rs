@@ -1,4 +1,4 @@
-use crate::tokens::{self, BRAND};
+use crate::tokens;
 use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke};
 
 /// The film reel in the top left corner: six parts of a ring around a play mark. On a square of 16.
@@ -6,7 +6,7 @@ pub fn brand(painter: &Painter, rect: Rect) {
     const PARTS: usize = 6;
     let scale = rect.width() / 16.0;
     let at = |x: f32, y: f32| rect.min + egui::vec2(x, y) * scale;
-    let [tile, strong, middle, light] = BRAND;
+    let [tile, strong, middle, light] = tokens::brand();
     painter.rect_filled(rect, tokens::RADIUS, tile);
     let colors = [strong, middle, light];
     for (i, color) in (0..PARTS).zip(colors.into_iter().cycle()) {

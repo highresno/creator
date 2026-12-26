@@ -4,13 +4,15 @@ use crate::docking::Layouts;
 use crate::properties::PartList;
 use crate::shell::Shell;
 use app_commands::value_search::SavedSearch;
-use app_commands::{ExportChoice, Habits, MediaView, Preferences, Shelf, ViewSettings};
+use app_commands::{ExportChoice, Habits, MediaView, Mode, Preferences, Shelf, ViewSettings};
 use app_project::CompId;
 use app_ui_kit::{Desk, tokens};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Kept {
+    /// Edit or Composite.
+    pub mode: Mode,
     pub layouts: Layouts,
     pub open_comps: Vec<CompId>,
     /// The one he was in.
@@ -95,6 +97,7 @@ impl Kept {
 impl Shell {
     pub fn kept(&self, desk: &Desk) -> Kept {
         Kept {
+            mode: desk.app.mode(),
             layouts: self.docking.layouts.without_steps(),
             open_comps: desk.app.open_comps(),
             comp: desk.app.session.comp,
@@ -119,7 +122,7 @@ impl Shell {
     }
 
     pub fn take_up(&mut self, desk: &mut Desk, kept: Kept) {
-        desk.app.set_mode(kept.layouts.mode());
+        desk.app.set_mode(kept.mode);
         self.docking.layouts = kept.layouts;
         self.settings.dialog.at = kept.settings_at.map(Into::into);
         self.export.0.dialog.at = kept.export_at.map(Into::into);

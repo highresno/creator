@@ -18,10 +18,11 @@ project and never a step in undo.
 
 ## Edit and Composite
 
-`Mode` (`app_commands/src/mode.rs`) only says what he sees from the start: which tracks are open, which rows of values, the
-layouts and the accent colour (`tokens::accent()`). It is never in the project, and no command does something else because
+`Mode` (`app_commands/src/mode.rs`) only says what he sees from the start: which tracks are open, which rows of values
+and the accent colour (`tokens::accent()`). The layouts are the same in all modes: Magnus tried a set for each and did not
+want it. It is never in the project, and no command does something else because
 of it: what a drop does follows from whether the track is open. A third mode later, for sound or stills, is one more
-variant with its own layouts in `docking/layouts.rs` and its colour in `tokens/accents.rs`; `Timeline::away` then needs
+variant with its colour in `tokens/accents.rs`; `Timeline::away` then needs
 one place for each mode.
 
 Hard to undo: files with places in them.

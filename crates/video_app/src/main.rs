@@ -12,8 +12,6 @@ const FOLDER: &str = "video_app";
 const FOLDER_EXPERIMENTAL: &str = "video_app_experimental";
 const FOLDER_QUICK: &str = "video_app_quick_";
 
-const SIGN: &[u8] = include_bytes!("../icon/app.png");
-
 fn main() -> eframe::Result {
     if app_update::finish() {
         return Ok(());
@@ -42,10 +40,8 @@ fn main() -> eframe::Result {
     let viewport = viewport.with_min_inner_size(app_ui_kit::tokens::WINDOW_LEAST);
     // The top bar has what the frame of Windows had: `app_ui_kit::window_frame`.
     let viewport = viewport.with_decorations(false);
-    let viewport = match eframe::icon_data::from_png_bytes(SIGN) {
-        Ok(sign) => viewport.with_icon(sign),
-        Err(_) => viewport,
-    };
+    // None of its own: `Sign` gives the window the one of the mode, and this would come over it later.
+    let viewport = viewport.with_icon(eframe::egui::IconData::default());
     let options = eframe::NativeOptions { viewport, wgpu_options: graphics_setup(), ..Default::default() };
     let result = eframe::run_native(
         FOLDER,

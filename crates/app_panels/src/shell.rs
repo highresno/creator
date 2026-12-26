@@ -72,7 +72,6 @@ impl Shell {
         self.viewer.begin();
         tokens::set_brightness(ui.ctx(), desk.app.preferences.brightness);
         tokens::set_mode(ui.ctx(), desk.app.mode());
-        self.docking.enter(desk.app.mode());
         desk.app.settle_tracks();
         let whole = ui.max_rect();
         ui.painter().rect_filled(whole, tokens::SQUARE, tokens::bg());
@@ -182,15 +181,9 @@ impl Shell {
         self.docking.shown().to_vec()
     }
 
-    /// The names of his layouts in this mode, from the left.
+    /// The names of his layouts, from the left.
     pub fn layouts(&self) -> Vec<String> {
-        let layouts = &self.docking.layouts;
-        layouts
-            .in_mode()
-            .iter()
-            .filter_map(|n| layouts.all().get(*n))
-            .map(|l| app_labels::name(&l.name, None))
-            .collect()
+        self.docking.layouts.all().iter().map(|l| app_labels::name(&l.name, None)).collect()
     }
 
     /// The short messages that are on screen.
