@@ -29,4 +29,4 @@ mod viewer;
 mod viewer_tools;
 
 pub use kept::Kept;
-pub use shell::{Shell, ShownPicture, WantedPicture};
+pub use shell::{Shell, ShownPicture, ShownPictures, WantedPicture};

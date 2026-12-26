@@ -407,9 +407,9 @@ impl eframe::App for Window {
         }
         self.pause_copies();
         let wanted = self.shell.wanted_picture(&self.desk.app);
-        let picture = self.picture.as_mut().and_then(|p| p.picture(&mut self.desk, wanted));
+        let pictures = self.picture.as_mut().map(|p| p.picture(&mut self.desk, wanted)).unwrap_or_default();
         self.desk.thumbs.begin();
-        self.shell.show(ui, &mut self.desk, picture);
+        self.shell.show(ui, &mut self.desk, pictures);
         if let Some(picture) = &mut self.picture {
             picture.look(&mut self.desk.probe);
         }

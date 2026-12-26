@@ -4,6 +4,7 @@
 use super::Made;
 use super::measure::MeasurePass;
 use super::watch::Watching;
+use crate::engine::BEFORE_BESIDE;
 use crate::picture::Picture;
 use app_project::{ParamKey, graph::Ran};
 use std::collections::HashMap;
@@ -49,15 +50,21 @@ pub(crate) struct Kept {
     /// A node is drawn again only to see how long it takes: what is kept does not count.
     pub is_timing: bool,
     clock: u64,
+    /// When the last picture in the viewer was made, and the last small one beside it.
+    last: [u64; 2],
 }
 
 impl Kept {
     /// A new picture begins.
-    pub fn begin(&mut self) {
+    pub fn begin(&mut self, is_beside: bool) {
         self.clock += 1;
         self.watching.clear();
         let now = self.clock;
-        self.repeats.retain(|_, (_, used)| *used + 1 >= now);
+        // The one beside has its turn after some others. When it has not come by then, it is gone.
+        let [viewer, beside] = self.last;
+        let is_beside_there = beside + u64::from(BEFORE_BESIDE) + 1 >= now;
+        self.repeats.retain(|_, (_, used)| *used == viewer || (is_beside_there && *used == beside));
+        self.last[usize::from(is_beside)] = now;
         if self.measured.len() > MOST_NUMBERS {
             self.measured.clear();
         }

@@ -7,6 +7,7 @@ mod card;
 mod covers;
 mod numbers;
 
+use crate::engine::BEFORE_BESIDE;
 use crate::passes::Passes;
 use crate::picture::Picture;
 use crate::{MediaPictures, RenderError};
@@ -77,10 +78,15 @@ pub(crate) struct Films {
     /// The frames that are taken from the film itself in this picture, and in the one before.
     sharp: HashSet<(MediaId, Frame)>,
     was_sharp: HashSet<(MediaId, Frame)>,
-    /// The last one that was here, for each layer.
-    last: HashMap<(LayerId, MediaId), Key>,
+    /// The last one that was here, for each layer. `true` = in the small picture beside the viewer's.
+    last: HashMap<(LayerId, MediaId, bool), Key>,
     clock: u64,
     wanted: Vec<Ahead>,
+    /// What the picture in the viewer wanted last, and the small one beside it. Neither takes the place of the other.
+    wanted_in: [Vec<Ahead>; 2],
+    /// So many have been made for the viewer since the last one beside it.
+    since_beside: u8,
+    is_beside: bool,
     is_waiting: bool,
     /// A film was left out, because not even an earlier picture of it is here.
     has_hole: bool,
@@ -93,6 +99,7 @@ pub(crate) struct Films {
     said: HashSet<String>,
 }
 
+#[derive(Clone)]
 struct Ahead {
     /// 0 = now.
     after: u32,
@@ -101,8 +108,8 @@ struct Ahead {
 }
 
 impl Films {
-    pub fn begin(&mut self, is_hdr: bool) {
-        self.is_hdr = is_hdr;
+    pub fn begin(&mut self, is_hdr: bool, is_beside: bool) {
+        (self.is_hdr, self.is_beside) = (is_hdr, is_beside);
         self.is_small = false;
         self.wanted.clear();
         (self.is_waiting, self.has_hole) = (false, false);
@@ -112,17 +119,28 @@ impl Films {
     }
 
     pub fn begin_small(&mut self) {
-        self.begin(false);
+        self.begin(false, false);
         self.is_small = true;
     }
 
     /// Now that all films in the picture are known, what they need next is fetched, the soonest first.
     pub fn end(&mut self, media: &dyn MediaPictures) {
+        if !self.is_small {
+            self.since_beside = if self.is_beside { 0 } else { self.since_beside.saturating_add(1) };
+            if self.since_beside > BEFORE_BESIDE {
+                self.wanted_in[1].clear();
+            }
+            let (own, other) = (usize::from(self.is_beside), usize::from(!self.is_beside));
+            self.wanted_in[own].clone_from(&self.wanted);
+            self.wanted.extend(self.wanted_in[other].iter().cloned());
+        }
         self.wanted.sort_by_key(|w| w.after);
         let mut seen = HashSet::new();
         self.wanted.retain(|w| seen.insert((w.item.id, w.frame)));
         if !self.is_small {
-            self.was_sharp = std::mem::take(&mut self.sharp);
+            if !self.is_beside {
+                self.was_sharp = std::mem::take(&mut self.sharp);
+            }
             media.prepare(self.wanted.drain(..).map(|w| (w.item, w.frame)).collect());
         }
         if let Some(card) = &mut self.card {
@@ -187,9 +205,9 @@ impl Films {
             is_stored: false,
             is_original: false,
         };
-        let place = (ask.layer, item.id);
+        let place = (ask.layer, item.id, self.is_beside);
         let into = Into::Light { profile, is_soft, is_distance };
-        if media.is_light(item) && !self.is_small {
+        if media.is_light(item) && !self.is_small && !self.is_beside {
             let key = Key { is_original: true, ..key.clone() };
             if let Some(picture) = self.original(passes, media, ask, (&key, into)) {
                 self.last.insert(place, key);

@@ -241,6 +241,13 @@ impl App {
         self.eval().camera(self.comp()?, self.now()?)
     }
 
+    /// Picks the one that films now, when there is one that may be touched.
+    pub fn pick_filming_camera(&mut self, adds: bool) {
+        if let Some(camera) = self.camera_to_move() {
+            self.pick_one(Some(camera), adds);
+        }
+    }
+
     /// A camera whose lines are this near.
     pub(crate) fn camera_at(&self, at: Point, reach: f64) -> Option<LayerId> {
         self.free_view()?;

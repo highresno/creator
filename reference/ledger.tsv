@@ -494,6 +494,7 @@ command.view.front	9	not_verified	video_app/tests/window/space.rs::the_number_ke
 command.view.right	9	not_verified	video_app/tests/window/space.rs::the_number_keys_at_the_side_look_from_a_side_with_num_lock_and_without
 command.view.top	9	not_verified	video_app/tests/window/space.rs::the_number_keys_at_the_side_look_from_a_side_with_num_lock_and_without
 command.view.opposite	9	not_verified	video_app/tests/window/space.rs::the_number_keys_at_the_side_look_from_a_side_with_num_lock_and_without
+command.view.camera_picture	9	not_verified	video_app/tests/window/space.rs::the_film_is_seen_small_in_a_corner_from_outside
 rule.text_color_emoji	6	not_verified	app_text/tests/text/looks.rs::a_sign_with_colours_of_its_own_keeps_them_and_moves_like_a_letter
 rule.play_comp	5	not_verified	app_audio/tests/sound/playing.rs::the_picture_shows_what_is_heard_and_not_what_was_handed_over
 rule.play_range_loop	5	not_verified	app_audio/tests/sound/playing.rs::it_goes_round_in_the_range_without_a_gap

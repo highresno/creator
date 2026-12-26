@@ -42,6 +42,8 @@ pub struct Shot {
     /// The colour the window lays the picture on, in display values. What is half see-through is then as light on it as
     /// in a film. `None` = it is not known.
     pub behind: Option<[f64; 3]>,
+    /// It is small, and seen beside the one the viewer is about. That one goes first.
+    pub is_beside: bool,
 }
 
 /// Space seen from outside. Never blurred by a camera, and nothing flat is in it.
@@ -67,6 +69,7 @@ impl Shot {
             free: None,
             output: None,
             behind: None,
+            is_beside: false,
         }
     }
 }
@@ -99,7 +102,7 @@ impl Renderer {
         is_hdr: bool,
     ) -> Result<Picture, RenderError> {
         let detail = 1.0 / f64::from(shot.divide.max(1));
-        self.films.begin(is_hdr);
+        self.films.begin(is_hdr, shot.is_beside);
         self.on_stage(project, shot, sources, |stage| match &shot.output {
             Some(output) => stage.output(output, shot.frame, detail),
             None => stage.comp(shot.comp, shot.frame, detail),
@@ -145,8 +148,8 @@ impl Renderer {
             None => Eval::new(project),
         };
         let (films, strokes, graphs) = (&mut self.films, &mut self.strokes, &mut self.graphs);
-        graphs.begin();
-        self.passes.begin();
+        graphs.begin(shot.is_beside);
+        self.passes.begin(shot.is_beside);
         let made = self.passes.watched(|passes| {
             let mut stage = Stage::new(passes, &eval, sources, (films, strokes, graphs), shot);
             let made = work(&mut stage)?;

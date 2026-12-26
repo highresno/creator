@@ -6,6 +6,8 @@ use app_project::{Address, LayerKind, Value};
 use egui::{Event, Key, Modifiers, PointerButton, pos2};
 
 const MIDDLE: [f32; 2] = [608.0, 345.0];
+/// The film in the corner: its right and bottom edge, and how wide it is.
+const CORNER: (f32, f32, f32) = (1194.0, 605.0, 293.0);
 
 fn number(bench: &mut Bench, param: &str) -> f64 {
     let app = &bench.window().desk.app;
@@ -207,4 +209,132 @@ fn num_1_is_the_whole_size_where_nothing_stands_in_space() {
     bench.point(MIDDLE[0], MIDDLE[1]);
     press_side(&mut bench, Key::End, Key::Num1);
     assert!((bench.window().shell.viewer_zoom() - 1.0).abs() < 1e-3);
+}
+
+/// A red solid far away and turned, a green flat one low at the left in the film, and a camera.
+fn from_outside() -> Bench {
+    let mut bench = Bench::with(&["layer.new_solid", "layer.new_camera", "layer.new_solid"]);
+    bench.point(MIDDLE[0], MIDDLE[1]);
+    set(&mut bench, "three_d", Value::Bool(false));
+    set(&mut bench, "scale", Value::Pair([25.0; 2]));
+    set(&mut bench, "position", Value::Pair([600.0, 1800.0]));
+    set(&mut bench, "solid_color", Value::Color([0.1, 0.8, 0.2, 1.0]));
+    let red = {
+        let comp = bench.window().desk.app.comp().unwrap();
+        comp.layers().find(|l| l.kind == LayerKind::Solid && l.is_in_space()).map(|l| l.id)
+    };
+    bench.window().desk.app.pick_one(red, false);
+    set(&mut bench, "scale", Value::Pair([60.0; 2]));
+    set(&mut bench, "solid_color", Value::Color([0.8, 0.2, 0.2, 1.0]));
+    bench.window().desk.app.pick_one(None, false);
+    bench.key(Modifiers::NONE, Key::Num0);
+    bench.settle();
+    bench
+}
+
+fn corner_picture(bench: &mut Bench) -> app_commands::CameraPicture {
+    bench.window().desk.app.session.view.camera_picture
+}
+
+#[test]
+fn the_film_is_seen_small_in_a_corner_from_outside() {
+    let mut bench = from_outside();
+    let seen = bench.picture("camera_picture");
+    let is_red = |[r, g, _]: [u8; 3]| r > 150 && g < 100;
+    let is_green = |[r, g, _]: [u8; 3]| g > 150 && r < 100;
+    // In the corner at the bottom right: the red one in the middle, the flat green one low at the left.
+    let (right, bottom, wide) = CORNER;
+    let at = |x: f32, y: f32| [(right - wide * (1.0 - x)) as u32, (bottom - wide * 9.0 / 16.0 * (1.0 - y)) as u32];
+    let [x, y] = at(0.5, 0.5);
+    assert!(is_red(seen.at(x, y)), "{:?}", seen.at(x, y));
+    let [x, y] = at(0.15, 0.84);
+    assert!(is_green(seen.at(x, y)), "{:?}", seen.at(x, y));
+    bench.window().desk.run("view.camera_picture");
+    assert!(!is_red(bench.picture("camera_picture_off").at(at(0.5, 0.5)[0], at(0.5, 0.5)[1])));
+}
+
+#[test]
+fn the_small_film_goes_to_another_corner_and_grows_and_esc_takes_it_back() {
+    let mut bench = from_outside();
+    let (right, bottom, wide) = CORNER;
+    let middle = [right - wide / 2.0, bottom - wide * 9.0 / 32.0];
+    bench.carry(middle, [400.0, 250.0]);
+    bench.picture("camera_picture_carried");
+    bench.key(Modifiers::NONE, Key::Escape);
+    bench.let_go([400.0, 250.0]);
+    let start = corner_picture(&mut bench);
+    assert!(start.at_right && start.at_bottom, "Esc");
+    assert!(bench.window().desk.app.free_view().is_some());
+    let inner = [right - wide + 3.0, bottom - wide * 9.0 / 16.0 + 3.0];
+    bench.drag(inner, [inner[0] - 80.0, inner[1] - 45.0]);
+    assert!(corner_picture(&mut bench).wide > start.wide * 1.2, "it is larger");
+    bench.picture("camera_picture_larger");
+    bench.drag(middle, [400.0, 480.0]);
+    let there = corner_picture(&mut bench);
+    assert!(!there.at_right && there.at_bottom);
+    bench.picture("camera_picture_left");
+}
+
+#[test]
+fn a_click_on_the_small_film_picks_the_camera_and_two_go_into_it() {
+    let mut bench = from_outside();
+    let (right, bottom, wide) = CORNER;
+    let [x, y] = [right - wide / 2.0, bottom - wide * 9.0 / 32.0];
+    bench.press(x, y);
+    let app = &bench.window().desk.app;
+    assert_eq!(app.session.active, app.filming_camera());
+    assert!(app.free_view().is_some());
+    bench.picture("camera_picture_picked");
+    bench.press_right(x, y);
+    bench.picture("camera_picture_menu");
+    bench.key(Modifiers::NONE, Key::Escape);
+    bench.press_twice(x, y);
+    assert!(bench.window().desk.app.free_view().is_none(), "he sees through the camera");
+}
+
+#[test]
+fn a_drag_of_the_small_film_ends_when_he_leaves_the_3d_view() {
+    let mut bench = from_outside();
+    let before = corner_picture(&mut bench);
+    let (right, bottom, wide) = CORNER;
+    let inner = [right - wide + 3.0, bottom - wide * 9.0 / 16.0 + 3.0];
+    for (from, to) in
+        [([right - wide / 2.0, bottom - 80.0], [300.0, 250.0]), (inner, [inner[0] - 90.0, inner[1] - 50.0])]
+    {
+        bench.carry(from, to);
+        bench.key(Modifiers::NONE, Key::Num0);
+        assert!(bench.window().desk.app.free_view().is_none());
+        bench.let_go(to);
+        bench.key(Modifiers::NONE, Key::Num0);
+        assert!(bench.window().desk.app.free_view().is_some());
+        assert_eq!(corner_picture(&mut bench), before);
+    }
+}
+
+#[test]
+fn a_colour_is_taken_from_the_small_film_as_he_sees_it() {
+    let mut bench = from_outside();
+    let red = {
+        let app = &mut bench.window().desk.app;
+        let red = app.comp().unwrap().layers().find(|l| l.kind == LayerKind::Solid && l.is_in_space()).map(|l| l.id);
+        app.pick_one(red, false);
+        red
+    };
+    // The field of the colour in Properties.
+    bench.press(1565.0, 237.0);
+    let (right, bottom, wide) = CORNER;
+    let color = |bench: &mut Bench| {
+        let app = &bench.window().desk.app;
+        let at = Address::layer(red.unwrap(), "solid_color");
+        let Some(Value::Color(color)) = app.eval().value(&at, app.now().unwrap()) else { panic!("no colour") };
+        color
+    };
+    let before = color(&mut bench);
+    // The green one is only in the film. The pixels come from the card when it has time.
+    bench.press(right - wide * 0.85, bottom - wide * 9.0 / 16.0 * 0.16);
+    bench.until("the pixels", |bench| color(bench) != before);
+    bench.picture("camera_picture_loupe");
+    let [r, g, _, _] = color(&mut bench);
+    assert!(g > 0.7 && r < 0.2, "{r} {g}");
+    assert_eq!(bench.window().desk.app.session.active, red, "nothing else is picked");
 }

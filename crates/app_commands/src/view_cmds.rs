@@ -31,6 +31,10 @@ pub fn commands() -> Vec<Command> {
     ];
     all.extend([
         ask("view.free_3d", Need::Check(can_look_freely), ViewRequest::TurnFreeView),
+        Command {
+            needs: Need::Check(from_outside),
+            ..turn("view.camera_picture", |view| &mut view.camera_picture.is_on)
+        },
         ask("view.front", Need::Check(can_look_freely), ViewRequest::LookFrom(Side::Front)),
         ask("view.right", Need::Check(can_look_freely), ViewRequest::LookFrom(Side::Right)),
         ask("view.top", Need::Check(can_look_freely), ViewRequest::LookFrom(Side::Top)),
@@ -98,9 +102,13 @@ fn can_look_freely(app: &App) -> Result<(), Reason> {
     when(!app.session.view.clean, "in_clean_view")
 }
 
-fn can_go_here(app: &App) -> Result<(), Reason> {
+fn from_outside(app: &App) -> Result<(), Reason> {
     has_space(app)?;
-    when(app.free_view().is_some(), "not_in_free_view")?;
+    when(app.free_view().is_some(), "not_in_free_view")
+}
+
+fn can_go_here(app: &App) -> Result<(), Reason> {
+    from_outside(app)?;
     let camera = app.comp().zip(app.now()).and_then(|(comp, now)| app.eval().camera(comp, now));
     when(camera.is_some(), "no_camera")?;
     when(app.camera_to_move().is_some(), "locked")

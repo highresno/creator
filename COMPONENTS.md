@@ -305,6 +305,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Where clips and rows of the timeline are, for drawing and for the pointer | `Sight`, `rows::list` | `crates/app_panels/src/timeline/` |
 | A value drawn as a line over time, with its keyframes as points: the volume | `App::{add_points, pull_line, move_points, reset_points}` do it, `timeline/volume.rs` draws and hits | `crates/app_commands/src/levels.rs`, `crates/app_panels/src/timeline/volume.rs` |
 | Where the comp is on the screen, and back | `Stage` | `crates/app_panels/src/viewer/stage.rs` |
+| The film small in a corner of the 3D view | `Film`; its picture is a `Shot` with `is_beside`, which waits for the viewer's own | `crates/app_panels/src/viewer/film.rs`, `crates/app_render/src/engine.rs` |
 | Lines over the picture, seen on anything | `Line`, `dashes` | `crates/app_panels/src/viewer/lines.rs` |
 | The handles | `Gizmo`, `gizmo::under` | `crates/app_panels/src/viewer/gizmo.rs` |
 | Seeing and using the real window in a test | `Bench` | `crates/video_app/tests/window/bench.rs` |

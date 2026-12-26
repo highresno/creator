@@ -19,9 +19,11 @@ const KEEP_FOR: u64 = 8;
 pub(crate) struct Still {
     kept: HashMap<u64, (Arc<Room>, u64)>,
     bytes: u64,
-    /// Everything asked for in this picture and how often, and in the one before.
+    /// Everything asked for in this picture and how often.
     asked: HashMap<u64, u32>,
-    asked_before: HashMap<u64, u32>,
+    /// The same in the one before in the viewer, and in the small one beside it.
+    asked_before: [HashMap<u64, u32>; 2],
+    is_beside: bool,
     round: u64,
     /// How many steps have been done.
     done: u64,
@@ -29,7 +31,7 @@ pub(crate) struct Still {
 
 impl Still {
     fn is_known(&self, id: u64) -> bool {
-        self.asked_before.contains_key(&id) || self.asked.get(&id).is_some_and(|times| *times > 1)
+        self.asked_before.iter().any(|a| a.contains_key(&id)) || self.asked.get(&id).is_some_and(|times| *times > 1)
     }
 
     fn find(&mut self, id: u64) -> Option<Arc<Room>> {
@@ -48,9 +50,10 @@ impl Still {
         self.kept.insert(version.id, (room, self.round));
     }
 
-    fn next_round(&mut self) {
+    fn next_round(&mut self, is_beside: bool) {
         self.round += 1;
-        self.asked_before = std::mem::take(&mut self.asked);
+        self.asked_before[usize::from(self.is_beside)] = std::mem::take(&mut self.asked);
+        self.is_beside = is_beside;
         let oldest = self.round.saturating_sub(KEEP_FOR);
         self.kept.retain(|_, (_, used)| *used >= oldest);
         self.bytes = self.kept.values().map(|(room, _)| room.bytes()).sum();
@@ -74,8 +77,8 @@ enum Next {
 
 impl Passes {
     /// A new picture begins.
-    pub fn begin(&mut self) {
-        self.still.next_round();
+    pub fn begin(&mut self, is_beside: bool) {
+        self.still.next_round(is_beside);
     }
 
     pub fn record(&mut self, target: &Texture, step: Step, from: &[&Texture]) {

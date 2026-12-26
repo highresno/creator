@@ -5,7 +5,7 @@ use crate::graphs::Graph;
 use crate::scene::{RED, SIZE, Scene, near};
 use app_media::{Chroma, Coding, Layout, Matrix, MediaError, Picture, to_rgba};
 use app_project::{LayerId, LayerKind, MediaFacts, MediaItem, MediaKind, ScenePass, SceneSource, Thing, Value};
-use app_render::{Engine, Gpu, Job, MediaPictures, RenderError, Shot};
+use app_render::{Engine, Gpu, Job, MediaPictures, RenderError, Renderer, Shot};
 use app_time::{Fps, Frame};
 use std::sync::{Arc, Mutex};
 
@@ -382,4 +382,57 @@ fn when_he_stands_still_a_film_is_not_shown_from_its_light_copy() {
     scene.sources.media = files;
     assert_eq!(scene.light_as(&Shot { still: true, ..scene.shot() }), coarse);
     assert!(!scene.renderer.is_waiting());
+}
+
+#[test]
+fn the_small_one_beside_waits_for_the_other_but_not_forever() {
+    let files = Files::new(|_| Some(Ok(Arc::new(grey(255)))));
+    let mut scene = Scene::new();
+    film(&mut scene, files, SIZE);
+    let engine = Engine::start(Gpu::without_window().unwrap(), || {}).unwrap();
+    let ask = |frame: f64, is_beside: bool| {
+        let shot = Shot { frame, is_beside, ..scene.shot() };
+        engine.ask(Job { project: Arc::clone(scene.store.project()), shot, sources: scene.sources.clone() });
+    };
+    let began = std::time::Instant::now();
+    let next = || loop {
+        if let Some(finished) = engine.finished() {
+            assert!(finished.picture.is_ok());
+            return finished.shot.is_beside;
+        }
+        assert!(began.elapsed().as_secs() < 60, "nothing came");
+        std::thread::yield_now();
+    };
+    // Like a drag: there is always another one to make.
+    ask(0.0, false);
+    ask(0.0, true);
+    ask(1.0, false);
+    let mut others = 0;
+    for frame in 2.. {
+        if next() {
+            break;
+        }
+        others += 1;
+        ask(f64::from(frame % 20), false);
+    }
+    assert!((1..20).contains(&others), "after {others} others");
+}
+
+#[test]
+fn the_picture_in_the_viewer_and_the_small_one_do_not_forget_what_the_other_waits_for() {
+    let files = Files::new(|_| None);
+    let mut scene = Scene::new();
+    film(&mut scene, files.clone(), SIZE);
+    let beside = |frame: f64| Shot { frame, is_beside: true, ..scene.shot() };
+    let (small, other) = (beside(10.0), Shot { frame: 30.0, ..scene.shot() });
+    let is_wished = |frame: i64| files.wishes.lock().unwrap().contains(&Frame(frame));
+    let mut renderer = Renderer::new(Gpu::without_window().unwrap());
+    let mut make = |shot: &Shot| drop(renderer.shown(scene.store.project(), shot, &scene.sources).unwrap());
+    make(&small);
+    make(&other);
+    assert!(is_wished(10) && is_wished(30), "the viewer keeps the small one's");
+    make(&small);
+    assert!(is_wished(10) && is_wished(30), "and the other way round");
+    (0..6).for_each(|_| make(&other));
+    assert!(!is_wished(10), "it is gone when the small one is");
 }

@@ -9,6 +9,9 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+/// After so many pictures the small one beside them has its turn, also when there is more to do.
+pub(crate) const BEFORE_BESIDE: u8 = 3;
+
 /// What the window wants to show.
 #[derive(Clone)]
 pub struct Job {
@@ -50,6 +53,7 @@ pub struct FinishedSmall {
 }
 
 enum Work {
+    /// The one the viewer is about, or the small one beside it.
     Shown(Box<Job>),
     Small(SmallJob, (Small, u32)),
 }
@@ -72,7 +76,9 @@ fn make(renderer: &mut Renderer, work: Work) -> Made {
     // Else pictures pile up on the card, and the window waits behind them.
     renderer.passes.wait_for_card();
     let (is_waiting, has_hole) = (renderer.is_waiting(), renderer.has_hole());
-    let nodes = renderer.seen_nodes().unwrap_or_else(|why| {
+    // The nodes on screen belong to the one the viewer is about.
+    let nodes = if job.shot.is_beside { Ok(Vec::new()) } else { renderer.seen_nodes() };
+    let nodes = nodes.unwrap_or_else(|why| {
         log::error!("no pictures of nodes: {why}");
         Vec::new()
     });
@@ -102,8 +108,26 @@ struct Desk {
     finished_small: Vec<FinishedSmall>,
     job: Option<Job>,
     finished: Option<Finished>,
+    /// The small one beside it.
+    beside: Option<Job>,
+    finished_beside: Option<Finished>,
+    /// So many have been made since the one beside waits.
+    before_beside: u8,
     is_at_work: bool,
     closing: bool,
+}
+
+impl Desk {
+    /// The one beside waits for the other, but not forever: when something is dragged there is always another one.
+    fn next_shown(&mut self) -> Option<Job> {
+        let is_its_turn = self.before_beside >= BEFORE_BESIDE || self.job.is_none();
+        if is_its_turn && let Some(job) = self.beside.take() {
+            self.before_beside = 0;
+            return Some(job);
+        }
+        self.before_beside = if self.beside.is_some() { self.before_beside + 1 } else { 0 };
+        self.job.take()
+    }
 }
 
 struct Shared {
@@ -140,6 +164,9 @@ impl Engine {
                     broke_down(of)
                 });
                 match made {
+                    Made::Shown(finished) if finished.shot.is_beside => {
+                        at_work.desk().finished_beside = Some(*finished);
+                    }
                     Made::Shown(finished) => at_work.desk().finished = Some(*finished),
                     Made::Small(finished) => at_work.desk().finished_small.push(finished),
                 }
@@ -150,15 +177,20 @@ impl Engine {
         Ok(Self { shared, thread: Some(thread) })
     }
 
+    /// Takes the place of what was asked for before and is not begun. One beside only takes that of another one beside.
     pub fn ask(&self, job: Job) {
-        self.shared.desk().job = Some(job);
+        let mut desk = self.shared.desk();
+        let place = if job.shot.is_beside { &mut desk.beside } else { &mut desk.job };
+        *place = Some(job);
+        drop(desk);
         self.shared.bell.notify_one();
     }
 
     /// Everything asked for has been made and fetched.
     pub fn is_idle(&self) -> bool {
         let desk = self.shared.desk();
-        !desk.is_at_work && desk.job.is_none() && desk.finished.is_none()
+        let is_empty = |job: &Option<Job>, finished: &Option<Finished>| job.is_none() && finished.is_none();
+        !desk.is_at_work && is_empty(&desk.job, &desk.finished) && is_empty(&desk.beside, &desk.finished_beside)
     }
 
     /// Takes the place of the small pictures that were asked for before.
@@ -172,9 +204,16 @@ impl Engine {
         std::mem::take(&mut self.shared.desk().finished_small)
     }
 
-    /// The newest finished picture, once.
+    /// The newest finished picture, once. Then the newest one beside it.
     pub fn finished(&self) -> Option<Finished> {
-        self.shared.desk().finished.take()
+        let mut desk = self.shared.desk();
+        desk.finished.take().or_else(|| desk.finished_beside.take())
+    }
+
+    /// He no longer looks at the one beside.
+    pub fn drop_beside(&self) {
+        let mut desk = self.shared.desk();
+        (desk.beside, desk.finished_beside) = (None, None);
     }
 }
 
@@ -195,7 +234,7 @@ fn next_work(shared: &Shared) -> Option<Work> {
         if desk.closing {
             return None;
         }
-        if let Some(job) = desk.job.take() {
+        if let Some(job) = desk.next_shown() {
             desk.is_at_work = true;
             return Some(Work::Shown(Box::new(job)));
         }
