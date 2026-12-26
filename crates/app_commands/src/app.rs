@@ -2,6 +2,7 @@ use crate::ViewTool;
 use crate::assets::{AssetsSession, Library};
 use crate::browse::Browse;
 use crate::comp_cmds::Tabs;
+use crate::copied_effects::CopiedEffects;
 use crate::copied_keys::CopiedKeys;
 use crate::cutouts::{Cutouts, UNLOCK};
 use crate::eases::Eased;
@@ -26,7 +27,7 @@ use crate::view_cmds::USE_AGX;
 use crate::{FreeView, Mode, Operation, Side, ViewSettings};
 use app_path::PointAt;
 use app_project::{
-    Address, Comp, CompId, Ease, Eval, Expressions, Family, GraphId, Item, ItemId, KeyId, Layer, LayerId, Memory,
+    Address, Comp, CompId, Ease, End, Eval, Expressions, Family, GraphId, Item, ItemId, KeyId, Layer, LayerId, Memory,
     Moment, ParamKey, Place, RulerGuideId, Runner, Store, StoreId, Thing, Value,
 };
 use app_text::{Fonts, Measuring};
@@ -117,6 +118,19 @@ pub struct Pointed {
     pub time: Option<(LayerId, crate::OnTime)>,
     /// It is on the button that works this cutout out again, that way.
     pub run: Option<(ItemId, app_project::content::HintWay)>,
+    /// A handle of a fade.
+    pub fade: Option<OnFade>,
+}
+
+/// What a handle of a fade is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OnFade {
+    /// How long the fade at this end is.
+    Long(LayerId, End),
+    /// How its line bends.
+    Bend(LayerId, End),
+    /// The clip that goes over into another, or could, and that one.
+    Cross([LayerId; 2]),
 }
 
 /// Where on the line of a value the pointer is.
@@ -351,6 +365,8 @@ pub struct App {
     pub copied_clips: Option<CopiedClips>,
     /// The keyframes he copied, when they were copied last. Ctrl+V is for them then.
     pub copied_keys: Option<CopiedKeys>,
+    /// The effects he copied last, for other layers.
+    pub copied_effects: Option<CopiedEffects>,
     /// The easing he copied, one for each way between two keys.
     pub copied_eases: Vec<Vec<Ease>>,
     /// For the clipboard of the computer: the names of what he copied. Without words there Ctrl+V never comes to the app.

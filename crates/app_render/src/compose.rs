@@ -21,6 +21,8 @@ use std::sync::Arc;
 const MOST_FOR_EFFECTS: f64 = 4.0;
 /// A corner that nearly touches the camera is endlessly large. Nothing is drawn finer than this many texels to a pixel.
 const MOST_SCALE: f64 = 16.0;
+/// A picture is seen for a whole frame, so a fade is taken in the middle of it.
+const IN_FRAME: f64 = 0.5;
 
 /// One picture being made.
 pub(crate) struct Stage<'a> {
@@ -114,6 +116,8 @@ impl<'a> Stage<'a> {
         let solo = self.solo.filter(|_| self.depth == 0);
         // Neighbours in space stand among each other; what is flat, or changes all below it, divides them.
         let mut in_space = Vec::new();
+        // What lies under a clip that goes over into the next, and which clip that is.
+        let mut under: Option<(LayerId, Arc<Texture>)> = None;
         for layer in comp.draw_order() {
             self.expect(comp, layer, moment);
             if !is_seen(comp, layer, frame) || solo.is_some_and(|s| !s.contains(&layer.id)) || !has_picture(layer) {
@@ -128,7 +132,24 @@ impl<'a> Stage<'a> {
             }
             self.stand((comp, &in_space, moment), &board);
             in_space.clear();
-            let opacity = self.opacity(layer, moment);
+            let faded = comp.faded(layer, frame + IN_FRAME);
+            let from = under.take().zip(faded.comes).filter(|((under, _), (from, _))| under == from);
+            let from = from.filter(|_| layer.kind != LayerKind::Adjustment).map(|((_, under), (_, on))| (under, on));
+            let opacity = self.own_opacity(layer, moment) * if from.is_some() { faded.own } else { faded.picture() };
+            if faded.goes.is_some() && from.is_none() && layer.kind != LayerKind::Adjustment {
+                under = Some((layer.id, self.below(&texture, whole_of(&texture))));
+            }
+            if let Some((alone, on)) = from {
+                // One picture with the first clip, one with the second, and then from one to the other.
+                let to_texels = board.from_comp.after(&self.eval.layer_matrix(layer.id, moment));
+                self.lay(
+                    (comp, layer, moment),
+                    Laying { to_texels, opacity, blend: self.blend(layer, moment) },
+                    &alone,
+                );
+                self.go_over(&alone, on, &texture);
+                continue;
+            }
             if opacity <= 0.0 {
                 continue;
             }
@@ -158,7 +179,21 @@ impl<'a> Stage<'a> {
         self.free.filter(|_| self.depth == 0)
     }
 
-    pub(crate) fn opacity(&self, layer: &Layer, moment: Moment) -> f64 {
+    /// With its fades.
+    pub(crate) fn opacity(&self, comp: &Comp, layer: &Layer, moment: Moment) -> f64 {
+        self.own_opacity(layer, moment) * comp.faded(layer, moment.frame + IN_FRAME).picture()
+    }
+
+    /// So much of `to` becomes what is in `from`, which is as large.
+    fn go_over(&mut self, from: &Texture, on: f64, to: &Texture) {
+        let [w, h] = to.size().map(f64::from);
+        let before = self.below(to, whole_of(to));
+        let [a, b, c] = matrix_rows(&Mat3::IDENTITY);
+        let rows = [a, b, c, [0.0, 0.0, w, h], [0.0; 4], [on, blend::NORMAL as f64, 0.0, 0.0], [0.0; 4]];
+        self.passes.draw(shader!("adjust"), &rows, &[from, &before], Onto::Inside(whole_of(to)), to);
+    }
+
+    fn own_opacity(&self, layer: &Layer, moment: Moment) -> f64 {
         self.eval.number(Thing::Layer(layer.id), "opacity", moment) / 100.0
     }
 
@@ -396,8 +431,7 @@ impl<'a> Stage<'a> {
             return;
         }
         let Some(to_layer) = laying.to_texels.inverse() else { return };
-        let [width, height] = target.size();
-        let whole = [0, 0, width, height];
+        let whole = whole_of(target);
         let size = self.layer_size(comp, layer, moment);
         let shape = [0.0, 0.0, size[0], size[1]];
         let [a, b, c] = matrix_rows(&to_layer);
@@ -422,6 +456,11 @@ impl<'a> Stage<'a> {
         self.passes.copy_area(target, &copy, area);
         copy
     }
+}
+
+fn whole_of(texture: &Texture) -> [u32; 4] {
+    let [w, h] = texture.size();
+    [0, 0, w, h]
 }
 
 /// So the detail does not change on every frame while the layer is scaled.

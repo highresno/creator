@@ -262,6 +262,21 @@ pub fn across(rect: Rect, colors: &[Color32]) -> Shape {
     Shape::mesh(mesh)
 }
 
+/// All from a line up to this height. The line goes from left to right.
+pub fn above(line: &[Pos2], top: f32, color: Color32) -> Shape {
+    let mut mesh = Mesh::default();
+    for (i, at) in line.iter().enumerate() {
+        mesh.colored_vertex(pos2(at.x, top), color);
+        mesh.colored_vertex(*at, color);
+        if i > 0 {
+            let first = 2 * i as u32 - 2;
+            mesh.add_triangle(first, first + 1, first + 2);
+            mesh.add_triangle(first + 1, first + 2, first + 3);
+        }
+    }
+    Shape::mesh(mesh)
+}
+
 /// Takes the corners off what was drawn in `rect`: a mesh has none of its own. `around` = what is beside it.
 pub fn rounded(painter: &Painter, rect: Rect, corners: egui::CornerRadius, around: Color32) {
     let wide = f32::from(corners.nw) / 2.0;

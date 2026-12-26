@@ -261,6 +261,11 @@ impl Reading<'_> {
         put(&mut out, "track", json!(written(Thing::Track(layer.track))));
         put(&mut out, "locked", json!(comp.is_locked(layer)));
         put(&mut out, "sound_off", json!(layer.sound_off));
+        for (key, fade) in [("fade_in", layer.fades.start), ("fade_out", layer.fades.finish)] {
+            if fade.long.0 > 0 {
+                put(&mut out, key, rounded(comp.fps.seconds(fade.long)));
+            }
+        }
         put(&mut out, "color", json!(layer.color));
         if self.project.source_seconds(layer).is_some() {
             put(

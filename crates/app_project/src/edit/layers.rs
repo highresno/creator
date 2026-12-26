@@ -31,6 +31,7 @@ impl Edit<'_> {
             tied_at: None,
             muted: false,
             sound_off: false,
+            fades: Default::default(),
             params: ParamSet::default(),
             items: Default::default(),
             markers: Vec::new(),

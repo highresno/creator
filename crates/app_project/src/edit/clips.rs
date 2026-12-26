@@ -1,7 +1,7 @@
 use super::nest::change_values;
 use super::sources::picks_layers;
 use super::{CopyTo, Edit};
-use crate::{CompId, EditError, Family, LayerId, Marker, Thing, Value};
+use crate::{CompId, EditError, Fade, Family, LayerId, Marker, Thing, Value};
 use app_time::{Fps, Frame};
 use std::sync::Arc;
 
@@ -37,8 +37,10 @@ impl Edit<'_> {
         self.trim_end(id, frame)?;
         self.split_time([id, after])?;
         let old = self.layer(id)?;
+        old.fades.finish = Fade::default();
         old.markers.retain(|m| m.frame < frame);
         old.markers.iter_mut().for_each(|m| m.length = m.length.min(frame - m.frame));
+        self.layer(after)?.fades.start = Fade::default();
         self.layer(after)?.markers.retain_mut(|m| cut_before(m, frame));
         for group in self.comp(comp)?.groups.iter_mut().filter(|g| g.layers.contains(&id)) {
             group.layers.push(after);

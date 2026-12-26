@@ -3,7 +3,7 @@
 //! a track that becomes two.
 
 use super::Edit;
-use crate::{Comp, CompId, EditError, Layer, LayerId, Span, Thing, Track, TrackId};
+use crate::{Comp, CompId, EditError, Fade, Layer, LayerId, Span, Thing, Track, TrackId};
 use app_time::Frame;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -73,6 +73,7 @@ impl Edit<'_> {
 
     /// The same, after the change was made.
     pub fn put_back_places(&mut self, before: &Arc<Comp>, always: &dyn Fn(TrackId) -> bool) -> Result<(), EditError> {
+        self.keep_crosses(before)?;
         let after = self.home(before.id)?;
         if Arc::ptr_eq(before, &after) {
             return Ok(());
@@ -150,7 +151,7 @@ impl Edit<'_> {
             }
             self.order_layers(&order)?;
         }
-        Ok(())
+        self.keep_crosses(before)
     }
 
     /// Takes a layer to another track, where nothing is in its way.
@@ -170,23 +171,30 @@ impl Edit<'_> {
         self.order_layers(&order)
     }
 
-    /// Takes the time of these away from all others on the track: a clip in the way is cut off, cut in two or gone.
+    /// Takes the time of these away from all others on the track: a clip in the way is cut off, cut in two or gone. Two that
+    /// meet where the later one fades in go over into each other for as long as that fade is.
     fn cut_away(&mut self, comp: CompId, track: TrackId, these: &[LayerId], frame: Frame) -> Result<(), EditError> {
         let home = self.home(comp)?;
-        let over: Vec<Span> =
-            these.iter().filter_map(|l| home.layer(*l)).filter(|l| l.track == track).map(|l| l.span).collect();
+        let on = these.iter().filter_map(|l| home.layer(*l)).filter(|l| l.track == track);
+        let over: Vec<_> = on.map(|l| (l.span, l.span.start + l.fades_now().start.long)).collect();
         self.keep_places(comp, &|_| false, |e| {
-            for span in over {
+            for (span, whole) in over {
                 let home = e.home(comp)?;
                 let mut gone = Vec::new();
                 for layer in home.stack(track).into_iter().filter(|l| !these.contains(&l.id) && l.span.overlaps(span)) {
                     match (layer.span.start < span.start, span.end < layer.span.end) {
                         (false, false) => gone.push(Thing::Layer(layer.id)),
-                        (false, true) => e.trim_start(layer.id, span.end)?,
-                        (true, false) => e.trim_end(layer.id, span.start)?,
+                        (false, true) => {
+                            let long = layer.fades_now().start.long;
+                            e.trim_start(layer.id, layer.span.start.max(span.end - long))?;
+                        }
+                        (true, false) => {
+                            e.trim_end(layer.id, layer.span.end.min(whole))?;
+                            e.layer(layer.id)?.fades.finish = Fade::default();
+                        }
                         (true, true) => {
                             e.split_layer(layer.id, span.end)?;
-                            e.trim_end(layer.id, span.start)?;
+                            e.trim_end(layer.id, whole)?;
                         }
                     }
                 }

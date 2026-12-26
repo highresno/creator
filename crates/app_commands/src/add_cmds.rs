@@ -3,7 +3,6 @@
 use crate::drawing::fill_new_layer;
 use crate::mask_cmds::some_picture;
 use crate::needs::when;
-use crate::value_rows::RowGroup;
 use crate::{ActsOn, App, Command, Need, Reason};
 use app_cutout::is_film;
 use app_project::{
@@ -136,13 +135,14 @@ fn some_film(app: &App) -> Result<(), Reason> {
     when(schema::ON_FILMS.iter().any(|kind| !app.may_have_effect(kind).is_empty()), "no_film_picked")
 }
 
+/// Layers, each with the effects that have just come on it.
+pub(crate) type Effects = Vec<(LayerId, Vec<ItemId>)>;
+
 fn add_effect(app: &mut App, kind: &str) -> Result<(), EditError> {
     let (targets, number) = (app.may_have_effect(kind), app.typed_number.take());
     let add = put_effect(app, kind, number);
     let new = app.store.edit("effect.add", app.place(), add)?;
-    // Its values are what he wants next, and in Composite it has a row under its layer.
-    targets.iter().zip(&new).for_each(|(layer, item)| app.open_group(*layer, RowGroup::Part(*item), false));
-    app.session.parts = new.into_iter().collect();
+    app.show_new_effects(targets.into_iter().zip(new.into_iter().map(|item| vec![item])).collect());
     Ok(())
 }
 
@@ -166,7 +166,7 @@ fn put_effect(
 
 impl App {
     /// The picked layers this effect does something on.
-    fn may_have_effect(&self, kind: &str) -> Vec<LayerId> {
+    pub(crate) fn may_have_effect(&self, kind: &str) -> Vec<LayerId> {
         let mut layers = self.with_picture();
         if schema::ON_FILMS.contains(&kind) {
             let project = self.store.project();

@@ -21,6 +21,7 @@ mod easing;
 mod empty;
 mod export;
 mod exposed;
+mod fades;
 mod fields;
 mod files;
 mod fonts;

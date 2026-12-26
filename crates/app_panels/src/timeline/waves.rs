@@ -34,20 +34,21 @@ pub fn draw(ui: &Ui, desk: &Desk, sight: &Sight, layer: &Layer, rect: Rect, look
     let count = ((seen.right() - start) / step - first).ceil().max(0.0) as usize;
     let (from, wide) = (layer.span.start.0 as f64 + sight.frames(first * step), sight.frames(step));
     let peaks = wave.columns(layer, sight.comp.fps, from, wide, count);
-    let times = heard(desk, layer, look);
+    let times = heard(desk, sight, layer, look);
     let peaks = peaks.into_iter().enumerate().map(|(i, peak)| peak.louder(times(from + wide * (i as f64 + 0.5))));
     waveform::bars(&ui.painter().with_clip_rect(seen), rect, start + first * step, peaks, color);
 }
 
 /// How many times as loud a layer is on a frame. When another value or code decides, the wave is that of the file:
 /// working it out for each bar would take too long.
-fn heard<'a>(desk: &Desk, layer: &'a Layer, look: Look) -> impl Fn(f64) -> f32 + 'a {
+fn heard<'a>(desk: &Desk, sight: &'a Sight, layer: &'a Layer, look: Look) -> impl Fn(f64) -> f32 + 'a {
     let at = Address::layer(layer.id, "volume");
     let silent = desk.app.store.project().spec(&at).and_then(|s| s.min).unwrap_or(f64::NEG_INFINITY);
     let follows = look != Look::Behind && desk.app.is_free_to_draw(&at);
     let prop = layer.params.get("volume").filter(|_| follows);
     move |frame| {
         let decibel = prop.and_then(|p| p.keyed_value(frame).number());
-        decibel.map_or(1.0, |d| amplitude(d, silent) as f32)
+        let faded = if look == Look::Behind { 1.0 } else { sight.comp.faded(layer, frame).sound() };
+        (decibel.map_or(1.0, |d| amplitude(d, silent)) * faded) as f32
     }
 }

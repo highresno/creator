@@ -155,7 +155,10 @@ impl Pass<'_> {
         // Who shows the comp may have keyframes for it.
         let is_set_outside = comp.input_of(&at).is_some();
         let still = !is_set_outside && prop.keys.is_empty() && prop.drivers.is_empty() && prop.expression.is_none();
-        let volume = if still { [amount(frames[0]); POINTS] } else { frames.map(amount) };
+        let mut volume = if still { [amount(frames[0]); POINTS] } else { frames.map(amount) };
+        for (volume, frame) in volume.iter_mut().zip(frames) {
+            *volume *= comp.faded(layer, *frame).sound();
+        }
         volume.iter().any(|v| *v > 0.0).then_some(volume)
     }
 

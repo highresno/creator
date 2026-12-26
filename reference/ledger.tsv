@@ -39,6 +39,10 @@ command.file.open_project	4	not_verified	video_app/tests/window/files.rs::files_
 command.file.save_project_as	4	not_verified	video_app/tests/window/files.rs::files_let_go_over_the_window_go_into_the_media_and_a_project_is_opened
 command.name.number	4	not_verified	video_app/tests/window/fields.rs::picked_layers_are_numbered_from_the_menu_of_the_name
 command.name.reset	4	not_verified	video_app/tests/window/parts.rs::an_effect_is_renamed_from_its_menu_and_backspace_brings_its_name_back
+command.fade.cross	5	not_verified	app_commands/tests/fades.rs::two_clips_go_over_into_each_other_and_back
+command.fade.in	5	not_verified	app_commands/tests/fades.rs::every_picked_clip_fades
+command.fade.out	5	not_verified	app_commands/tests/fades.rs::every_picked_clip_fades
+command.fade.remove	5	not_verified	app_commands/tests/fades.rs::two_clips_go_over_into_each_other_and_back
 command.speed.delete	5	not_verified	app_commands/tests/speeds.rs::several_points_are_picked_moved_and_deleted_together
 command.speed.freeze	5	not_verified	app_commands/tests/speeds.rs::the_picture_stands_still_from_the_playhead_and_goes_on
 command.speed.jump	5	not_verified	app_commands/tests/speeds.rs::he_types_back_and_forth_from_the_end
@@ -564,11 +568,13 @@ rule.picture_file	5	not_verified	video_app/tests/window/pictures.rs::files_text_
 rule.picture_color_profile	5	not_verified	app_render/tests/pictures/films.rs::every_colour_profile_is_the_same_on_the_card
 rule.picture_never_waits	5	not_verified	app_render/tests/pictures/films.rs::until_a_frame_is_here_the_last_one_stands
 command.value.paste_value	4	not_verified	video_app/tests/window/parts.rs::a_value_is_copied_followed_and_let_go_again
+command.part.copy	8	not_verified	video_app/tests/window/parts.rs::an_effect_is_copied_to_other_layers_from_its_menu
 command.part.delete	8	not_verified	video_app/tests/window/parts.rs::the_menu_of_an_effect_does_the_same_on_all_picked_layers
 command.part.duplicate	8	not_verified	video_app/tests/window/parts.rs::the_menu_of_an_effect_does_the_same_on_all_picked_layers
 command.part.mute	8	not_verified	video_app/tests/window/parts.rs::the_keys_over_properties_turn_effects_off_and_show_them_alone_on_all_picked_layers
 command.part.move_down	8	not_verified	video_app/tests/window/parts.rs::the_menu_of_an_effect_does_the_same_on_all_picked_layers
 command.part.move_up	8	not_verified	video_app/tests/window/parts.rs::the_menu_of_an_effect_does_the_same_on_all_picked_layers
+command.part.paste	8	not_verified	video_app/tests/window/parts.rs::an_effect_is_copied_to_other_layers_from_its_menu
 command.part.reset	8	not_verified	video_app/tests/window/parts.rs::a_changed_effect_is_put_back_from_its_menu
 command.properties.toggle_list	4	not_verified	video_app/tests/window/properties.rs::with_no_layer_picked_the_comp_is_shown
 rule.export_colors	5	not_verified	app_render/tests/pictures/views.rs::a_film_gets_exactly_what_the_viewer_shows

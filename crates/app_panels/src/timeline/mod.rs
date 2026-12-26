@@ -5,6 +5,8 @@ mod clips;
 mod covered;
 mod curves;
 mod cutout_rows;
+mod fades;
+mod found;
 mod groups;
 mod hand;
 mod head;
@@ -41,7 +43,7 @@ use app_ui_kit::{
 };
 use groups::Groups;
 use hand::{Click, Hand, Wish};
-use rows::{Holds, Rows};
+use rows::{Holds, Rows, Under};
 use searches::Searches;
 use sight::Hit;
 pub(crate) use sight::Sight;
@@ -72,30 +74,6 @@ pub struct Timeline {
     heights: Option<[BTreeMap<LayerId, f32>; 2]>,
     /// A speed or a place in the film he types in the row with the time of a clip.
     typed: Option<time_row::Typed>,
-}
-
-/// How high the rows of values under a track are together, and how many layers it has when it is open.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Under {
-    values: f32,
-    layers: usize,
-}
-
-impl Under {
-    fn of(list: &[Holds], number: usize) -> Self {
-        let own = || list.iter().filter(|h| h.number() == number);
-        Self {
-            values: own().filter(|h| matches!(h, Holds::Values { .. })).map(|h| h.height(0.0)).sum(),
-            layers: own().filter(|h| matches!(h, Holds::Layer { .. })).count(),
-        }
-    }
-
-    /// How much higher that makes the track.
-    fn height(self, row: f32) -> f32 {
-        let (head, layer) = (tokens::HEAD_ROW.min(row), Holds::layer_height(row));
-        let opened = if self.layers > 0 { head + self.layers as f32 * layer - row } else { 0.0 };
-        self.values + opened
-    }
 }
 
 impl Default for Timeline {
@@ -464,16 +442,18 @@ impl Timeline {
         ruler::outside(ui.painter(), sight, sight.room);
         picked.into_iter().for_each(|c| clips::draw(ui, desk, sight, c, &lit));
         clips::covered(ui, desk, sight);
+        fades::handles(ui, &desk.app, sight, &self.hand, &lit);
         markers::lines(ui, desk, sight);
         overlay::gaps(ui, &desk.app, sight);
         overlay::draw(ui, sight, &self.hand);
         volume::says(ui, desk, sight, &self.hand, &lit);
+        fades::says(ui, desk, &self.hand);
         if media_drop::over_clips(ui, desk, sight) {
             self.fit();
         }
         let at = ui.ctx().pointer_latest_pos().filter(|_| over && self.hand.doing().is_none());
         if let Some(at) = at.filter(|_| desk.app.session.timeline.tool == TimelineTool::Razor)
-            && let Some((frame, layers)) = hand::razor(ui.ctx(), &desk.app, sight, at)
+            && let Some((frame, layers)) = found::razor(ui.ctx(), &desk.app, sight, at)
         {
             for clip in layers.iter().filter_map(|l| sight.clip(*l)) {
                 clips::razor_line(ui.painter(), sight.at(frame), clip.rect);
@@ -499,6 +479,7 @@ impl Timeline {
         match &hit {
             Hit::Key { key, .. } => lit.key = Some(*key),
             Hit::Fix { keys, .. } => lit.fix = keys.first().copied(),
+            Hit::Fade(on) => lit.fade = Some(*on),
             Hit::Time(..) | Hit::Soft(..) => lit.time = Some(hit.clone()),
             Hit::Line { at, frame, .. } if tool == TimelineTool::Select => lit.line = Some((at.clone(), *frame)),
             _ => {}
@@ -513,7 +494,7 @@ impl Timeline {
             lit.ruled.insert(layer);
         }
         if matches!(tool, TimelineTool::Ripple | TimelineTool::Roll) {
-            lit.end = Some((layer, hand::nearer_end(sight, clip.layer.span, at.x)));
+            lit.end = Some((layer, found::nearer_end(sight, clip.layer.span, at.x)));
         }
         lit
     }
@@ -657,6 +638,7 @@ fn aim(ui: &Ui, desk: &mut Desk, sight: &Sight, parts: &Parts, over: bool) {
         app.session.pointed.layer = layer.or(app.session.pointed.layer);
         volume::point_at(app, sight, at);
         time_row::point_at(app, sight, at);
+        app.session.pointed.fade = fades::hit(app, sight, at);
     }
 }
 
@@ -707,7 +689,7 @@ fn clicked_time(desk: &Desk, sight: &Sight, click: &Click) -> Option<time_row::T
 fn open_menu(ui: &Ui, desk: &mut Desk, sight: &Sight, at: app_ui_kit::Pos2) {
     match sight.under(&desk.app, at) {
         Hit::Marker(marker) | Hit::MarkerEnd(marker) => markers::open_menu(ui, desk, marker, at),
-        Hit::Clip(_) | Hit::End(..) | Hit::Key { .. } if sight.clip_at(at).is_some() => {
+        Hit::Clip(_) | Hit::End(..) | Hit::Fade(_) | Hit::Key { .. } if sight.clip_at(at).is_some() => {
             let clip = sight.clip_at(at).filter(|c| !c.picked).map(|c| c.layer.id);
             if clip.is_some() {
                 desk.app.pick_one(clip, false);

@@ -50,11 +50,11 @@ fn the_menu_of_an_effect_does_the_same_on_all_picked_layers() {
     };
     bench.press_right(EFFECT[0], EFFECT[1]);
     bench.picture("effect_menu");
-    bench.press(EFFECT[0] + 40.0, 338.0);
+    bench.press(EFFECT[0] + 40.0, 403.0);
     assert_eq!(all(&mut bench), ["curves", "gaussian_blur"]);
-    choose(&mut bench, 282.0);
+    choose(&mut bench, 347.0);
     assert_eq!(all(&mut bench), ["curves", "curves", "gaussian_blur"]);
-    choose(&mut bench, 375.0);
+    choose(&mut bench, 440.0);
     assert_eq!(all(&mut bench), ["curves", "gaussian_blur"]);
     bench.key(Modifiers::CTRL, Key::Z);
     assert_eq!(all(&mut bench), ["curves", "curves", "gaussian_blur"], "one step for all of them");
@@ -75,7 +75,7 @@ fn an_effect_is_renamed_from_its_menu_and_backspace_brings_its_name_back() {
     let layer = bench.window().desk.app.session.active.unwrap();
     let effect = Thing::Item(first(&mut bench, layer));
     let before = named(&mut bench, effect);
-    choose(&mut bench, 254.0);
+    choose(&mut bench, 319.0);
     bench.write("Haze");
     bench.key(Modifiers::NONE, Key::Enter);
     assert_eq!(named(&mut bench, effect), "Haze");
@@ -180,10 +180,10 @@ fn a_layer_loses_its_parent_and_its_effects_from_the_menu_of_its_name() {
         bench.press(1340.0, y);
     };
     row(196.0);
-    row(233.0);
+    row(261.0);
     assert_eq!((parent(&mut bench), kinds(&mut bench, layer).len()), (None, 0));
     bench.press_right(1300.0, 85.0);
-    bench.press(1340.0, 261.0);
+    bench.press(1340.0, 289.0);
     assert!(bench.window().desk.app.store.project().layer(layer).is_none(), "deleted");
 }
 
@@ -250,4 +250,26 @@ fn a_new_effect_has_a_row_under_its_layer_and_is_seen_before_it_is_chosen() {
     let app = &bench.window().desk.app;
     assert!(app.tried.is_none());
     assert_eq!(app.rows_of(app.store.project().layer(layer).unwrap()).len(), 1);
+}
+
+#[test]
+fn an_effect_is_copied_to_other_layers_from_its_menu() {
+    let mut bench = Bench::with(&["layer.new_solid", "layer.new_solid", "layer.new_solid", BLUR]);
+    let from = bench.window().desk.app.session.active.unwrap();
+    let blur = Address::new(Thing::Item(first(&mut bench, from)), "radius");
+    bench.window().desk.app.set_value(&blur, |_| Value::Number(77.0)).unwrap();
+    bench.settle();
+    choose(&mut bench, 254.0);
+    let app = &mut bench.window().desk.app;
+    let others: Vec<_> = app.comp().unwrap().draw_order().iter().map(|l| l.id).filter(|l| *l != from).collect();
+    app.pick(others.clone());
+    bench.settle();
+    // They have no effect whose menu could be opened: it is in the menu of the layer too.
+    bench.press_right(1300.0, 80.0);
+    bench.picture("paste_effect");
+    bench.press(1340.0, 250.0);
+    for layer in others {
+        let new = Address::new(Thing::Item(first(&mut bench, layer)), "radius");
+        assert_eq!(bench.window().desk.app.value_now(&new), Some(Value::Number(77.0)));
+    }
 }

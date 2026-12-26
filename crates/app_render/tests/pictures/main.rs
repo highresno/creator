@@ -10,6 +10,7 @@ mod denoise;
 mod effects;
 mod exact;
 mod exposed;
+mod fades;
 mod films;
 mod formulas;
 mod graph_numbers;

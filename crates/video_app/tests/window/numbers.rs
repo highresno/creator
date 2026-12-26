@@ -3,7 +3,7 @@
 use crate::bench::{Bench, Seen};
 use app_project::{Address, LayerId, Value};
 use app_time::Frame;
-use egui::{Key, Modifiers};
+use egui::{Key, Modifiers, PointerButton, pos2};
 
 const BOX: f32 = 1560.0;
 const OPACITY: f32 = 205.0;
@@ -36,6 +36,10 @@ fn count(seen: &Seen, y: f32, is_it: impl Fn([u8; 3]) -> bool) -> usize {
 
 fn yellow([r, g, b]: [u8; 3]) -> bool {
     r > 150 && g > 120 && b < 100
+}
+
+fn violet([r, g, b]: [u8; 3]) -> bool {
+    b > 150 && r > 80 && b - g.min(b) > 50 && b - r.min(b) > 20
 }
 
 #[test]
@@ -163,4 +167,25 @@ fn every_pair_has_its_link_button_and_so_has_the_size_of_a_comp() {
         bench.settle();
     }
     bench.picture("link_nodes");
+}
+
+#[test]
+fn the_mark_of_a_slider_stays_under_the_pointer() {
+    let (mut bench, _) = two(&[("opacity", Value::Number(100.0))]);
+    let mark = |bench: &mut Bench, name: &str| {
+        let seen = bench.picture(name);
+        let is_mark = |x: &u32| (208..212).all(|y| violet(seen.at(*x, y)));
+        (1400..1590).rev().find(is_mark).unwrap() as f32
+    };
+    // Low in the box, so that the arrow does not lie over the mark.
+    let low = OPACITY + 9.0;
+    let before = mark(&mut bench, "slider_mark");
+    bench.button(PointerButton::Primary, pos2(BOX, low), true);
+    // Past the end and back again too: the mark waits there until the pointer is over it.
+    for (to, moved) in [(-30.0, -30.0), (-60.0, -60.0), (25.0, 0.0), (-10.0, -10.0)] {
+        bench.point(BOX + to, low);
+        let now = mark(&mut bench, "slider_mark_moved");
+        assert!((now - before - moved).abs() < 1.6, "{to} points moved it {}", now - before);
+    }
+    bench.button(PointerButton::Primary, pos2(BOX - 10.0, low), false);
 }

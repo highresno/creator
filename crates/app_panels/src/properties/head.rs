@@ -119,6 +119,7 @@ fn menu_of_layer(ui: &Ui, desk: &mut Desk, head: Rect, id: app_ui_kit::Id) {
         m.command(desk, "layer.parent");
         m.command(desk, "layer.clear_parent");
         m.line();
+        m.command(desk, "part.paste");
         m.command(desk, "layer.remove_all_effects");
         m.command_row(desk, "layer.delete", &Row { danger: true, ..Row::default() });
     });

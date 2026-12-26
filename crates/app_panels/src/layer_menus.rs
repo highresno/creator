@@ -125,6 +125,7 @@ pub fn colors(ctx: &Context, m: &mut Menu<'_>, desk: &mut Desk, of: Colored, now
 const FIRST: &[&str] = &["layer.open_comp"];
 const CLIPS: &[&str] =
     &["layer.duplicate", "layer.precompose", "layer.group_new", "layer.split", "layer.trim_start", "layer.trim_end"];
+const FADES: &[&str] = &["fade.in", "fade.out", "fade.cross", "fade.remove"];
 const FILE: &[&str] = &["layer.expose_file", "layer.unexpose_file", "layer.push_exposed"];
 const LIBRARY: &[&str] = &["asset.save", "asset.make_own", "asset.update", "asset.edit"];
 const LOOKS: &[&str] = &["key.clear", "layer.rename", "name.number", "layer.label_colour"];
@@ -142,6 +143,7 @@ fn belongs(desk: &Desk, id: &str) -> bool {
         "speed.show" | "speed.type" | "speed.reverse" | "speed.freeze" | "speed.normal" => {
             !desk.app.timed().is_empty() && desk.why_not("speed.show").is_none()
         }
+        "fade.remove" => desk.why_not(id).is_none(),
         "name.number" => desk.app.selected().len() > 1,
         _ => desk.commands.get(id).is_some(),
     }
@@ -159,7 +161,7 @@ pub fn rows(m: &mut Menu<'_>, desk: &mut Desk, keys: bool, here: &[&str], more: 
     let looks: Vec<_> =
         LOOKS.iter().filter(|id| keys || **id != "key.clear").copied().chain(here.iter().copied()).collect();
     let mut any = false;
-    for group in [FIRST, CLIPS, FILE, LIBRARY, more[0], more[1], &looks, &["layer.delete"]] {
+    for group in [FIRST, CLIPS, FADES, FILE, LIBRARY, more[0], more[1], &looks, &["layer.delete"]] {
         let built: Vec<_> = group.iter().filter(|id| belongs(desk, id)).collect();
         if any && !built.is_empty() {
             m.line();
