@@ -17,6 +17,9 @@ Rust crates from crates.io are listed by `Cargo.lock`.
 | Magnus Sans 0.1, based on Inter | The letters and numbers of the app, and what a new text begins with. Its licence is in `crates/app_text/assets/` | SIL OFL 1.1 |
 | Google Sans Code | The code of a value (`app_ui_kit/assets`) | SIL OFL 1.1 |
 | `kurbo` | Curves: length, cutting, strokes, dashes | Apache-2.0 or MIT |
+| `openmvg-sfm`, `openmvg-ba`, `openmvg-core` | Working out how a camera moved, and where the points are | MIT or Apache-2.0 |
+| `nalgebra` | Turns and equations in space for the same | Apache-2.0 |
+| `rayon` | Following many points at once | MIT or Apache-2.0 |
 | `i_overlay` | Adding, cutting and growing areas | MIT or Apache-2.0 |
 | `ffmpeg-next` | The safe way to FFmpeg | WTFPL |
 | `rquickjs`, QuickJS-NG | Running expressions | MIT |

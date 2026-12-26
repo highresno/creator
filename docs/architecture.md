@@ -9,6 +9,7 @@ A crate may only use crates in rows above its own. `cargo xtask rules` stops any
 | 1 | `app_line` | How another program on this computer calls the app: Blender, and the bridge for an AI |
 | 1 | `app_frames` | What was slow to work out for each frame of a film, kept on the disk |
 | 1 | `app_lens` | What light does inside a camera lens: which reflections a lamp gives, and where they land |
+| 1 | `app_solve` | Follows points through a film, and works out from them how the camera moved, its lens and where the points are in space |
 | 1 | `app_browse` | Folders, drives and what he does with files on them. Knows nothing about this app, so that his others can use it |
 | 2 | `app_bridge` | The small program an AI starts. MCP on one side, `app_line` on the other; it knows nothing about the tools |
 | 2 | `app_project` | The project, what values exist, the one way to change it, undo |
