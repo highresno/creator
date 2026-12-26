@@ -1,9 +1,10 @@
-//! Keeps the small pictures of the layers and comps that are on screen up to date.
+//! Keeps the small pictures of the layers, comps and assets that are on screen up to date.
 
 use app_commands::App;
-use app_project::{CompId, Layer, LayerId, LayerKind, MediaItem};
+use app_project::{CompId, Layer, LayerId, LayerKind, MediaItem, Project};
 use app_render::{Engine, FinishedSmall, Small, SmallJob, SmallPicture, Sources};
 use app_text::Fonts;
+use app_time::Frame;
 use app_ui_kit::{Context, Desk, Thumb, Tones};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -19,8 +20,11 @@ const REST: Duration = Duration::from_millis(250);
 #[derive(Default)]
 pub struct Thumbnails {
     known: BTreeMap<What, Known>,
+    assets: BTreeMap<Arc<str>, KnownAsset>,
     /// How many the engine still has to make.
     under_way: usize,
+    /// The one of his library they are of. `None` = they are of the project.
+    asset: Option<Arc<str>>,
     asked: Option<Instant>,
 }
 
@@ -89,6 +93,23 @@ impl Known {
     }
 }
 
+/// What the small picture of an asset was made from.
+struct KnownAsset {
+    project: Arc<Project>,
+    frame: Frame,
+    round: u64,
+    arrived: u64,
+    is_waiting: bool,
+}
+
+impl KnownAsset {
+    fn is_same(&self, now: &Self) -> bool {
+        Arc::ptr_eq(&self.project, &now.project)
+            && (self.frame, self.round) == (now.frame, now.round)
+            && !(self.is_waiting && self.arrived != now.arrived)
+    }
+}
+
 fn same<T>(a: Option<&Arc<T>>, b: Option<&Arc<T>>) -> bool {
     match (a, b) {
         (Some(a), Some(b)) => Arc::ptr_eq(a, b),
@@ -126,8 +147,14 @@ impl Thumbnails {
                 now.insert(what(of), new);
             }
         }
-        if now.is_empty() || self.under_way > 0 {
+        let assets = desk.thumbs.take_wanted_assets();
+        desk.thumbs.keep_assets(|number| desk.app.library.get(number).is_some());
+        self.assets.retain(|number, _| desk.app.library.get(number).is_some());
+        if self.under_way > 0 {
             return; // the engine wakes the window when they are made
+        }
+        if now.is_empty() {
+            return self.ask_asset(&desk.app, engine, sources, assets, arrived);
         }
         // Those that have none are made at once.
         let is_first = now.keys().any(|key| !self.known.contains_key(key));
@@ -137,14 +164,41 @@ impl Thumbnails {
         }
         let side = |of| if matches!(of, Small::Comp(..)) { COMP_SIDE } else { SIDE };
         let wanted: Vec<_> = now.values().map(|k| (k.of, side(k.of))).collect();
-        (self.under_way, self.asked) = (wanted.len(), Some(Instant::now()));
+        (self.under_way, self.asset, self.asked) = (wanted.len(), None, Some(Instant::now()));
         self.known.extend(now);
         engine.ask_small(SmallJob { project, sources: sources.clone(), wanted });
     }
 
+    /// One at a time: each is a project of its own.
+    fn ask_asset(
+        &mut self,
+        app: &App,
+        engine: &Engine,
+        sources: &Sources,
+        wanted: BTreeMap<Arc<str>, Frame>,
+        arrived: u64,
+    ) {
+        for (number, frame) in wanted {
+            let Some(kept) = app.library.get(&number) else { continue };
+            let project = Arc::clone(&kept.project);
+            let now = KnownAsset { project, frame, round: app.media_round(), arrived, is_waiting: false };
+            if self.assets.get(&number).is_some_and(|k| k.is_same(&now)) {
+                continue;
+            }
+            self.assets.insert(Arc::clone(&number), now);
+            let Some((project, comp)) = kept.preview() else { continue };
+            (self.under_way, self.asset) = (1, Some(number));
+            let wanted = vec![(Small::Comp(comp, frame), COMP_SIDE)];
+            return engine.ask_small(SmallJob { project, sources: sources.clone(), wanted });
+        }
+    }
+
     fn take(&mut self, ctx: &Context, desk: &mut Desk, made: FinishedSmall) {
         let FinishedSmall { of, picture, is_waiting } = made;
-        if let Some(known) = self.known.get_mut(&what(of)) {
+        let asset = self.asset.clone();
+        if let Some(known) = asset.as_ref().and_then(|a| self.assets.get_mut(a)) {
+            known.is_waiting = is_waiting;
+        } else if let Some(known) = self.known.get_mut(&what(of)).filter(|_| asset.is_none()) {
             known.is_waiting = is_waiting;
         }
         let picture = picture.unwrap_or_else(|why| {
@@ -156,6 +210,10 @@ impl Thumbnails {
             return;
         }
         let thumb = |p: SmallPicture| Thumb::new(ctx, p.size, &p.rgba, p.is_see_through);
+        if let Some(number) = asset {
+            _ = picture.map(|p| desk.thumbs.put_asset(number, thumb(p)));
+            return ctx.request_repaint();
+        }
         match of {
             Small::Whole(layer, _) => desk.thumbs.put_tones(layer, picture.map(|p| Tones::count(&p.rgba))),
             Small::Layer(layer) => desk.thumbs.put(layer, picture.map(thumb)),

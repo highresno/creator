@@ -4,7 +4,7 @@ use crate::export::{Films, films_folder};
 use crate::film_queue::FilmQueue;
 use crate::first_start::files_that_matter;
 use crate::going::Going;
-use crate::library_files::LibraryFiles;
+use crate::library_files::{LibraryFiles, MovedTo, usual_folder};
 use crate::moving::Moving;
 use crate::one_window::Leaving;
 use crate::picture::EnginePicture;
@@ -37,7 +37,7 @@ pub struct Window {
     pub shell: Shell,
     pub(crate) picture: Option<EnginePicture>,
     pub(crate) work: Option<WorkFile>,
-    library: Option<LibraryFiles>,
+    pub(crate) library: Option<LibraryFiles>,
     pub(crate) title: String,
     pub(crate) films: Films,
     film_queue: FilmQueue,
@@ -83,12 +83,6 @@ impl Window {
             desk.app.store = store;
             work
         });
-        let library = folder.as_ref().map(|folder| {
-            let (files, library, unread) = LibraryFiles::open(folder);
-            desk.app.library = library;
-            desk.app.notices.extend(unread.map(|names| Notice::new("message.library_unread", names)));
-            files
-        });
         let ai = folder.as_ref().map(|folder| folder.join(AI_FOLDER));
         let films = Films::in_folder(folder.clone());
         let (film_queue, left, told) = FilmQueue::open(folder.as_deref());
@@ -98,6 +92,7 @@ impl Window {
         let scenes = folder.as_ref().map(|folder| scenes_in(folder.join(SCENES_FOLDER)));
         let cutouts = folder.as_ref().map(|folder| cutouts_in(folder.join(CUTOUTS_FOLDER)));
         let clean = folder.as_ref().map(|folder| folder.join(CLEAN_FOLDER));
+        let app_folder = folder.clone();
         let view = folder.map(|folder| {
             let (view, kept) = ViewFile::open(&folder);
             shell.take_up(&mut desk, kept);
@@ -107,6 +102,14 @@ impl Window {
             let films = &mut desk.app.export.choice.folder;
             *films = films.take().filter(|f| f.is_dir()).or_else(films_folder);
             view
+        });
+        // Where it is stands among what was just taken up.
+        let library = app_folder.map(|app_folder| {
+            let folder = desk.app.preferences.library.clone().unwrap_or_else(|| usual_folder(&app_folder));
+            let (files, library, unread) = LibraryFiles::open(&app_folder, &folder);
+            (desk.app.library, desk.app.library_folder) = (library, Some(folder));
+            desk.app.notices.extend(unread.map(|names| Notice::new("message.library_unread", names)));
+            files
         });
         let sound = Sound::new(desk.waves.files.clone());
         let (began, is_up, is_closing) = (Instant::now(), false, false);
@@ -254,6 +257,16 @@ impl Window {
         {
             self.desk.say("message.library_not_saved");
         }
+        match self.library.as_mut().and_then(|l| l.has_moved(&mut self.desk.app.library)) {
+            Some(MovedTo::Folder(folder, unread)) => {
+                self.desk.app.preferences.library = Some(folder.clone());
+                self.desk.app.notices.push(Notice::done("message.library_moved", folder.display().to_string()));
+                self.desk.app.notices.extend(unread.map(|names| Notice::new("message.library_unread", names)));
+                self.desk.app.library_folder = Some(folder);
+            }
+            Some(MovedTo::Failed) => self.desk.say("message.library_not_moved"),
+            None => {}
+        }
     }
 
     /// He closes the app. It stays open when that would lose something, and asks.
@@ -344,6 +357,7 @@ impl Window {
         let Some(work) = &self.work else { return Vec::new() };
         let folder = work.own_folder();
         let inside = ["autosave", "library"].map(|name| folder.join(name));
+        let inside = inside.into_iter().chain(self.library.as_ref().map(|l| l.folder().to_path_buf()));
         work.file().map(Path::to_path_buf).into_iter().chain(files_that_matter(folder)).chain(inside).collect()
     }
 

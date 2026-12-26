@@ -17,11 +17,21 @@ pub enum Panel {
     Render,
     /// How the picked keyframes go from one to the next.
     Easing,
+    /// What he keeps for all his projects.
+    Assets,
 }
 
 impl Panel {
-    pub const ALL: [Self; 7] =
-        [Self::Viewer, Self::Timeline, Self::Properties, Self::Nodes, Self::Media, Self::Render, Self::Easing];
+    pub const ALL: [Self; 8] = [
+        Self::Viewer,
+        Self::Timeline,
+        Self::Properties,
+        Self::Nodes,
+        Self::Media,
+        Self::Render,
+        Self::Easing,
+        Self::Assets,
+    ];
 
     pub fn code(self) -> &'static str {
         match self {
@@ -32,6 +42,7 @@ impl Panel {
             Self::Media => "media",
             Self::Render => "render",
             Self::Easing => "easing",
+            Self::Assets => "assets",
         }
     }
 
@@ -45,6 +56,7 @@ impl Panel {
             Self::Media => "no_media_panel",
             Self::Render => "no_render",
             Self::Easing => "no_easing",
+            Self::Assets => "no_assets_panel",
         }
     }
 }

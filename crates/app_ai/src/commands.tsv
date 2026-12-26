@@ -3,6 +3,19 @@ app.search	no	it is about his screen, not about the project
 app.settings	no	it is about his screen, not about the project
 app.updates	no	it is about his screen, not about the project
 area.maximize	no	it is about his screen, not about the project
+asset.delete	no	it takes away what he keeps for other projects
+asset.edit	yes
+asset.favorite	no	it is his own order
+asset.insert	no	it is about what he has picked in the panel
+asset.linked	no	it is how he takes things himself
+asset.make_own	yes
+asset.new_folder	no	it is his own order
+asset.open_panel	no	it only changes what he sees
+asset.rename	no	it opens a field
+asset.restore	no	it is his own undo
+asset.save	no	it opens a window
+asset.update	no	he says himself when finished work may change
+asset.update_all	no	he says himself when finished work may change
 comp.close	no	his tabs are his
 comp.close_all	no	his tabs are his
 comp.close_others	no	his tabs are his
@@ -19,6 +32,7 @@ comp.tab_7	no	his tabs are his. Say the comp in on
 comp.tab_8	no	his tabs are his. Say the comp in on
 comp.tab_9	no	his tabs are his. Say the comp in on
 comp.use_agx	yes
+cutout.retry	yes
 ease.copy	yes
 ease.join	no	it is how his handles move. Use key in change
 ease.keep	yes
@@ -26,7 +40,6 @@ ease.open_panel	no	it is about his screen, not about the project
 ease.paste	yes
 ease.pick	no	it waits for the pointer. Use ease.copy and ease.paste
 ease.reverse	yes
-cutout.retry	yes
 edit.deselect	yes
 edit.redo	no	what he took back stays taken back
 edit.undo	no	use the tool undo, which only takes back your own
@@ -85,6 +98,7 @@ layer.delete	yes
 layer.distribute_x	yes
 layer.distribute_y	yes
 layer.duplicate	yes
+layer.expose_file	yes
 layer.fill_comp	yes
 layer.fit_comp	yes
 layer.group_add	yes
@@ -110,6 +124,7 @@ layer.open_comp	no	say the comp in on
 layer.parent	no	it opens a list. Use parent in change
 layer.paste	yes
 layer.precompose	yes
+layer.push_exposed	yes
 layer.remove_all_effects	yes
 layer.rename	no	it waits for typing. Use rename in change
 layer.replace_source	yes
@@ -133,6 +148,7 @@ layer.track_down	yes
 layer.track_up	yes
 layer.trim_end	yes
 layer.trim_start	yes
+layer.unexpose_file	yes
 layout.delete	no	how his panels stand is his
 layout.redo	no	how his panels stand is his
 layout.revert	no	how his panels stand is his
@@ -195,11 +211,14 @@ nodes.add_compare	no	it waits for the pointer. Use add_node in change
 nodes.add_coordinates	no	it waits for the pointer. Use add_node in change
 nodes.add_corner_pin	no	it waits for the pointer. Use add_node in change
 nodes.add_crop	no	it waits for the pointer. Use add_node in change
+nodes.add_crop_frame	no	it waits for the pointer. Use add_node in change
 nodes.add_curves	no	it waits for the pointer. Use add_node in change
 nodes.add_directional_blur	no	it waits for the pointer. Use add_node in change
 nodes.add_displace	no	it waits for the pointer. Use add_node in change
+nodes.add_encode	no	it waits for the pointer. Use add_node in change
 nodes.add_exposure	no	it waits for the pointer. Use add_node in change
 nodes.add_file_output	no	it waits for the pointer. Use add_node in change
+nodes.add_film_name	no	it waits for the pointer. Use add_node in change
 nodes.add_frame	no	it waits for the pointer. Use add_node in change
 nodes.add_gaussian_blur	no	it waits for the pointer. Use add_node in change
 nodes.add_glow	no	it waits for the pointer. Use add_node in change
@@ -216,6 +235,7 @@ nodes.add_lens_distortion	no	it waits for the pointer. Use add_node in change
 nodes.add_luma_key	no	it waits for the pointer. Use add_node in change
 nodes.add_map_range	no	it waits for the pointer. Use add_node in change
 nodes.add_math	no	it waits for the pointer. Use add_node in change
+nodes.add_media_source	no	it waits for the pointer. Use add_node in change
 nodes.add_menu_switch	no	it waits for the pointer. Use add_node in change
 nodes.add_mirror_tile	no	it waits for the pointer. Use add_node in change
 nodes.add_noise	no	it waits for the pointer. Use add_node in change
@@ -257,8 +277,6 @@ nodes.group	yes
 nodes.hide_unused	yes
 nodes.insert_group	no	it opens a list. Use add_node with group in change
 nodes.label_colour	no	it opens a list
-nodes.library_remove	no	it opens a list
-nodes.library_save	yes
 nodes.link_picked	yes
 nodes.menu_item	yes
 nodes.move	no	it waits for the pointer
@@ -304,6 +322,7 @@ render.cancel	no	use the tool export
 render.choose_place	no	files from the disk are not yours to choose yet. Set file_folder on the Output folder
 render.new_setup	yes
 render.open_panel	no	it only changes what he sees
+render.share_frame	yes
 render.show_file	no	it only changes what he sees
 render.start_all	no	use the tool export
 render.start_picked	no	use the tool export
@@ -396,8 +415,9 @@ track.hidden	yes
 track.locked	no	what he has locked is his to unlock
 track.open	no	it only changes what he sees in the timeline
 track.rename	no	it waits for typing. Use rename in change
-value.copy_value	yes
 value.copy_expression	yes
+value.copy_value	yes
+value.expose	yes
 value.expression	no	it waits for typing. Use expression in change
 value.expression_bake	yes
 value.expression_remove	yes
@@ -407,6 +427,7 @@ value.paste_expression	yes
 value.paste_value	yes
 value.remove_driver	yes
 value.select_driven	yes
+value.unexpose	yes
 view.actual_pixels	no	it only changes what he sees
 view.camera_here	no	it only changes what he sees
 view.camera_picture	no	it only changes what he sees
@@ -418,10 +439,10 @@ view.frame_selected	no	it only changes what he sees
 view.free_3d	no	it only changes what he sees
 view.front	no	it only changes what he sees
 view.opposite	no	it only changes what he sees
-view.right	no	it only changes what he sees
-view.top	no	it only changes what he sees
 view.pixel_grid	no	it only changes what he sees
+view.right	no	it only changes what he sees
 view.rulers	no	it only changes what he sees
+view.top	no	it only changes what he sees
 view.transform	no	it only changes what he sees
 view.zoom_12	no	it only changes what he sees
 view.zoom_200	no	it only changes what he sees
@@ -429,12 +450,3 @@ view.zoom_25	no	it only changes what he sees
 view.zoom_400	no	it only changes what he sees
 view.zoom_50	no	it only changes what he sees
 view.zoom_800	no	it only changes what he sees
-nodes.add_crop_frame	no	it waits for the pointer. Use add_node in change
-nodes.add_encode	no	it waits for the pointer. Use add_node in change
-nodes.add_film_name	no	it waits for the pointer. Use add_node in change
-nodes.add_media_source	no	it waits for the pointer. Use add_node in change
-nodes.library_update	no	it writes over what he keeps for other projects
-nodes.make_own	yes
-nodes.update_all_linked	no	he says himself when finished work may change
-nodes.update_linked	no	he says himself when finished work may change
-render.share_frame	yes

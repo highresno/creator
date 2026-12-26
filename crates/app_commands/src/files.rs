@@ -45,6 +45,8 @@ pub enum FileRequest {
     ShowExport,
     /// The folder for the values in `App::folder_for`, then to `App::put_folder`.
     ChooseFolder,
+    /// Another folder for the library.
+    ChooseLibrary,
     /// A film that was made, in its folder.
     ShowFilm(FilmId),
     /// Then to `App::take_font`.
@@ -218,6 +220,6 @@ pub(crate) fn new_media(path: String, bytes: u64, details: &Details) -> NewMedia
 }
 
 /// In seconds since 1970, as `Filing::added`.
-pub(crate) fn now() -> u64 {
+pub fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |t| t.as_secs())
 }

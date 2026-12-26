@@ -428,19 +428,28 @@ fn changed<T>(
     let mut edit = Edit { runner: runner.clone(), ..Edit::new(&mut project) };
     let result = change(&mut edit)?;
     edit.settle_graphs(Some(before));
+    edit.settle_comps(Some(before));
     edit.settle_firsts(Some(before));
     let (freed, updated) = (std::mem::take(&mut edit.freed), std::mem::take(&mut edit.updated));
     // One table for as many steps as it is right for.
     let homes = check_change(before, &project)?;
     project.homes = if homes == before.homes { Arc::clone(&before.homes) } else { homes };
-    locked_are_left_alone(before, &project, &freed)?;
+    locked_are_left_alone(before, &project, (&freed, &updated))?;
     crate::edit::linked_are_left_alone(before, &project, &updated)?;
     Ok((project, result))
 }
 
 /// A layer on a locked track is never changed, whoever asks. Only setting it free from something that goes is allowed.
-fn locked_are_left_alone(before: &Project, after: &Project, freed: &BTreeSet<LayerId>) -> Result<(), EditError> {
-    let comps = before.comps().filter_map(|c| Some((c, after.comp(c.id)?)));
+/// Another version of a linked comp is another comp.
+fn locked_are_left_alone(
+    before: &Project,
+    after: &Project,
+    (freed, updated): (&BTreeSet<LayerId>, &BTreeSet<crate::Thing>),
+) -> Result<(), EditError> {
+    let comps = before
+        .comps()
+        .filter(|c| !updated.contains(&crate::Thing::Comp(c.id)))
+        .filter_map(|c| Some((c, after.comp(c.id)?)));
     for (old, new) in comps.filter(|(old, new)| !Arc::ptr_eq(old, new)) {
         for track in old.tracks.iter().filter(|t| t.locked) {
             if new.track(track.id).is_some_and(|t| !t.locked) {

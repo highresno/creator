@@ -124,12 +124,20 @@ pub fn colors(ctx: &Context, m: &mut Menu<'_>, desk: &mut Desk, of: Colored, now
 const FIRST: &[&str] = &["layer.open_comp"];
 const CLIPS: &[&str] =
     &["layer.duplicate", "layer.precompose", "layer.group_new", "layer.split", "layer.trim_start", "layer.trim_end"];
+const FILE: &[&str] = &["layer.expose_file", "layer.unexpose_file", "layer.push_exposed"];
+const LIBRARY: &[&str] = &["asset.save", "asset.make_own", "asset.update", "asset.edit"];
 const LOOKS: &[&str] = &["key.clear", "layer.rename", "name.number", "layer.label_colour"];
 
-/// A row that would never work on what is picked is not there: only a comp can be opened, and one name has no number.
+/// A row that would never work on what is picked is not there: only a comp can be opened, only a file exposed, only what is linked updated, and one name has no number.
 fn belongs(desk: &Desk, id: &str) -> bool {
     match id {
-        "layer.open_comp" => desk.why_not(id).is_none(),
+        "layer.open_comp"
+        | "layer.expose_file"
+        | "layer.unexpose_file"
+        | "layer.push_exposed"
+        | "asset.make_own"
+        | "asset.update"
+        | "asset.edit" => desk.why_not(id).is_none(),
         "name.number" => desk.app.selected().len() > 1,
         _ => desk.commands.get(id).is_some(),
     }
@@ -147,7 +155,7 @@ pub fn rows(m: &mut Menu<'_>, desk: &mut Desk, keys: bool, here: &[&str], more: 
     let looks: Vec<_> =
         LOOKS.iter().filter(|id| keys || **id != "key.clear").copied().chain(here.iter().copied()).collect();
     let mut any = false;
-    for group in [FIRST, CLIPS, more[0], more[1], &looks, &["layer.delete"]] {
+    for group in [FIRST, CLIPS, FILE, LIBRARY, more[0], more[1], &looks, &["layer.delete"]] {
         let built: Vec<_> = group.iter().filter(|id| belongs(desk, id)).collect();
         if any && !built.is_empty() {
             m.line();

@@ -2,6 +2,7 @@
 
 #![cfg(test)]
 
+use app_commands::assets::SaveAs;
 use app_commands::keys::Panel;
 use app_commands::nodes::{Offer, OfferOf};
 use app_commands::render::{Planned, packing};
@@ -359,13 +360,19 @@ fn comps_let_go_over_render_become_one_node_and_over_nodes_they_do_nothing() {
     assert!(app.for_nodes(&[comp]).is_empty());
 }
 
+/// Into the library, as something new or `over` what it is from.
+fn keep(app: &mut App, over: bool) {
+    let sources = app.to_save().unwrap();
+    app.save_assets(&sources, &SaveAs { over, ..SaveAs::default() }).unwrap();
+}
+
 /// The chain after the comps as a group in the library, called "Reels".
 fn with_a_workflow() -> App {
     let mut app = scene();
     let (encode, output) = (node(&app, kind::ENCODE), node(&app, kind::FILE));
     app.pick_nodes([encode, output]);
     run(&mut app, "nodes.group");
-    run(&mut app, "nodes.library_save");
+    keep(&mut app, false);
     app
 }
 
@@ -376,18 +383,17 @@ fn a_workflow_is_kept_and_used_linked_or_as_his_own() {
     assert_eq!(films(&app).len(), 1, "the film comes out of the group");
     assert_eq!(app.picked_films().len(), 1);
     assert_eq!(app.library.iter().count(), 1);
-    assert!(registry.why_not("nodes.library_save", &app).is_some(), "nothing is new");
+    keep(&mut app, true);
+    assert_eq!(app.library.iter().next().unwrap().1.about.versions.len(), 1, "nothing is new");
 
     // Another project.
     let library = app.library.clone();
     let mut there = scene();
     there.library = library;
-    let offers: Vec<Offer> =
-        there.offers(None).into_iter().filter(|o| matches!(o.of, OfferOf::Library { .. })).collect();
-    assert_eq!(offers.len(), 2);
+    let offers: Vec<Offer> = there.offers(None).into_iter().filter(|o| matches!(o.of, OfferOf::Library(_))).collect();
+    assert_eq!(offers.len(), 1);
     there.pick_nodes([node(&there, kind::COMP)]);
     there.add_to_graph(offers[0].what.clone(), None).unwrap();
-    assert_eq!(there.offers(None).iter().filter(|o| matches!(o.of, OfferOf::Library { .. })).count(), 1);
     let group = there.picked_nodes()[0].id;
     let graph = there.store.project().graph_of(there.store.project().item(group).unwrap()).unwrap();
     assert!(there.is_locked_graph(graph));
@@ -404,12 +410,12 @@ fn a_workflow_is_kept_and_used_linked_or_as_his_own() {
         node(&app, kind::ENCODE)
     };
     set(&mut app, encode, "film_kind", Value::choice("hevc"));
-    run(&mut app, "nodes.library_update");
+    keep(&mut app, true);
     there.library = app.library.clone();
-    assert_eq!(there.outdated(), [graph]);
+    assert_eq!(there.outdated(), [Thing::Graph(graph)]);
     let kind = |app: &App| packing(app.store.project(), &app.films_of(group)[0].film).unwrap().1.kind;
     assert_eq!(kind(&there), FilmKind::Prores422Hq);
-    run(&mut there, "nodes.update_all_linked");
+    run(&mut there, "asset.update_all");
     assert_eq!(kind(&there), FilmKind::Hevc);
     assert!(there.outdated().is_empty());
     run(&mut there, "edit.undo");
@@ -417,11 +423,11 @@ fn a_workflow_is_kept_and_used_linked_or_as_his_own() {
 
     // As his own it can be changed, and is kept as something new.
     there.pick_nodes([group]);
-    run(&mut there, "nodes.make_own");
+    run(&mut there, "asset.make_own");
     assert!(!there.is_locked_graph(graph) && there.outdated().is_empty());
     let spot = there.films_of(group)[0].facts.clone().unwrap().encode;
     set(&mut there, spot.node, "film_kind", Value::choice("av1"));
-    run(&mut there, "nodes.library_save");
+    keep(&mut there, false);
     assert_eq!(there.library.iter().count(), 2);
 }
 

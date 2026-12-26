@@ -3,6 +3,7 @@
 use super::board::{fit_frame, grid};
 use super::place::{Placing, Pulled, What, layer_picture};
 use super::{NodesRequest, a_graph, a_node};
+use crate::assets::AssetPlace;
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason, ViewRequest};
 use app_project::graph::{Flow, GraphInput, IN, Socket, kind};
@@ -133,11 +134,8 @@ pub enum OfferOf {
     Kind(&'static str),
     Repeat,
     Group(GraphId),
-    /// By its number in the library: as it is there, or as his own to change.
-    Library {
-        number: Arc<str>,
-        linked: bool,
-    },
+    /// By its number in the library.
+    Library(Arc<str>),
     NewGroup,
     Input(Name),
     NewInput,
@@ -215,20 +213,15 @@ impl App {
         out
     }
 
-    /// From the library, for this graph: linked, when it is not here that way already, and as a copy of his own.
+    /// From the library, for this graph: linked or his own, as he takes things now.
     fn offered_kept(&self, open: &app_project::Graph) -> Vec<(What, OfferOf)> {
-        let project = self.store.project();
-        let fits = |kept: &super::library::Kept| kept.home().is_some_and(|g| may_lie_in(g, open));
-        let kept = self.library.iter().filter(|(_, kept)| fits(kept));
-        let ways = kept.flat_map(|(number, kept)| {
-            [true, false].map(|linked| {
-                let (link, number) = (kept.link(number, linked), Arc::clone(number));
-                let what = What::Brought { project: Arc::clone(&kept.project), graph: kept.graph, link };
-                (what, OfferOf::Library { number, linked })
-            })
-        });
-        let is_here = |of: &OfferOf| matches!(of, OfferOf::Library { number, linked: true } if self.library.is_linked_in(project, number));
-        ways.filter(|(_, of)| !is_here(of)).collect()
+        let of = |number: Arc<str>| {
+            let (kept, link) = self.taken_out(&number)?;
+            let Thing::Graph(graph) = kept.thing else { return None };
+            let fits = kept.project.graph(graph).is_some_and(|g| g.is_group() && may_lie_in(g, open));
+            fits.then_some((What::Brought { project: kept.project, graph, link }, OfferOf::Library(number)))
+        };
+        self.assets_in(&AssetPlace::All).into_iter().filter_map(of).collect()
     }
 
     /// The sockets of something that is not there yet: it is tried on the side.
@@ -340,7 +333,7 @@ pub fn first_graph(e: &mut Edit<'_>, effects: &[ItemId], fps: app_time::Fps) -> 
     effects.iter().try_for_each(|effect| use_graph(e, *effect, graph))
 }
 
-pub(super) fn use_graph(e: &mut Edit<'_>, effect: ItemId, graph: GraphId) -> Result<(), EditError> {
+pub(crate) fn use_graph(e: &mut Edit<'_>, effect: ItemId, graph: GraphId) -> Result<(), EditError> {
     let at = app_project::Address::new(Thing::Item(effect), schema::GRAPH);
     e.change_value(&at, app_time::Frame(0), &Value::Ref(Some(Thing::Graph(graph))), false)
 }

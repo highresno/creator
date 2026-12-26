@@ -11,7 +11,7 @@ use app_paint::{PaintedStroke, around, drawing_at, painted};
 use app_path::vector_picture;
 use app_project::content::Drawing;
 use app_project::schema::GRAPH_EFFECT;
-use app_project::{Address, Comp, Layer, LayerKind, Moment, Thing, Value};
+use app_project::{Address, Comp, Layer, LayerKind, MediaItem, Moment, Thing, Value};
 use app_text::text_picture;
 use app_time::Frame;
 use kurbo::{Affine, Rect};
@@ -76,16 +76,18 @@ impl Stage<'_> {
                 let color = self.eval.value(&Address::layer(layer.id, "solid_color"), moment)?;
                 if let Value::Color(color) = color { Some(Content::Color(to_light(color))) } else { None }
             }
-            LayerKind::Image { media } | LayerKind::Video { media } => {
-                let item = self.eval.project().media_item(*media)?;
+            LayerKind::Image { .. } | LayerKind::Video { .. } => {
+                let item = self.eval.project().media_item(self.eval.media_of(layer)?)?;
+                let fitted = Fitted::of(item, size);
                 let seconds = layer.source_time(moment.frame, comp.fps);
                 let step = layer.source_time(moment.frame + 1.0, comp.fps) - seconds;
                 // A graph works with the numbers themselves.
                 let to_look_at = !self.look.effects(layer).any(|e| e.kind.as_str() == GRAPH_EFFECT);
-                let detail = detail_for(scale);
+                let detail = detail_for(scale * fitted.scale);
                 let closely = self.is_still;
                 let ask = crate::films::Ask { layer: layer.id, item, seconds, step, detail, to_look_at, closely };
-                self.films.picture(self.passes, self.sources.media.as_ref(), &ask).map(Content::Picture)
+                let picture = self.films.picture(self.passes, self.sources.media.as_ref(), &ask)?;
+                Some(Content::Picture(fitted.put(picture)))
             }
             LayerKind::Comp { comp: inner } => {
                 if self.depth >= DEEPEST {
@@ -99,7 +101,9 @@ impl Stage<'_> {
                 // Whole frames, unless motion blur asks for what is between them.
                 let frame = (frame + 1e-6).floor();
                 self.depth += 1;
+                let outside = self.eval.enter(layer.id);
                 let made = self.comp(*inner, frame, detail_for(scale));
+                self.eval.leave(outside);
                 self.depth -= 1;
                 made.ok().map(Content::Picture)
             }
@@ -167,6 +171,33 @@ impl Stage<'_> {
 
     pub(crate) fn strokes(&mut self, drawing: &Drawing, part: Range<f64>, scale: f64) -> Vec<PaintedStroke> {
         painted(drawing, part, self.stroke_shapes, TOLERANCE / scale.max(1e-6))
+    }
+}
+
+/// A file in the place of another one: as large as there is room for, in the middle, and nothing of it is cut away.
+struct Fitted {
+    /// Pixels of the layer for each of its own.
+    scale: f64,
+    origin: [f64; 2],
+    is_whole: bool,
+}
+
+impl Fitted {
+    fn of(item: &MediaItem, [wide, high]: [f64; 2]) -> Self {
+        let own = item.facts.size.map(|n| f64::from(n.max(1)));
+        let scale = (wide / own[0]).min(high / own[1]);
+        let origin = [(wide - own[0] * scale) / 2.0, (high - own[1] * scale) / 2.0];
+        let is_whole = own == [wide, high] || !scale.is_finite() || scale <= 0.0;
+        if is_whole { Self { scale: 1.0, origin: [0.0; 2], is_whole } } else { Self { scale, origin, is_whole } }
+    }
+
+    fn put(&self, picture: Picture) -> Picture {
+        if self.is_whole {
+            return picture;
+        }
+        let [x, y] = picture.origin.map(|n| n * self.scale);
+        let origin = [self.origin[0] + x, self.origin[1] + y];
+        Picture { origin, detail: picture.detail / self.scale, loose: true, ..picture }
     }
 }
 

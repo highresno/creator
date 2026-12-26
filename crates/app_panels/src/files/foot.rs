@@ -2,7 +2,7 @@
 
 use super::{Field, FilesWindow, trouble_words};
 use app_browse::State;
-use app_commands::browse::{Browse, ChooseFor, NameState, Said};
+use app_commands::browse::{Browse, NameState, Said};
 use app_commands::media::bytes;
 use app_labels::{filled, of, text};
 use app_ui_kit::buttons::{Button, tip, word_button};
@@ -41,7 +41,7 @@ impl FilesWindow {
         let words = match desk.app.browse.picked().as_slice() {
             _ if replaces => text("browse.replace"),
             // It takes him into the folder.
-            [one] if one.is_folder && !saves && what != ChooseFor::Folder => text("browse.open"),
+            [one] if one.is_folder && !saves && !what.is_folder() => text("browse.open"),
             _ => of("browse_do", what.code()),
         };
         let can = desk.app.browse.can_accept();

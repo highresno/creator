@@ -2,12 +2,13 @@
 //! canvas.
 
 use crate::bench::Bench;
+use app_commands::assets::library::{Source, pack};
 use app_commands::keys::Panel;
 use app_commands::{App, ExportProgress};
 use app_project::graph::{FilmId, kind};
 use app_project::{Address, CompId, ItemId, Thing, Value};
 use app_time::Frame;
-use egui::{Rect, pos2};
+use egui::{Key, Modifiers, Rect, pos2};
 use std::path::{Path, PathBuf};
 
 fn folder(name: &str) -> PathBuf {
@@ -264,28 +265,31 @@ fn a_workflow_becomes_a_group_that_is_linked_and_told_when_the_library_has_a_new
 
     let all = [kind::CROP, kind::ENCODE, kind::NAME, kind::FILE].map(|k| node(&mut bench, k));
     bench.window().desk.app.pick_nodes(all);
-    for command in ["nodes.group", "nodes.library_save"] {
-        bench.window().desk.run(command);
-        bench.settle();
-    }
+    bench.window().desk.run("nodes.group");
+    bench.settle();
+    bench.window().desk.app.enter_panel(Some(Panel::Render));
+    bench.window().desk.run("asset.save");
+    bench.settle();
+    bench.picture("render_save_asset");
+    bench.key(Modifiers::NONE, Key::Enter);
     let app = &mut bench.window().desk.app;
     let (number, kept) = app.library.iter().next().map(|(n, k)| (n.clone(), k.clone())).unwrap();
     let graph = app.store.project().graph_of(app.picked_nodes()[0]).unwrap();
-    app.store.edit("link", app.place(), |e| e.link_asset(graph, true)).unwrap();
+    app.store.edit("link", app.place(), |e| e.link_asset(Thing::Graph(graph), true)).unwrap();
     bench.settle();
     bench.window().desk.run("nodes.frame_all");
     bench.picture("render_linked");
-    assert!(!bench.window().desk.app.has_newer(graph));
+    assert!(!bench.window().desk.app.has_newer(Thing::Graph(graph)));
 
     // The library gets another version, from another project.
-    let newer = app_commands::nodes::library::pack(&kept.project, kept.graph, &number, &"newer".into()).unwrap();
+    let newer = pack(&kept.project, &Source::Thing(kept.thing), (&number, &"newer".into()), None, None).unwrap();
     bench.window().desk.app.library.put(number, newer);
     bench.settle();
     bench.picture("render_newer");
-    let room = panel(&mut bench);
-    bench.press(room.right() - 40.0, room.top() + 42.0);
+    // The sign at the end of its head.
+    bench.press(1028.0, 741.0);
     bench.settle();
-    assert!(!bench.window().desk.app.has_newer(graph), "one press takes them all in");
+    assert!(!bench.window().desk.app.has_newer(Thing::Graph(graph)), "one press takes them all in");
     bench.window().desk.run("nodes.enter");
     bench.settle();
     bench.window().desk.run("nodes.frame_all");

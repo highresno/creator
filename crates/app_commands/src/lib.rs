@@ -5,6 +5,7 @@ mod add_cmds;
 mod app;
 mod arrange_cmds;
 mod arrivals;
+pub mod assets;
 pub mod browse;
 mod brushes;
 mod clip_cmds;
@@ -20,6 +21,7 @@ mod ease_shelf;
 pub mod eases;
 mod edit_cmds;
 mod export;
+mod expose_cmds;
 mod file_cmds;
 pub use app_browse::names as file_names;
 mod files;
@@ -79,6 +81,7 @@ pub use add_cmds::{NewLayer, add_new_layer};
 pub use app::{App, Copied, Notice, OnLine, Pointed, Session, ViewRequest, WhyStay, Zoom};
 pub use app_cutout::{CUTOUT, CutoutState, Stage as CutoutStage, is_film};
 pub use app_media::FilmKind;
+pub use assets::Library;
 pub use brushes::{Brush, BrushPart, Brushes};
 pub use command::{ActsOn, Command, Refused};
 pub use comp_cmds::Tabs;
@@ -87,7 +90,7 @@ pub use drawing::{
     DragView, Edges, GradientLine, GuideLine, HeldKeys, HintLine, Landed, MASK, Pointer, Pressed, RangeHandle, Target,
     ToolDrag, ToolShape, Under,
 };
-pub use drop_media::Landing;
+pub use drop_media::{Dropped, Landing};
 pub use ease_shelf::{EaseShelf, KeptEase, SOFT as SOFT_EASE};
 pub use export::{ExportChoice, ExportDesk, ExportProgress};
 pub use files::{AiProgram, AppFiles, FileRequest, FilesFor, Unsaved};

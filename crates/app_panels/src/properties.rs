@@ -11,7 +11,7 @@ pub use parts::part_rows;
 
 use crate::corner;
 use app_project::schema::{GRAPH_EFFECT, ParamSpec, TRANSFORM};
-use app_project::{Family, ItemId, Layer, LayerId, LayerKind, Thing};
+use app_project::{CompId, Family, ItemId, Layer, LayerId, LayerKind, Thing};
 use app_ui_kit::buttons::tip;
 use app_ui_kit::paint::text_in;
 use app_ui_kit::tokens::{self, Type};
@@ -68,6 +68,8 @@ enum Look {
 enum Section {
     /// What it is made of: the letters of a text, the strokes of a painting.
     Own,
+    /// What it says about the comp it shows.
+    Exposed,
     Transform,
 }
 
@@ -84,8 +86,9 @@ const LIST_LEAST: f32 = 96.0;
 const VALUES_LEAST: f32 = 204.0;
 
 impl Section {
-    fn of(kind: &LayerKind) -> &'static [Self] {
-        match kind {
+    fn of(desk: &Desk, layer: &Layer) -> &'static [Self] {
+        match &layer.kind {
+            LayerKind::Comp { comp } if has_exposed(desk, *comp) => &[Self::Transform, Self::Exposed],
             LayerKind::Text | LayerKind::Paint => &[Self::Transform, Self::Own],
             LayerKind::Audio { .. } => &[Self::Own],
             _ => &[Self::Transform],
@@ -95,6 +98,7 @@ impl Section {
     fn name(self, kind: &LayerKind) -> &'static str {
         match (self, kind) {
             (Self::Transform, _) => app_labels::text("section.transform"),
+            (Self::Exposed, _) => app_labels::text("section.exposed"),
             (Self::Own, LayerKind::Paint) => app_labels::text("name.paint"),
             (Self::Own, LayerKind::Audio { .. }) => app_labels::text("name.audio"),
             (Self::Own, _) => app_labels::text("name.text"),
@@ -103,13 +107,17 @@ impl Section {
 
     fn holds(self, kind: &LayerKind, spec: &ParamSpec) -> bool {
         // The others have only one section.
-        let two = matches!(kind, LayerKind::Text | LayerKind::Paint);
         let is_own = !TRANSFORM.iter().any(|s| s.key == spec.key);
-        if !two {
-            return true;
+        match kind {
+            LayerKind::Text | LayerKind::Paint => is_own == (self == Self::Own),
+            LayerKind::Comp { .. } => spec.key.starts_with("input.") == (self == Self::Exposed),
+            _ => true,
         }
-        is_own == (self == Self::Own)
     }
+}
+
+fn has_exposed(desk: &Desk, comp: CompId) -> bool {
+    desk.app.store.project().comp(comp).is_some_and(|c| !c.inputs.is_empty())
 }
 
 impl Properties {
@@ -175,7 +183,7 @@ impl Properties {
 
     /// Everything that has a block of values now, in the order of the list. Never nothing.
     fn shown(&mut self, desk: &Desk, layer: &Layer) -> Vec<Shown> {
-        let sections = Section::of(&layer.kind);
+        let sections = Section::of(desk, layer);
         if self.known != desk.app.session.parts && !desk.app.session.parts.is_empty() {
             self.shown.clear();
         }
@@ -253,7 +261,7 @@ impl Properties {
                     }
                     Shown::Layer(section) => {
                         let wanted = |s: &ParamSpec| section.holds(&layer.kind, s);
-                        let high = if *section == Section::Own { tokens::PART_ROW } else { tokens::TILE };
+                        let high = if *section != Section::Transform { tokens::PART_ROW } else { tokens::TILE };
                         rows::some(ui, desk, (Thing::Layer(layer.id), high), room, wanted)
                     }
                 };

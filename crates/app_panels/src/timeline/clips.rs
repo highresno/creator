@@ -222,6 +222,12 @@ fn contents(ui: &mut Ui, desk: &mut Desk, sight: &Sight, clip: &Clip, shade: imp
             );
             left += tokens::ICON_SMALL + tokens::SPACE_2;
         }
+        // His library has a newer version of the comp it shows.
+        if layer.shown_comp().is_some_and(|comp| desk.app.has_newer(Thing::Comp(comp))) {
+            let at = pos2(left + tokens::ICON_SMALL / 2.0, middle);
+            icon(ui.painter(), "command.asset.update", at, tokens::ICON_SMALL, tokens::accent());
+            left += tokens::ICON_SMALL + tokens::SPACE_2;
+        }
         let color = if is_missing { tokens::DANGER } else { tokens::TEXT };
         let pile = sight.piles.iter().map(|p| p.rect).find(|p| rect.contains(p.center()));
         let right = pile.map_or(rect.right(), |p| p.left());

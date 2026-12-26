@@ -1,9 +1,10 @@
 use crate::content::{Font, FontAxis};
+use crate::graph::AssetLink;
 use crate::schema::{self, AXIS, ParamSpec, Sizes, axis_spec};
 use crate::{
-    Address, AnyId, Bin, BinId, ColorChoice, CompId, FileAbout, Filing, Graph, GraphId, GroupId, Home, Item, ItemId,
-    Items, Layer, LayerGroup, LayerId, LayerKind, Marker, MarkerId, MaskId, MediaId, Name, ParamSet, Prop, RulerGuide,
-    SceneSource, SmartBin, SmartBinId, Span, Thing, TrackId, Value,
+    Address, AnyId, Bin, BinId, ColorChoice, CompId, CompInput, FileAbout, Filing, Graph, GraphId, GroupId, Home, Item,
+    ItemId, Items, Layer, LayerGroup, LayerId, LayerKind, Marker, MarkerId, MaskId, MediaId, Name, ParamSet, Prop,
+    RulerGuide, SceneSource, SmartBin, SmartBinId, Span, Thing, TrackId, Value,
 };
 use app_time::{Fps, Frame};
 use serde::{Deserialize, Serialize};
@@ -71,6 +72,12 @@ pub struct Comp {
     pub color_view: ColorView,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ruler_guides: Vec<RulerGuide>,
+    /// Values in it that are set by who shows it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inputs: Vec<CompInput>,
+    /// What it is in his library, when it is kept there or comes from there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asset: Option<AssetLink>,
 }
 
 /// How the light of a comp becomes the colours of a screen. It counts for the comp that is open or exported, not for one
@@ -402,7 +409,11 @@ impl Project {
             return self.font_of(address.owner)?.axis(tag).map(|a| Cow::Owned(axis_spec(a)));
         }
         let fixed = match address.owner {
-            Thing::Layer(id) => self.layer(id)?.spec(key),
+            Thing::Layer(id) => {
+                let layer = self.layer(id)?;
+                let made = || self.comp_specs(layer).into_iter().find(|s| s.key == key).map(Cow::Owned);
+                return layer.spec(key).map(Cow::Borrowed).or_else(made);
+            }
             Thing::Item(id) => {
                 let (family, item) = self.items(self.holder(id)?)?.get(id)?;
                 let fixed = schema::item_params(family, item.spec(family)?).find(|s| s.key == key).map(Cow::Borrowed);
@@ -446,6 +457,10 @@ impl Project {
         let mut out = Vec::with_capacity(list.len());
         // The inputs of a graph come before what every effect has.
         let mut made = item.map(|i| self.made_specs(i)).unwrap_or_default();
+        // And those of a comp come first of all: they are what he made it for.
+        if let Thing::Layer(id) = owner {
+            out.extend(self.layer(id).into_iter().flat_map(|l| self.comp_specs(l)).map(Cow::Owned));
+        }
         for spec in list {
             if spec.key == "blend" {
                 out.extend(std::mem::take(&mut made).into_iter().map(Cow::Owned));
@@ -518,6 +533,10 @@ impl Project {
                     return true;
                 }
                 LayerKind::Comp { comp } if seen.insert(*comp) => {
+                    let mut files = self.comp(*comp).into_iter().flat_map(|c| c.layers()).flat_map(|l| l.files());
+                    if files.any(|m| self.media_item(m).is_some_and(|m| m.facts.has_sound)) {
+                        return true;
+                    }
                     next.extend(self.comp(*comp).into_iter().flat_map(|c| c.layers()).map(|l| &l.kind));
                 }
                 _ => {}
@@ -659,11 +678,14 @@ impl Comp {
             filing,
             color_view,
             ruler_guides,
+            inputs,
+            asset,
         } = self;
         (id, name, size, fps, range) == (&other.id, &other.name, &other.size, &other.fps, &other.range)
             && *size_linked == other.size_linked
             && (tracks, markers, groups) == (&other.tracks, &other.markers, &other.groups)
             && (filing, color_view, ruler_guides) == (&other.filing, &other.color_view, &other.ruler_guides)
+            && (inputs, asset) == (&other.inputs, &other.asset)
             && is_like(masks, &other.masks, Mask::eq)
     }
 }
@@ -758,6 +780,11 @@ impl Comp {
     /// where the range begins. Outside the range (`Span::holds`) there is no picture and no sound.
     pub fn frame_inside(&self, source_time: f64) -> f64 {
         self.range.start.0 as f64 + source_time * self.fps.per_second()
+    }
+
+    /// The other way: `Layer::source_time` of who shows this frame.
+    pub fn source_time_of(&self, frame: f64) -> f64 {
+        (frame - self.range.start.0 as f64) / self.fps.per_second()
     }
 
     /// Is there room on the track for this time? `ignore` = the layer being moved.

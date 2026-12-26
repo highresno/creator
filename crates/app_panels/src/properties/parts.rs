@@ -25,7 +25,7 @@ impl Properties {
         scroll::down(ui, "parts", |ui| {
             let mut top = ui.cursor().top() + tokens::SPACE_1;
             let (start, mut picked) = (top, None);
-            for section in Section::of(&layer.kind) {
+            for section in Section::of(desk, layer) {
                 self.section(ui, desk, layer, (*section, row(list, top)), shown);
                 top += tokens::CONTROL_SMALL;
             }
@@ -56,6 +56,7 @@ impl Properties {
         let icon = match section {
             Section::Transform => of_command("layer.reset_position"),
             Section::Own => of_layer(&layer.kind),
+            Section::Exposed => of_command("value.expose"),
         };
         let on = shown.contains(&Shown::Layer(section));
         let color = ground(ui, rect, &response, &Look { icon: &icon, on, off: false });

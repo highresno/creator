@@ -80,6 +80,8 @@ pub const KEY_HERE_FILL: f32 = 0.30;
 pub const KEY_FILL: f32 = 0.12;
 /// On a value that others follow.
 pub const DRIVER_DOT: f32 = 5.0;
+/// The dot beside a value that is set by who shows the comp: its radius.
+pub const EXPOSED: f32 = 2.0;
 pub const DRIVER_FILL: f32 = 0.45;
 pub const DISABLED: f32 = 0.45;
 /// A field that a wire decides about.
@@ -210,6 +212,8 @@ pub const LABEL_TILE: f32 = 18.0;
 pub const MARKED: f32 = 2.0;
 /// So long the pointer may cross other rows on its way into a submenu, in seconds.
 pub const SUBMENU_WAITS: f64 = 0.22;
+/// So long he rests with something on its way over a tab before what is behind it comes forward.
+pub const CARRY_REST: f32 = 0.3;
 /// The field a name is changed in.
 pub const RENAME_LEAST: f32 = 72.0;
 pub const RENAME_HEIGHT: f32 = 20.0;

@@ -186,4 +186,11 @@ impl Layer {
     pub fn source_time(&self, frame: f64, comp: Fps) -> f64 {
         self.source_start + (frame - self.span.start.0 as f64) / comp.per_second()
     }
+
+    /// The other way: the frame of the comp on which this moment in the source is on screen. A hair beside a whole frame
+    /// is that frame, or a keyframe that holds would come one too late.
+    pub fn frame_showing(&self, source_time: f64, comp: Fps) -> f64 {
+        let frame = self.span.start.0 as f64 + (source_time - self.source_start) * comp.per_second();
+        if (frame - frame.round()).abs() < 1e-6 { frame.round() } else { frame }
+    }
 }

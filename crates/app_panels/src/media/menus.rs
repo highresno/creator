@@ -59,11 +59,6 @@ fn turn(m: &mut Menu<'_>, words: &str, on: &mut bool) {
     }
 }
 
-fn command(m: &mut Menu<'_>, desk: &mut Desk, id: &str) {
-    let icon = format!("command.{id}");
-    m.command_row(desk, id, &Row { icon: Some(&icon), ..Row::default() });
-}
-
 /// What a command is called where it is clear that it is about media.
 fn short(id: &str) -> &'static str {
     get(&format!("in_menu.{id}")).map_or("", |l| &l.text)
@@ -95,9 +90,9 @@ impl Media {
             Which::Colors => colors(m, desk),
             Which::Save => {
                 if desk.app.searched_smart_bin().is_some() {
-                    command(m, desk, "media.save_smart_bin");
+                    m.command_with_icon(desk, "media.save_smart_bin");
                 }
-                command(m, desk, "media.save_smart_bin_new");
+                m.command_with_icon(desk, "media.save_smart_bin_new");
             }
         });
         if let Some(at) = views_at {
@@ -124,15 +119,15 @@ fn items(m: &mut Menu<'_>, desk: &mut Desk, all: &[Entry]) {
         desk.check(done);
     }
     m.line();
-    command(m, desk, "media.rename");
+    m.command_with_icon(desk, "media.rename");
     if things.len() > 1 && choose(m, desk.name_of("name.number").as_str(), "command.name.number") {
         let done = desk.app.number_names(&desk.app.as_shown(things.clone()));
         desk.check(done);
     }
     if desk.why_not("media.make_sequence").is_none() {
-        command(m, desk, "media.make_sequence");
+        m.command_with_icon(desk, "media.make_sequence");
     }
-    command(m, desk, "media.show_in_bin");
+    m.command_with_icon(desk, "media.show_in_bin");
     m.submenu(&Row { words: text("media.move_to_bin"), icon: Some("bin"), ..Row::default() }, |m| {
         let project = desk.app.store.project().clone();
         let own = |words: &str, bin, m: &mut Menu<'_>, desk: &mut Desk, icon: Option<&str>| {
@@ -160,14 +155,22 @@ fn items(m: &mut Menu<'_>, desk: &mut Desk, all: &[Entry]) {
     {
         scene(m, desk, (*id, item));
     }
+    if picked.iter().any(|e| e.kind == EntryKind::Comp) {
+        m.line();
+        for id in ["asset.save", "asset.make_own", "asset.update", "asset.edit"] {
+            if id == "asset.save" || desk.why_not(id).is_none() {
+                m.command_with_icon(desk, id);
+            }
+        }
+    }
     m.line();
     if picked.iter().any(|e| e.kind != EntryKind::Comp) {
         if things.len() == 1 {
             for id in ["media.show_in_folder", "media.relink", "media.replace"] {
-                command(m, desk, id);
+                m.command_with_icon(desk, id);
             }
         }
-        command(m, desk, "media.reload");
+        m.command_with_icon(desk, "media.reload");
         m.line();
     }
     let words = match things.len() {
@@ -225,9 +228,9 @@ fn new_bin(m: &mut Menu<'_>, desk: &mut Desk) {
 }
 
 fn empty(m: &mut Menu<'_>, desk: &mut Desk) {
-    command(m, desk, "file.import");
+    m.command_with_icon(desk, "file.import");
     new_bin(m, desk);
-    command(m, desk, "media.select_all");
+    m.command_with_icon(desk, "media.select_all");
     m.line();
     let view = &mut desk.app.session.media.view;
     m.submenu(&Row { words: text("media.sort_by"), icon: Some("sort"), ..Row::default() }, |m| {

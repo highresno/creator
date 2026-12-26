@@ -1,7 +1,9 @@
 //! What a click, a drag and the right button do to a file or a comp, the same in the grid and in the list.
 
 use super::Media;
+use super::grid::{TILES, next_tile};
 use super::menus::Which;
+use crate::picking_box::Boxed;
 use app_commands::{Entry, Pick};
 use app_labels::text;
 use app_project::Thing;
@@ -10,19 +12,6 @@ use app_ui_kit::tokens::Type;
 use app_ui_kit::{
     Align2, Color32, Desk, PointerButton, Rect, Response, Sense, Ui, Vec2, carry, keys, paint, rename, tokens, vec2,
 };
-use std::collections::BTreeSet;
-
-/// How wide a small picture can be. One notch under the smallest is the list.
-const TILES: [f32; 8] = [96.0, 120.0, 144.0, 168.0, 208.0, 256.0, 304.0, 360.0];
-
-/// A box he draws from empty ground.
-pub(super) struct Boxed {
-    /// Counted from the corner of all of them.
-    from: Vec2,
-    /// What was picked before.
-    was: BTreeSet<Thing>,
-    adds: bool,
-}
 
 impl Media {
     pub(super) fn item(&mut self, ui: &Ui, desk: &mut Desk, entry: &Entry, response: &Response) {
@@ -68,13 +57,8 @@ impl Media {
     /// draws a box around those he wants.
     pub(super) fn background(&mut self, ui: &Ui, desk: &mut Desk, rect: Rect) {
         let response = ui.interact(rect, ui.scope_id().with("background"), Sense::click_and_drag());
-        if response.drag_started_by(PointerButton::Primary)
-            && let Some(from) = ui.input(|i| i.pointer.press_origin())
-        {
-            let was = desk.app.session.media.picked.clone();
-            self.boxed =
-                Some(Boxed { from: from - rect.min + self.scrolled(), was, adds: keys::adds_to_pick(ui.ctx()) });
-        }
+        let began = Boxed::begin(ui, &response, self.scrolled(), &desk.app.session.media.picked);
+        self.boxed = began.or(self.boxed.take());
         if response.clicked() && !keys::adds_to_pick(ui.ctx()) {
             desk.app.session.media.pick([]);
         }
@@ -94,23 +78,18 @@ impl Media {
     /// The box he draws, over the media. All it touches are picked.
     pub(super) fn pick_in_box(&mut self, ui: &Ui, desk: &mut Desk, rect: Rect) {
         let Some(boxed) = self.boxed.take() else { return };
-        if keys::cancelled(ui.ctx()) {
-            desk.app.session.media.picked = boxed.was;
-            return;
-        }
-        let Some(pointer) = ui.ctx().pointer_latest_pos() else { return };
-        // From the corner of all of them, so it stays around them when he scrolls.
-        let to = pointer.clamp(rect.min, rect.max) - rect.min + self.scrolled();
-        let drawn = Rect::from_two_pos(boxed.from.to_pos2(), to.to_pos2());
-        let inside = (0..self.seen.found.len()).filter(|n| self.place_of(desk, rect, *n).intersects(drawn));
-        let inside: Vec<_> = inside.filter_map(|n| self.seen.found.get(n)).map(|e| e.thing).collect();
+        let mut picked = std::mem::take(&mut desk.app.session.media.picked);
+        let mut first = None;
+        self.boxed = boxed.draw(ui, rect, self.scrolled(), &mut picked, |drawn| {
+            let inside = (0..self.seen.found.len()).filter(|n| self.place_of(desk, rect, *n).intersects(drawn));
+            let inside: Vec<_> = inside.filter_map(|n| self.seen.found.get(n)).map(|e| e.thing).collect();
+            first = inside.first().copied();
+            inside
+        });
         let media = &mut desk.app.session.media;
-        (media.bins_last, media.anchor) = (false, inside.first().copied().or(media.anchor));
-        media.picked = if boxed.adds { boxed.was.clone() } else { Default::default() };
-        media.picked.extend(inside);
-        paint::dashed(ui.painter(), drawn.translate(rect.min.to_vec2() - self.scrolled()), tokens::TEXT_MUTED);
-        if ui.input(|i| i.pointer.primary_down()) {
-            self.boxed = Some(boxed);
+        media.picked = picked;
+        if self.boxed.is_some() {
+            (media.bins_last, media.anchor) = (false, first.or(media.anchor));
         }
     }
 
@@ -154,14 +133,11 @@ impl Media {
     /// Larger or smaller small pictures; the one under the pointer stays there.
     fn resize(&mut self, desk: &mut Desk, rect: Rect, notches: f32, pointer: Vec2) {
         let view = &desk.app.session.media.view;
-        let (larger, columns) = (notches > 0.0, |tile| super::grid::Tiles::new(rect.width(), tile, false).columns);
+        let larger = notches > 0.0;
         let next = if view.list {
             larger.then(|| TILES[0])
         } else {
-            let now = columns(view.tile);
-            // Pictures fill the row, so sizes with as many beside each other look the same.
-            let other = |t: &f32| if larger { columns(*t) < now } else { columns(*t) > now };
-            let found = if larger { TILES.into_iter().find(other) } else { TILES.into_iter().rev().find(other) };
+            let found = next_tile(rect.width(), view.tile, larger);
             if found.is_none() && larger {
                 return;
             }

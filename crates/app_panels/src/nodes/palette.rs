@@ -4,6 +4,7 @@
 //! their names.
 
 use super::canvas::Dropped;
+use crate::assets::folder_path;
 use app_commands::nodes::{Offer, OfferOf, Pulled};
 use app_labels::find::{mended, names_of, with_number};
 use app_project::graph::kind;
@@ -12,6 +13,7 @@ use app_project::{Family, SwapTo, Thing};
 use app_ui_kit::icons::of_part;
 use app_ui_kit::menu::{self, Menu, Pointed, Row};
 use app_ui_kit::{Context, Desk, Id, Pos2};
+use std::collections::BTreeSet;
 
 pub(super) struct Palette {
     id: Id,
@@ -35,6 +37,8 @@ struct Entry {
     icon: String,
     /// It fits as it is. Those come first.
     near: bool,
+    /// The folder it lies in in his library. It stands there instead of in its category.
+    folder: Option<String>,
     /// Where it stands in its category: the lowest first.
     place: usize,
     /// The kind of node it adds.
@@ -108,7 +112,8 @@ fn browse<'a>(m: &mut Menu<'_>, rows: &'a [Entry]) -> Option<&'a Entry> {
     let mut chosen = None;
     let mut has_nodes = false;
     for category in schema::categories() {
-        let mut inside: Vec<_> = rows.iter().filter(|row| row.is_natural && row.category == category).collect();
+        let fits = |r: &&Entry| r.is_natural && r.folder.is_none() && r.category == category;
+        let mut inside: Vec<_> = rows.iter().filter(fits).collect();
         if inside.is_empty() {
             continue;
         }
@@ -122,6 +127,23 @@ fn browse<'a>(m: &mut Menu<'_>, rows: &'a [Entry]) -> Option<&'a Entry> {
         let label = format!("category.{category}");
         m.submenu(&Row { words: app_labels::text(&label), icon: Some(&label), ..Row::default() }, |m| {
             for row in inside {
+                let look = Row { words: &row.name, icon: Some(&row.icon), about: &row.note, ..Row::default() };
+                if m.row(&look) == Pointed::Chosen {
+                    chosen = Some(row);
+                }
+            }
+        });
+    }
+    let folders: BTreeSet<&String> = rows.iter().filter(|r| r.is_natural).filter_map(|r| r.folder.as_ref()).collect();
+    if !folders.is_empty() {
+        m.line();
+    }
+    for folder in folders {
+        let is_loose = folder.is_empty();
+        let words = if is_loose { app_labels::text("editor.assets") } else { folder };
+        let icon = if is_loose { "panel_assets" } else { "bin" };
+        m.submenu(&Row { words, icon: Some(icon), ..Row::default() }, |m| {
+            for row in rows.iter().filter(|r| r.is_natural && r.folder.as_ref() == Some(folder)) {
                 let look = Row { words: &row.name, icon: Some(&row.icon), about: &row.note, ..Row::default() };
                 if m.row(&look) == Pointed::Chosen {
                     chosen = Some(row);
@@ -185,7 +207,7 @@ fn entry(desk: &Desk, of: &OfferOf, what: Chosen) -> Entry {
         OfferOf::Group(graph) => {
             (kind::GROUP, (app_labels::thing(desk.app.store.project(), Thing::Graph(*graph)), None))
         }
-        OfferOf::Library { number, .. } => {
+        OfferOf::Library(number) => {
             (kind::GROUP, (desk.app.library.get(number).map(|k| k.name()).unwrap_or_default(), None))
         }
         OfferOf::NewGroup => (kind::GROUP, text("nodes.new_group")),
@@ -195,13 +217,15 @@ fn entry(desk: &Desk, of: &OfferOf, what: Chosen) -> Entry {
     };
     let category = schema::item(Family::Node, kind).map_or("", |i| i.category);
     let icon = of_part(Family::Node, kind);
-    let note = match of {
-        OfferOf::Library { linked, .. } => super::picker::how(*linked).to_owned(),
-        _ => String::new(),
-    };
+    let kept = if let OfferOf::Library(number) = of { desk.app.library.get(number) } else { None };
+    let icon = kept.map_or(icon, |k| crate::assets::kind_icon(k.kind()).to_owned());
+    let folder = kept.map(|k| k.about.folder.as_ref().map(|f| folder_path(desk, f)).unwrap_or_default());
+    let is_linked = desk.app.session.assets.view.linked;
+    let how = app_labels::text(if is_linked { "assets.linked" } else { "assets.own_copy" });
+    let note = kept.map(|_| how.to_owned()).unwrap_or_default();
     let is_new = matches!(of, OfferOf::NewGroup | OfferOf::NewInput);
     let place = if is_new { 0 } else { 1 + schema::place_in_category(kind) };
-    Entry { what, name, label, category, socket: None, is_natural: true, note, icon, near: true, place, kind }
+    Entry { what, name, label, category, socket: None, is_natural: true, note, icon, near: true, folder, place, kind }
 }
 
 /// When nothing is called what he typed he may have got a letter wrong.
@@ -252,10 +276,14 @@ fn fitting<'a>(rows: &'a [Entry], typed: &str) -> Vec<(&'a Entry, String)> {
     found.sort_by_key(|(rank, _)| std::cmp::Reverse(*rank));
     let about = |row: &Entry| {
         let label = format!("category.{}", row.category);
-        let category = app_labels::text(&label);
+        let category = match row.folder.as_deref() {
+            Some("") => app_labels::text("editor.assets").to_owned(),
+            Some(folder) => format!("{} \u{b7} {folder}", app_labels::text("editor.assets")),
+            None => app_labels::text(&label).to_owned(),
+        };
         match amount(row) {
             Some((_, says)) if !sets_main(row) => says,
-            _ if row.note.is_empty() => category.to_owned(),
+            _ if row.note.is_empty() => category,
             _ => format!("{category} \u{b7} {}", row.note),
         }
     };

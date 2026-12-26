@@ -191,12 +191,12 @@ fn a_graph_goes_to_another_project_with_the_groups_inside_it() {
     let mut other = Scene::new();
     let taken = other.edit(|e| e.new_group(name(1), Fps::FPS_25));
     let from = s.store.project().clone();
-    let came = other.edit(|e| e.bring_graph(&from, outer));
+    let Thing::Graph(came) = other.edit(|e| e.bring(&from, Thing::Graph(outer))) else { panic!("a graph") };
     let project = other.store.project();
     let held = |g: GraphId| project.graph(g).unwrap().nodes().iter().find_map(|n| project.graph_of(n));
     let inner = held(came).unwrap();
     assert!(inner != taken && held(inner).is_none());
-    assert_eq!([came, inner].map(|g| project.graph(g).unwrap().name.clone()), [name(3), name(2)]);
+    assert_eq!([came, inner].map(|g| project.graph(g).unwrap().name.clone()), [name(2), name(3)]);
     let nodes = project.graph(inner).unwrap().nodes();
     let blur = nodes.iter().find(|n| n.kind.as_str() == "gaussian_blur").unwrap();
     assert_eq!(blur.params.get("radius").unwrap().base, Value::Number(77.0));

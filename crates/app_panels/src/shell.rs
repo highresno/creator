@@ -1,5 +1,7 @@
 //! What is where in the window, and which panel the keys go to.
 
+use crate::assets::Assets;
+use crate::assets::save::SaveAssetWindow;
 use crate::closing::{ClosingWindow, SaveWindow};
 use crate::docking::Docking;
 use crate::easing::{self, Easing};
@@ -67,6 +69,8 @@ pub struct Shell {
     pub(crate) timeline: Timeline,
     pub(crate) properties: Properties,
     media: Media,
+    assets: Assets,
+    save_asset: SaveAssetWindow,
     nodes: Nodes,
     render: Nodes,
     easing: Easing,
@@ -93,7 +97,7 @@ impl Shell {
         let (bar, rest) = whole.split_top_bottom_at_y(whole.top() + tokens::TOP_BAR);
         inside(ui, bar, "top_bar", |ui| self.top_bar.show(ui, desk, bar, &mut self.docking));
         let room = Rect::from_min_max(rest.min + vec2(tokens::AREA_GAP, 0.0), rest.max - vec2(tokens::AREA_GAP, 0.0));
-        let Self { docking, viewer, timeline, properties, media, nodes, render, easing, .. } = self;
+        let Self { docking, viewer, timeline, properties, media, assets, nodes, render, easing, .. } = self;
         easing::stop_picking(ui.ctx(), desk);
         let mut away = vec![Panel::Nodes, Panel::Render, Panel::Media];
         // The panel it hangs in says so again.
@@ -107,6 +111,7 @@ impl Shell {
                 Panel::Viewer => viewer.head(ui, desk, room.head),
                 Panel::Timeline => timeline.head(ui, desk, room.head),
                 Panel::Media => media.head(ui, desk, room.head),
+                Panel::Assets => assets.head(ui, desk, room.head),
                 Panel::Nodes => nodes.head(ui, desk, room.head),
                 Panel::Render => render.head(ui, desk, room.head),
                 Panel::Easing => easing::head(ui, desk, room.head),
@@ -117,6 +122,7 @@ impl Shell {
                 Panel::Timeline => timeline.body(ui, desk, room.body),
                 Panel::Properties => properties.body(ui, desk, room.body),
                 Panel::Media => media.body(ui, desk, room.body),
+                Panel::Assets => assets.body(ui, desk, room.body),
                 Panel::Nodes => nodes.body(ui, desk, room.body),
                 Panel::Render => render.body(ui, desk, room.body),
                 Panel::Easing => easing.body(ui, desk, room.body),
@@ -147,6 +153,7 @@ impl Shell {
         // Before the one it waits for, else the same Esc would close both.
         self.save.show(ui.ctx(), desk);
         self.closing.show(ui.ctx(), desk);
+        self.save_asset.show(ui.ctx(), desk);
         self.search.show(ui, desk);
         self.notices.show(ui, desk);
         // Last, when it is known what is under the pointer.
@@ -162,7 +169,10 @@ impl Shell {
     }
 
     fn has_dialog(&self) -> bool {
-        self.settings.is_open() || self.export.0.is_open() || self.scenes.0.is_open()
+        self.settings.is_open()
+            || self.export.0.is_open()
+            || self.scenes.0.is_open()
+            || self.save_asset.window.is_open()
     }
 
     /// The panel a search is about has a thin violet edge, and a dashed one where some layers, effects or nodes are alone.
@@ -238,6 +248,8 @@ impl Shell {
                 ViewRequest::OpenExport => self.export.0.open(),
                 ViewRequest::OpenScenes => self.scenes.0.open(),
                 ViewRequest::OpenSettings(page) => self.settings.open(page),
+                ViewRequest::SaveAsset(what) => self.save_asset.open(desk, what),
+                ViewRequest::RenameAsset => self.assets.rename(ui.ctx(), desk),
                 ViewRequest::SearchMedia => self.media.search_asked(),
                 ViewRequest::PickColorProfile => self.media.pick_color_profile(ui),
                 ViewRequest::OpenTools(Panel::Viewer) => Viewer::open_pie(ui),

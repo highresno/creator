@@ -57,6 +57,7 @@ impl Window {
             FileRequest::ChooseExportPlace => self.choose(ChooseFor::ExportPlace),
             FileRequest::StartExport => self.films.start(&mut self.desk.app),
             FileRequest::ChooseFolder => self.choose(ChooseFor::Folder),
+            FileRequest::ChooseLibrary => self.choose(ChooseFor::Library),
             FileRequest::ShowFilm(film) => {
                 if let Some(ExportProgress::Done(path)) = self.desk.app.films.of(&film).map(|f| &f.progress) {
                     show_in_folder(path);

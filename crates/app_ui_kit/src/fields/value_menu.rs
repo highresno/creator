@@ -32,6 +32,12 @@ pub(super) fn rows(m: &mut Menu<'_>, desk: &mut Desk, field: &Field<'_>, compone
         m.line();
         let is_wired = desk.app.wired(field.at).is_some();
         m.command(desk, if is_wired { "nodes.unlink" } else { "nodes.expose" });
+    } else if desk.app.is_exposed(field.at) {
+        m.line();
+        m.command(desk, "value.unexpose");
+    } else if desk.app.store.project().can_be_set_outside(field.at) {
+        m.line();
+        m.command(desk, "value.expose");
     }
     m.line();
     m.command_row(desk, "value.paste_driver", &Row { caption: &whence, ..Row::default() });

@@ -158,7 +158,9 @@ impl Placing {
                 one(e.add_group_node(graph, inner, place(""))?)
             }
             What::Brought { project, graph: inner, link } => {
-                let inner = e.bring_asset(project, *inner, link.clone())?;
+                let Thing::Graph(inner) = e.bring_asset(project, Thing::Graph(*inner), link.clone())? else {
+                    return Err(EditError::Missing("the group"));
+                };
                 one(e.add_group_node(graph, inner, place(""))?)
             }
             What::Repeat => (e.add_repeat(graph, self.flow(e), place(""))?.into(), false),

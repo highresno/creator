@@ -129,13 +129,16 @@ fn a_group_from_the_library_comes_into_another_project() {
     app.pick_nodes([node(&app, kind::IN)]);
     run(&mut app, "nodes.add_gaussian_blur");
     run(&mut app, "nodes.group");
-    run(&mut app, "nodes.library_save");
+    app.enter_panel(Some(app_commands::keys::Panel::Nodes));
+    let kept = app.to_save().unwrap();
+    app.save_assets(&kept, &Default::default()).unwrap();
     let mut other = start();
     other.library = app.library.clone();
     let (number, _) = app.library.iter().next().unwrap();
     let kept = other.library.get(number).unwrap().clone();
     let link = kept.link(number, false);
-    other.add_to_graph(What::Brought { project: kept.project.clone(), graph: kept.graph, link }, None).unwrap();
+    let app_project::Thing::Graph(graph) = kept.thing else { panic!("{:?}", kept.thing) };
+    other.add_to_graph(What::Brought { project: kept.project.clone(), graph, link }, None).unwrap();
     let inner = other.store.project().graph_of(other.picked_nodes()[0]).unwrap();
     let inner = other.store.project().graph(inner).unwrap();
     assert!(inner.nodes().iter().any(|n| n.kind.as_str() == "gaussian_blur"));

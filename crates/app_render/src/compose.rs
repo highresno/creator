@@ -170,11 +170,11 @@ impl<'a> Stage<'a> {
     fn expect(&mut self, comp: &Comp, layer: &Layer, moment: Moment) {
         let start = layer.span.start.0 as f64;
         let after = start - moment.frame;
-        let (LayerKind::Video { media } | LayerKind::Image { media }) = &layer.kind else { return };
+        let (LayerKind::Video { .. } | LayerKind::Image { .. }) = &layer.kind else { return };
         if after <= 0.0 || after > f64::from(AHEAD) || comp.is_muted(layer) {
             return;
         }
-        let Some(item) = self.eval.project().media_item(*media) else { return };
+        let Some(item) = self.eval.media_of(layer).and_then(|m| self.eval.project().media_item(m)) else { return };
         let seconds = layer.source_time(start, comp.fps);
         self.films.expect(item, after.ceil() as u32, seconds, layer.source_time(start + 1.0, comp.fps) - seconds);
     }
@@ -215,6 +215,14 @@ impl<'a> Stage<'a> {
             return None;
         }
         let content = self.content(layer, comp, moment, scale)?;
+        // Another file in its place does not fill it out.
+        let own = if let Content::Picture(picture) = &content
+            && picture.loose
+        {
+            picture.edges()
+        } else {
+            own
+        };
         let has_effects = self.look.effects(layer).next().is_some() && !self.busy.contains(&layer.id);
         if !has_effects && blur <= 0.0 {
             return Some(Ready { laying, content, area: own });

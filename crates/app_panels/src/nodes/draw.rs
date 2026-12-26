@@ -341,15 +341,15 @@ impl Scene<'_> {
         }
         let place = pos2(words.right() - tokens::ICON / 2.0, words.center().y);
         let place = Rect::from_center_size(place, vec2(tokens::ICON, tokens::ICON));
-        let is_old = desk.app.has_newer(graph);
+        let is_old = desk.app.has_newer(Thing::Graph(graph));
         let (sign, says, color) = if is_old {
-            ("command.nodes.update_linked", "command.nodes.update_linked", tokens::accent())
+            ("command.asset.update", "command.asset.update", tokens::accent())
         } else {
             ("link", "nodes.is_linked", tokens::TEXT_MUTED)
         };
         let button = Button::new(sign).icon_size(tokens::ICON_SMALL).color(color);
         if tip(button.show(ui, id.with("link"), place), app_labels::text(says), None).clicked() && is_old {
-            let done = desk.app.update_linked("nodes.update_linked", &[graph]);
+            let done = desk.app.update_linked("asset.update", &[Thing::Graph(graph)]);
             desk.check(done);
         }
         place.left() - tokens::SPACE_1

@@ -7,6 +7,7 @@ mod cutouts;
 mod denoise;
 mod effects;
 mod exact;
+mod exposed;
 mod films;
 mod formulas;
 mod graph_numbers;

@@ -19,7 +19,6 @@ use crate::{corner, label_menu};
 use app_commands::nodes::NodesRequest;
 use app_project::{GraphId, Thing};
 use app_ui_kit::buttons::{Button, count, tip, word_button};
-use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::paint::width;
 use app_ui_kit::tokens::{self, Type};
 use app_ui_kit::{Context, Desk, Id, Rect, Ui, panel, pos2, rename, vec2};
@@ -41,14 +40,13 @@ fn colors(desk: &Desk) -> Id {
     floating_id(desk, "label_of_nodes")
 }
 
-fn kept_graphs(desk: &Desk) -> Id {
-    floating_id(desk, "graphs_in_library")
-}
-
 impl Nodes {
     pub fn head(&self, ui: &mut Ui, desk: &mut Desk, head: Rect) {
-        from_library(ui, desk, head);
         let shown = desk.app.shown_graph();
+        if let Some(shown) = &shown {
+            let room = head.with_max_x(head.right() - tokens::SPACE_2);
+            crate::linked::show(ui, desk, room, Thing::Graph(shown.graph));
+        }
         if let Some(shown) = shown.as_ref().filter(|s| s.is_inside()) {
             return crumbs(ui, desk, head, (shown.root, &shown.path), shown.graph);
         }
@@ -101,7 +99,6 @@ impl Nodes {
         match what {
             NodesRequest::Palette => self.palette = Some(Palette::all(ctx, desk, at)),
             NodesRequest::Swap => self.palette = Some(Palette::swap(ctx, desk, at)),
-            NodesRequest::TakeFromLibrary => menu::open(ctx, kept_graphs(desk), at, tokens::NODES_PICKER),
             NodesRequest::PickColor => label_menu::open(ctx, colors(desk)),
             NodesRequest::FramePicked => self.canvas.bring_into_view(false),
             NodesRequest::FrameAll => self.canvas.bring_into_view(true),
@@ -116,17 +113,6 @@ impl Nodes {
         let now = first.and_then(|n| desk.app.open_graph()?.look(n).color);
         let id = colors(desk);
         label_menu::show(ctx, desk, id, now.as_deref(), |app, color| app.color_nodes(color));
-        menu::searched(ctx, kept_graphs(desk), |m, typed| {
-            let library = desk.app.library.clone();
-            for (number, kept) in library.iter() {
-                let words = kept.name();
-                if app_labels::find::fits(&words, typed).is_some()
-                    && m.row(&Row { words: &words, icon: Some("delete"), ..Row::default() }) == Pointed::Chosen
-                {
-                    desk.app.library.remove(number);
-                }
-            }
-        });
     }
 }
 
@@ -142,34 +128,6 @@ fn not_all(ui: &Ui, desk: &mut Desk, body: Rect) {
     }
     if looks && button(app_labels::text("nodes.looking"), "nodes.stop_looking", usize::from(solo > 0)) {
         desk.app.session.nodes.looked_at = None;
-    }
-}
-
-/// At the end of the head: that the library has something newer, and that what he looks at is as the library has it. A
-/// press takes the new versions in, and makes this one his own.
-fn from_library(ui: &Ui, desk: &mut Desk, head: Rect) {
-    let mut right = head.right() - tokens::SPACE_2;
-    let mut button = |words: &str, about: &str, strong| {
-        let size = vec2(width(ui.painter(), words, Type::LabelStrong) + 2.0 * tokens::SPACE_2, tokens::CONTROL_SMALL);
-        let place = Rect::from_min_size(pos2(right - size.x, head.center().y - size.y / 2.0), size);
-        right = place.left() - tokens::SPACE_1;
-        tip(word_button(ui, ui.scope_id().with(("library", strong)), place, words, strong), about, None).clicked()
-    };
-    let old = desk.app.outdated().len();
-    if old > 0
-        && button(
-            &format!("{} {old}", app_labels::text("nodes.newer")),
-            app_labels::text("command.nodes.update_all_linked"),
-            true,
-        )
-    {
-        desk.run("nodes.update_all_linked");
-    }
-    if let Some(shown) = desk.app.shown_graph().filter(|s| desk.app.is_locked_graph(s.graph))
-        && button(app_labels::text("nodes.as_linked"), app_labels::text("command.nodes.make_own"), false)
-    {
-        let done = desk.app.make_own(shown.graph);
-        desk.check(done);
     }
 }
 

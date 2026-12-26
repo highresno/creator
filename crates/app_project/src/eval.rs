@@ -1,7 +1,10 @@
 //! What a value is at a moment. The ONE evaluator: fields, viewer, sound, thumbnails and export all ask here, so they
 //! can not disagree.
 
-use crate::{Address, CompId, Expression, LayerId, LayerKind, Project, Prop, Thing, Value};
+use crate::exposed::{Through, Way};
+use crate::{
+    Address, CompId, Expression, Layer, LayerId, LayerKind, MediaId, Project, Prop, SOURCE_FILE, Thing, Value,
+};
 use app_time::Frame;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -124,8 +127,8 @@ const RUN_WORK: u64 = 200;
 const ASK_WORK: u64 = 20;
 const MAX_DEPTH: usize = MAX_CHAIN * 2;
 
-/// A value on a frame, and for a value in a shared graph the layer it is worked out for.
-type Wanted = (Address, u64, Option<LayerId>);
+/// A value on a frame, for a value in a shared graph the layer it is worked out for, and what its comp is seen through.
+type Wanted = (Address, u64, Option<LayerId>, Way);
 
 /// What is known about a value. Whatever is asked for first, the answer is the same: a circle fails for all in it and
 /// all that ask for them, and the cost of a remembered value counts as if it was worked out again.
@@ -154,12 +157,18 @@ struct Busy {
     plain: Option<Value>,
 }
 
+/// Where an [`Eval`] was before it went into a comp.
+#[must_use]
+pub struct Outside(Way);
+
 /// One picture's worth of answers. Make a new one for each picture; it remembers what it has worked out.
 pub struct Eval<'a> {
     project: &'a Project,
     expressions: Option<&'a dyn Expressions>,
     /// The layer a shared graph is worked out for now.
     using: Cell<Option<LayerId>>,
+    /// The layers the comp being worked out is seen through.
+    through: RefCell<Way>,
     known: Memory,
     /// Values being worked out now, each asked for by the one before it.
     busy: RefCell<Vec<Busy>>,
@@ -177,6 +186,7 @@ impl<'a> Eval<'a> {
             project,
             expressions: None,
             using: Cell::default(),
+            through: RefCell::default(),
             known: Memory::default(),
             busy: RefCell::default(),
             work: Cell::default(),
@@ -201,7 +211,36 @@ impl<'a> Eval<'a> {
     /// For a graph that is used by this layer: `thisLayer` in its expressions.
     #[must_use]
     pub fn used_by(&self, layer: LayerId) -> Self {
-        Self { expressions: self.expressions, using: Cell::new(Some(layer)), ..Self::new(self.project) }
+        let through = RefCell::new(self.through.borrow().clone());
+        Self { expressions: self.expressions, using: Cell::new(Some(layer)), through, ..Self::new(self.project) }
+    }
+
+    /// Does this inside the comp a layer shows: values there are what that layer says they are.
+    pub fn inside<T>(&self, layer: LayerId, work: impl FnOnce() -> T) -> T {
+        let outside = self.enter(layer);
+        let made = work();
+        self.leave(outside);
+        made
+    }
+
+    /// The same for who can not say it as one piece of work: give what comes back to [`Eval::leave`].
+    pub fn enter(&self, layer: LayerId) -> Outside {
+        let out = self.through.borrow().clone();
+        Outside(self.through.replace(Some(Arc::new(Through { layer, out }))))
+    }
+
+    pub fn leave(&self, outside: Outside) {
+        self.through.replace(outside.0);
+    }
+
+    /// The file a layer shows: its own, or the one that who shows its comp has put there.
+    pub fn media_of(&self, layer: &Layer) -> Option<MediaId> {
+        let own = layer.kind.media();
+        let at = Address::layer(layer.id, SOURCE_FILE);
+        match own.and_then(|_| self.said_outside(&at, 0.0)).and_then(|answer| answer.value) {
+            Some(Value::Ref(Some(Thing::Media(media)))) if self.project.media_item(media).is_some() => Some(media),
+            _ => own,
+        }
     }
 
     pub fn project(&self) -> &'a Project {
@@ -321,9 +360,11 @@ impl<'a> Eval<'a> {
             if !self.busy.borrow().is_empty() {
                 break;
             }
-            let Some((at, frame, using)) = self.too_deep.take() else { break };
+            let Some((at, frame, using, through)) = self.too_deep.take() else { break };
             let before = self.using.replace(using);
+            let outside = self.through.replace(through);
             self.first_answer(&at, f64::from_bits(frame));
+            self.through.replace(outside);
             self.using.set(before);
         }
         if self.busy.borrow().is_empty() {
@@ -332,14 +373,57 @@ impl<'a> Eval<'a> {
         answer
     }
 
+    /// A value in a comp is what the layer it is seen through says, when that says anything. What a comp asks of another
+    /// one is not seen through the same layers.
     fn first_answer(&self, at: &Address, frame: f64) -> Option<Answer> {
+        if self.through.borrow().is_none() {
+            return self.own_answer(at, frame);
+        }
+        let outside = self.through.borrow().clone();
+        let seen = self.way_to(at.owner, &outside);
+        self.through.replace(seen);
+        let answer = self.said_outside(at, frame).or_else(|| self.own_answer(at, frame));
+        self.through.replace(outside);
+        answer
+    }
+
+    /// The part of the way that leads to the comp a thing is in. What belongs to no comp, a graph, is where it is used.
+    fn way_to(&self, owner: Thing, way: &Way) -> Way {
+        let mut way = way.clone();
+        let Some(comp) = self.project.comp_of(owner) else { return way };
+        while let Some(step) = &way {
+            if self.project.layer(step.layer).is_some_and(|l| l.shown_comp() == Some(comp.id)) {
+                break;
+            }
+            way = step.out.clone();
+        }
+        way
+    }
+
+    /// `frame` counts in the comp, and the layer that shows it has its keyframes in the time of the comp it is in.
+    fn said_outside(&self, at: &Address, frame: f64) -> Option<Answer> {
+        let step = self.through.borrow().clone()?;
+        let layer = self.project.layer(step.layer)?;
+        let (there, is_own) = self.project.said_outside(layer, at)?;
+        let (inner, outer) = (self.project.comp_of(at.owner)?, self.project.comp_of(there.owner)?);
+        let then = layer.frame_showing(inner.source_time_of(frame), outer.fps);
+        let inside = self.through.replace(step.out.clone());
+        // One further out may say something about a value this one leaves as it is.
+        let answer = if is_own { self.first_answer(&there, then) } else { self.said_outside(&there, then) };
+        self.through.replace(inside);
+        let answer = answer?;
+        let value = answer.value.as_ref().map(|v| self.fitted(at, v).unwrap_or_else(|| v.clone()));
+        Some(Answer { value, ..answer })
+    }
+
+    fn own_answer(&self, at: &Address, frame: f64) -> Option<Answer> {
         let prop = self.project.prop(at)?;
         let code = prop.expression.as_ref().filter(|e| e.enabled).zip(self.expressions);
         if prop.drivers.is_empty() && code.is_none() {
             return Some(Answer { value: Some(prop.keyed_value(frame)), fault: None, work: 0, depth: 0 });
         }
         let using = if self.project.comp_of(at.owner).is_none() { self.using.get() } else { None };
-        let wanted = (at.clone(), frame.to_bits(), using);
+        let wanted = (at.clone(), frame.to_bits(), using, self.through.borrow().clone());
         let level = self.busy.borrow().len();
         if level == 0 {
             self.work.set(0);

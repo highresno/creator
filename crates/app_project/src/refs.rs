@@ -2,7 +2,7 @@
 //! all go through here, so none of them can forget a kind of pointer. A new field that holds an id must be added to
 //! both functions of its type; the test at the end finds a difference between them.
 
-use crate::{Graph, Item, Items, Layer, LayerId, LayerKind, Mask, ParamSet, Prop, Thing, Value};
+use crate::{CompInput, Graph, Item, Items, Layer, LayerId, LayerKind, Mask, ParamSet, Prop, Thing, Value};
 
 pub type See<'a> = &'a mut dyn FnMut(Thing);
 /// What a pointer should point at instead. `None` = at nothing.
@@ -134,6 +134,18 @@ impl Refs for Layer {
         }
         self.params.change_refs(to);
         self.items.change_refs(to);
+    }
+}
+
+impl Refs for CompInput {
+    fn refs(&self, see: See<'_>) {
+        see(self.of.owner);
+    }
+    /// The value it stands for can be another one but not nothing: the input itself must go then.
+    fn change_refs(&mut self, to: Change<'_>) {
+        if let Some(owner) = to(self.of.owner) {
+            self.of.owner = owner;
+        }
     }
 }
 

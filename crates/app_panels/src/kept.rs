@@ -3,6 +3,7 @@
 use crate::docking::Layouts;
 use crate::properties::PartList;
 use crate::shell::Shell;
+use app_commands::assets::AssetsView;
 use app_commands::browse::BrowseKept;
 use app_commands::value_search::SavedSearch;
 use app_commands::{ExportChoice, Habits, MediaView, Mode, Preferences, Shelf, ViewSettings};
@@ -21,6 +22,8 @@ pub struct Kept {
     pub preferences: Preferences,
     /// What the Media panel shows, and how.
     pub media: MediaView,
+    /// The same for Assets, and how he takes what is there.
+    pub assets: AssetsView,
     /// Where the settings window stood.
     pub settings_at: Option<[f32; 2]>,
     /// The colours he keeps.
@@ -109,6 +112,7 @@ impl Shell {
             comp: desk.app.session.comp,
             preferences: desk.app.preferences.clone(),
             media: desk.app.session.media.view.clone(),
+            assets: desk.app.session.assets.view.clone(),
             settings_at: self.settings.dialog.at.map(Into::into),
             shelf: desk.app.shelf.clone(),
             habits: desk.app.habits.clone(),
@@ -143,6 +147,7 @@ impl Shell {
         desk.app.export.choice = kept.export;
         desk.app.session.view = kept.view;
         desk.app.session.media.view = kept.media;
+        desk.app.session.assets.view = kept.assets;
         desk.app.searches = kept.timeline.searches;
         self.timeline.names_width = kept.timeline.names_width;
         self.timeline.groups.width = kept.timeline.groups_width;

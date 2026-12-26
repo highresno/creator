@@ -148,6 +148,11 @@ impl Prop {
         self.keys.binary_search_by_key(&frame, |k| k.frame).ok().and_then(|i| self.keys.get(i))
     }
 
+    /// The value itself and that of each key.
+    pub fn values(&self) -> impl Iterator<Item = &Value> {
+        std::iter::once(&self.base).chain(self.keys.iter().map(|k| &k.value))
+    }
+
     /// The value itself and that of each key, for a change that has to reach all of them.
     pub fn values_mut(&mut self) -> impl Iterator<Item = &mut Value> {
         let held = self.held.iter_mut().map(|(_, value)| value);

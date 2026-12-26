@@ -6,6 +6,7 @@ mod offers;
 mod search;
 mod view;
 
+pub use crate::files::now;
 pub use date::when;
 pub use entry::{Entry, bytes, profile_label, same_library, short_time};
 pub use offers::Offered;

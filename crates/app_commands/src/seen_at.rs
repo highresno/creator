@@ -6,7 +6,7 @@ use crate::places::TOLERANCE;
 use app_geom::Point;
 use app_media::SmallWant;
 use app_path::{Combine, vector_picture};
-use app_project::{Address, Comp, Family, Layer, LayerKind, MediaId, Moment, Thing, Value};
+use app_project::{Address, Comp, Eval, Family, Layer, LayerKind, MediaId, Moment, Thing, Value};
 use app_time::Frame;
 use std::path::Path;
 
@@ -27,30 +27,39 @@ pub(crate) struct Spot {
 impl App {
     /// `at` is inside the box of the layer.
     pub(crate) fn has_ink(&self, layer: &Layer, spot: Spot, now: Moment) -> bool {
-        self.has_ink_in(layer, spot, now, 0)
+        self.has_ink_in(&self.eval(), layer, spot, (now, 0))
     }
 
-    fn has_ink_in(&self, layer: &Layer, spot: Spot, now: Moment, depth: usize) -> bool {
-        let (eval, owner) = (self.eval(), Thing::Layer(layer.id));
+    fn has_ink_in(&self, eval: &Eval<'_>, layer: &Layer, spot: Spot, (now, depth): (Moment, usize)) -> bool {
+        let owner = Thing::Layer(layer.id);
         let is_gone = eval.value(&Address::layer(layer.id, "opacity"), now).and_then(|v| v.number()) == Some(0.0);
-        if is_gone || self.is_masked_away(layer, spot.at, now) {
+        if is_gone || self.is_masked_away(eval, layer, spot.at, now) {
             return false;
         }
         match layer.kind {
             LayerKind::Adjustment => false,
-            LayerKind::Vector => vector_picture(&eval, owner, now, TOLERANCE).ink_at(spot.at, spot.reach).is_some(),
+            LayerKind::Vector => vector_picture(eval, owner, now, TOLERANCE).ink_at(spot.at, spot.reach).is_some(),
             LayerKind::Paint => self.has_paint(layer, spot, now),
-            LayerKind::Image { media } | LayerKind::Video { media } => self.has_picture(layer, media, spot.at, now),
+            LayerKind::Image { media } | LayerKind::Video { media } => {
+                // Another file in its place is not looked into.
+                eval.media_of(layer) != Some(media) || self.has_picture(layer, media, spot.at, now)
+            }
             LayerKind::Comp { comp } => {
                 let Some(inner) = self.store.project().comp(comp).filter(|_| depth < DEEPEST) else { return true };
-                self.has_ink_inside(inner, layer, spot, (now, depth + 1))
+                eval.inside(layer.id, || self.has_ink_inside(eval, (inner, layer), spot, (now, depth + 1)))
             }
             LayerKind::Solid | LayerKind::Text | LayerKind::Empty | LayerKind::Camera | LayerKind::Audio { .. } => true,
         }
     }
 
     /// The layers of a comp are asked, one by one.
-    fn has_ink_inside(&self, inner: &Comp, layer: &Layer, spot: Spot, (now, depth): (Moment, usize)) -> bool {
+    fn has_ink_inside(
+        &self,
+        eval: &Eval<'_>,
+        (inner, layer): (&Comp, &Layer),
+        spot: Spot,
+        (now, depth): (Moment, usize),
+    ) -> bool {
         let project = self.store.project();
         let Some(outer) = project.comp(now.comp) else { return true };
         let frame = inner.frame_inside(layer.source_time(now.frame, outer.fps));
@@ -58,7 +67,6 @@ impl App {
             return false;
         }
         let then = Moment { comp: inner.id, frame: (frame + 1e-6).floor() };
-        let eval = self.eval();
         inner.layers().filter(|l| l.span.holds(then.frame) && !inner.is_muted(l)).any(|layer| {
             match layer.kind {
                 LayerKind::Empty | LayerKind::Camera | LayerKind::Audio { .. } => return false,
@@ -71,7 +79,7 @@ impl App {
             let [x0, y0, x1, y1] = self.box_of(inner, layer, then);
             (x0..x1).contains(&at[0])
                 && (y0..y1).contains(&at[1])
-                && self.has_ink_in(layer, Spot { at, reach }, then, depth)
+                && self.has_ink_in(eval, layer, Spot { at, reach }, (then, depth))
         })
     }
 
@@ -110,8 +118,8 @@ impl App {
     }
 
     /// A Mask effect on it keeps only what is inside plain shapes, and the point is outside all of them.
-    fn is_masked_away(&self, layer: &Layer, at: Point, now: Moment) -> bool {
-        let (eval, project) = (self.eval(), self.store.project());
+    fn is_masked_away(&self, eval: &Eval<'_>, layer: &Layer, at: Point, now: Moment) -> bool {
+        let project = self.store.project();
         let is_outside = |effect: &app_project::Item| {
             let Some(Value::Ref(Some(Thing::Mask(id)))) = effect.params.get("mask").map(|p| &p.base) else {
                 return Some(false);
@@ -135,7 +143,7 @@ impl App {
                 Some(followed) => eval.layer_matrix(followed, now).inverse()?.point(in_comp),
                 None => in_comp,
             };
-            let picture = vector_picture(&eval, Thing::Mask(mask.id), now, TOLERANCE);
+            let picture = vector_picture(eval, Thing::Mask(mask.id), now, TOLERANCE);
             // One without a closed shape limits nothing.
             let cuts = picture.shapes.iter().any(|s| s.shape.path.contours.iter().any(|c| c.closed));
             Some(cuts && picture.ink_at(own, 0.0).is_none())

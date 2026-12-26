@@ -1,4 +1,5 @@
 use crate::ViewTool;
+use crate::assets::{AssetsSession, Library};
 use crate::browse::Browse;
 use crate::comp_cmds::Tabs;
 use crate::copied_keys::CopiedKeys;
@@ -11,7 +12,7 @@ use crate::keys::Panel;
 use crate::layout_cmds::{LayoutFacts, LayoutRequest};
 use crate::letters::Letters;
 use crate::media::MediaSession;
-use crate::nodes::{Library, NodeViews, NodesRequest, WiredValues};
+use crate::nodes::{NodeViews, NodesRequest, WiredValues};
 use crate::places::Boxes;
 use crate::preferences::{Preferences, SettingsPage};
 use crate::render::{Films, FolderFor, Plans, Taken};
@@ -32,6 +33,7 @@ use app_text::{Fonts, Measuring};
 use app_time::Frame;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// What is open and picked. Not part of the project: never saved with it and never an undo step.
@@ -82,6 +84,7 @@ pub struct Session {
     /// The layer he types or paints in now.
     pub at_work: Option<LayerId>,
     pub media: MediaSession,
+    pub assets: AssetsSession,
     /// What the panels with nodes show.
     pub nodes: NodeViews,
     pub pointed: Pointed,
@@ -226,6 +229,11 @@ pub enum ViewRequest {
     ToggleList(Panel),
     /// The list of colour profiles for the picked media.
     PickColorProfile,
+    /// Name, folder and picture of what goes into the library.
+    /// This, or what he is on.
+    SaveAsset(Option<Thing>),
+    /// Type a new name for the picked asset, or for the folder he looks in.
+    RenameAsset,
     /// On this page, or the one he was on.
     OpenSettings(Option<SettingsPage>),
     OpenExport,
@@ -343,6 +351,10 @@ pub struct App {
     pub habits: Habits,
     /// The groups he keeps for all his projects.
     pub library: Library,
+    /// Where it is on the disk. The window keeps this right.
+    pub library_folder: Option<PathBuf>,
+    /// Ask [`App::is_locked_thing`]: what is linked in this project, worked out once for each change.
+    locked_things: RefCell<(Option<Arc<app_project::Project>>, BTreeSet<Thing>)>,
     /// The one way to the files on his disks.
     pub files: AppFiles,
     /// The window where files are chosen.
@@ -393,6 +405,9 @@ impl App {
     /// What an action works on: every picked layer that is not on a locked track. The ONE place this rule is.
     pub fn targets(&self) -> Vec<LayerId> {
         let Some(comp) = self.comp() else { return Vec::new() };
+        if self.is_locked_comp(comp.id) {
+            return Vec::new();
+        }
         let locked: BTreeSet<_> = comp.tracks.iter().filter(|t| t.locked).map(|t| t.id).collect();
         self.selected().iter().filter(|l| !locked.contains(&l.track)).map(|l| l.id).collect()
     }
@@ -400,7 +415,8 @@ impl App {
     /// Whether this one is among the targets. It costs nothing, however many are picked.
     pub fn is_target(&self, layer: LayerId) -> bool {
         let there = self.comp().and_then(|comp| Some((comp, comp.layer(layer)?)));
-        self.session.picked.contains(&layer) && there.is_some_and(|(comp, layer)| !comp.is_locked(layer))
+        self.session.picked.contains(&layer)
+            && there.is_some_and(|(comp, layer)| !comp.is_locked(layer) && !self.is_locked_comp(comp.id))
     }
 
     /// The addresses of one value on every target that has it.
@@ -448,8 +464,31 @@ impl App {
         all.filter(|a| a == at || self.store.project().prop(a).is_some()).collect()
     }
 
-    /// Is it on a layer of a track he has locked?
+    /// It is as his library has it, or lies in something that is. This is asked for every clip in every picture.
+    pub fn is_locked_thing(&self, thing: Thing) -> bool {
+        let project = self.store.project();
+        let mut known = self.locked_things.borrow_mut();
+        if known.0.as_ref().is_none_or(|p| !Arc::ptr_eq(p, project)) {
+            *known = (Some(Arc::clone(project)), project.linked());
+        }
+        known.1.contains(&thing)
+    }
+
+    /// This comp is as his library has it, or lies in one that is.
+    pub fn is_locked_comp(&self, comp: CompId) -> bool {
+        self.is_locked_thing(Thing::Comp(comp))
+    }
+
+    /// Is it in such a comp?
+    pub fn is_linked_comp(&self, thing: Thing) -> bool {
+        self.store.project().comp_of(thing).is_some_and(|c| self.is_locked_comp(c.id))
+    }
+
+    /// Is it on a layer of a track he has locked, or in a comp that is linked?
     pub fn is_locked(&self, thing: Thing) -> bool {
+        if self.is_linked_comp(thing) {
+            return true;
+        }
         let project = self.store.project();
         let layer = match thing {
             Thing::Item(id) => project.holder(id),

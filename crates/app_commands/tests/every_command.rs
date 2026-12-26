@@ -12,6 +12,8 @@ use app_time::Frame;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+#[path = "every_command/alone.rs"]
+mod alone;
 #[path = "every_command/files.rs"]
 mod files;
 use files::{add_cutout, add_files, add_film, add_films, add_scenes, add_sounds, add_these};
@@ -269,7 +271,7 @@ const SCENES: &[Scene] = &[
         make_group(a);
         run(a, "nodes.add_math");
         pick_nodes(a, |k| k == "group" || k == "math");
-        run(a, "nodes.library_save");
+        keep(a);
     }),
     ("in a group", NODES, |a| {
         make_group(a);
@@ -278,12 +280,54 @@ const SCENES: &[Scene] = &[
     }),
     ("a group picked that is kept in the library", NODES, |a| {
         make_group(a);
-        run(a, "nodes.library_save");
+        a.enter_panel(Some(Panel::Nodes));
+        keep(a);
+    }),
+    ("an effect picked in Assets", &["layer.new_solid", "nodes.new_graph"], |a| {
+        a.enter_panel(Some(Panel::Nodes));
+        keep(a);
+        pick_in_library(a);
+        a.delete_assets(&a.picked_assets());
+        run(a, "asset.restore");
+        a.delete_assets(&[]);
+    }),
+    ("the library after he deleted something", &["layer.new_solid", "nodes.new_graph"], |a| {
+        a.enter_panel(Some(Panel::Nodes));
+        keep(a);
+        pick_in_library(a);
+        a.delete_assets(&a.picked_assets());
+    }),
+    ("a layer that shows a linked comp", &["layer.new_solid"], |a| {
+        keep(a);
+        run(a, "comp.new");
+        let kept: Vec<_> = a.library.iter().map(|(n, _)| Arc::clone(n)).collect();
+        a.insert_assets(&kept).unwrap();
     }),
     ("nodes pinned, no layer picked", NODES, |a| {
         run(a, "nodes.pin");
         a.pick([]);
         a.session.nodes.copied = None;
+    }),
+    ("a comp that lets its layers' values be set, seen from inside", &["layer.new_solid"], |a| {
+        point_at(a, "opacity");
+        run(a, "value.expose");
+    }),
+    ("a clip with a file that is exposed", &["comp.new"], |a| {
+        add_films(a, 1);
+        pick_all(a);
+        run(a, "layer.expose_file");
+    }),
+    ("a layer with its own values for the comp it shows", &["layer.new_solid"], |a| {
+        run(a, "layer.precompose");
+        let (outer, inner) = (a.session.comp.unwrap(), a.selected()[0].shown_comp().unwrap());
+        a.open_comp(inner);
+        pick_all(a);
+        point_at(a, "opacity");
+        run(a, "value.expose");
+        a.open_comp(outer);
+        pick_all(a);
+        let key = a.store.project().comp_specs(a.selected()[0])[0].key.to_string();
+        set(a, &key, &Value::Number(40.0));
     }),
     ("nodes on a locked layer", NODES, |a| {
         pick_nodes(a, |k| k == "math");
@@ -421,7 +465,18 @@ fn keep_workflow(a: &mut App) {
     in_render(a);
     pick_nodes(a, |k| k == "encode" || k == "file_output");
     run(a, "nodes.group");
-    run(a, "nodes.library_save");
+    keep(a);
+}
+
+/// What he is on goes into the library.
+fn keep(a: &mut App) {
+    let sources = a.to_save().unwrap();
+    a.save_assets(&sources, &app_commands::assets::SaveAs::default()).unwrap();
+}
+
+fn pick_in_library(a: &mut App) {
+    a.enter_panel(Some(Panel::Assets));
+    a.session.assets.picked = a.library.iter().map(|(n, _)| Arc::clone(n)).collect();
 }
 
 fn make_group(app: &mut App) {
@@ -536,7 +591,7 @@ fn lock_first(app: &mut App) {
 }
 
 /// The last two: what else the app keeps, copied clips, saved searches and films on their way, and his own groups of nodes.
-type Seen = (Arc<Project>, app_commands::Session, [String; 5], app_commands::nodes::Library);
+type Seen = (Arc<Project>, app_commands::Session, [String; 5], app_commands::Library);
 
 fn look(app: &App) -> Seen {
     let kept = [
@@ -639,6 +694,11 @@ fn all_picked_layers_follow_in_one_step_and_the_others_are_left_alone() {
             Registry::default().run("value.paste_driver", a).unwrap();
         }),
         (&four("layer.new_solid"), nothing, &[], |a| write_code(a, "time * 10")),
+        (&four("layer.new_solid"), nothing, &["nodes.new_graph"], |a| {
+            a.enter_panel(Some(Panel::Nodes));
+            keep(a);
+            pick_in_library(a);
+        }),
         (&four("layer.new_solid"), nothing, &["time.next_frame"], nothing),
         (&four("layer.new_solid"), nothing, &["key.position"], |a| {
             pick_keys_of_position(a);
@@ -722,32 +782,6 @@ fn a_command_that_is_not_for_all_picked_changes_none_or_says_it_is_for_one() {
 }
 
 #[test]
-fn a_changed_effect_value_goes_to_the_same_effect_on_the_other_picked_layers() {
-    let registry = Registry::default();
-    let two = ["layer.new_solid", "layer.new_solid", "layer.new_adjustment", "layer.select_all"];
-    let mut app = scene(&registry, &two, |_| {});
-    registry.run("effect.gaussian_blur", &mut app).unwrap();
-    registry.run("effect.gaussian_blur", &mut app).unwrap();
-    let nth = |app: &App, layer: usize, n: usize| app.selected()[layer].items.of(Family::Effect)[n].id;
-    let wanted: Vec<_> = (0..3).map(|l| Address::new(Thing::Item(nth(&app, l, 1)), "radius")).collect();
-    assert_eq!(app.same_value(&wanted[1]), wanted);
-    let own = app.selected()[0].id;
-    app.pick([own]);
-    assert_eq!(app.same_value(&wanted[1]), wanted[1..2], "not picked: only itself");
-}
-
-#[test]
-fn undo_and_redo_open_the_comp_it_happened_in() {
-    let registry = Registry::default();
-    let mut app = scene(&registry, &["comp.new", "comp.new"], |_| {});
-    let second = app.session.comp;
-    registry.run("edit.undo", &mut app).unwrap();
-    assert!(app.session.comp.is_some() && app.session.comp != second);
-    registry.run("edit.redo", &mut app).unwrap();
-    assert_eq!(app.session.comp, second);
-}
-
-#[test]
 fn in_the_middle_of_a_drag_everything_is_grey() {
     let registry = Registry::default();
     let mut app = scene(&registry, THREE, |_| {});
@@ -755,27 +789,4 @@ fn in_the_middle_of_a_drag_everything_is_grey() {
     for command in registry.iter() {
         assert_eq!(registry.why_not(&command.id, &app), Some(app_commands::Reason("busy")), "{}", command.id);
     }
-}
-
-#[test]
-fn what_is_built_is_marked_in_the_ledger() {
-    let ledger = include_str!("../../../reference/ledger.tsv");
-    let open: Vec<_> = Registry::default()
-        .iter()
-        .filter(|c| c.listed)
-        .map(app_commands::Command::label_key)
-        .filter(|key| {
-            let row = ledger.lines().find(|l| l.split('\t').next() == Some(key));
-            !key.starts_with("effect.") && row.is_none_or(|r| r.split('\t').nth(2) == Some("open"))
-        })
-        .collect();
-    assert!(open.is_empty(), "these commands exist, so give them a status in reference/ledger.tsv: {open:?}");
-}
-
-#[test]
-fn a_new_layer_never_lands_on_a_locked_track() {
-    let registry = Registry::default();
-    let mut app = scene(&registry, &["comp.new"], lock_first);
-    registry.run("text.new", &mut app).unwrap();
-    assert_eq!(app.targets().len(), 1);
 }
