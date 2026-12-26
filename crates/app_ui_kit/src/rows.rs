@@ -218,8 +218,12 @@ fn value_row(
     let name = name_of(spec);
     let field = match spec.control() {
         Control::Slider | Control::NumberField | Control::NumberPair => inside.with_min_x(inside.right() - wide),
-        // These may use all the room their name leaves free.
-        _ => after_name(ui, inside, &name),
+        // These may use all the room their name leaves free, and the button for a line to another value.
+        _ => {
+            let free = after_name(ui, inside, &name);
+            let button = if spec.can_have_code() { tokens::ICON } else { 0.0 };
+            free.with_min_x((free.left() + button).min(inside.right() - tokens::FIELD_WIDTH).max(free.left()))
+        }
     };
     // One number leaves the room of the other for the name.
     let is_one = spec.control() == Control::NumberField && spec.unit != Unit::Degrees;
@@ -229,20 +233,25 @@ fn value_row(
     if !desk.app.store.project().counts(at.owner, spec) {
         ui.multiply_opacity(tokens::DISABLED);
     }
-    // A switch or a colour is smaller than its room, and what is left is the value too.
-    let is_wide = matches!(spec.control(), Control::Switch | Control::Color);
+    // What he sees of these is smaller than their room, and what is left is the value too.
+    let is_wide = matches!(
+        spec.control(),
+        Control::Switch | Control::Color | Control::Path | Control::Drawing | Control::Hints | Control::Text
+    );
     let response = named_and_dragged(ui, desk, &field_of, if is_wide { row } else { label });
     with_note(desk, at, response);
-    control(ui, desk, &field_of, field, columns);
+    let begins = control(ui, desk, &field_of, field, columns);
     let ink = if desk.app.is_changed_by_hand(at) { tokens::accent() } else { tokens::TEXT_MUTED };
+    let (dimmed, mut label) = (ui.opacity(), label);
+    ui.set_opacity(was);
+    if spec.can_have_code()
+        && let Some(end) = code::whip_from_row(ui, desk, at, (row, begins), id)
+    {
+        label.max.x = label.right().min(end);
+    }
+    ui.set_opacity(dimmed);
     text_in(ui.painter(), label, Align2::LEFT_CENTER, &name, Type::Label, ink);
     ui.set_opacity(was);
-    if spec.can_have_code() {
-        let button = egui::Align2::RIGHT_CENTER.align_size_within_rect(vec2(tokens::ICON, tokens::CONTROL_TINY), label);
-        // In the gap before the field, so that it lies over the name as little as it can.
-        let button = button.translate(vec2(tokens::SPACE_2 - 2.0, 0.0));
-        code::whip_from_row(ui, desk, at, (row, button), id);
-    }
 }
 
 /// How high [`one`] needs its row now, `usual` for a field like most.
@@ -271,7 +280,8 @@ pub fn one(
     let pairs = spec.control() == Control::NumberPair || turns(spec);
     let columns = Columns::of(row.width(), pairs);
     if tall(ui, desk, at, spec, row.width()).is_some() {
-        return control(ui, desk, &field, row, columns);
+        control(ui, desk, &field, row, columns);
+        return;
     }
     let inside = row.shrink2(vec2(tokens::SPACE_2, 0.0));
     let name = name_of(spec);

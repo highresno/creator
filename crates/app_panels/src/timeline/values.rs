@@ -12,11 +12,11 @@ use super::ways::Ways;
 use app_commands::MASK;
 use app_commands::value_rows::{RowGroup, ValueRow, has_speaker, is_volume};
 use app_commands::value_search::group_code;
-use app_project::schema::GRAPH_EFFECT;
+use app_project::schema::{Control, GRAPH_EFFECT, Unit};
 use app_project::{Address, Family, KeyId, Thing};
 use app_time::Frame;
 use app_ui_kit::buttons::{Button, tip};
-use app_ui_kit::fields::{Columns, Field, code, control};
+use app_ui_kit::fields::{Columns, Field, code, control, stopwatch};
 use app_ui_kit::icons::{icon, of_item, of_part};
 use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::paint::{bottom_line, diamond, hairline, text_in, width};
@@ -214,15 +214,8 @@ fn value(
     let middle = rect.center().y;
     let small = |x: f32| Rect::from_min_size(pos2(x, middle - 10.0), vec2(tokens::CONTROL_TINY, tokens::CONTROL_TINY));
     let id = ui.scope_id().with(("value", at));
-    let animated = desk.app.store.project().prop(at).is_some_and(|p| p.is_animated());
     if spec.keyable {
-        let color = if animated { tokens::KEY } else { tokens::TEXT_MUTED };
-        let watch = Button::new("stopwatch").icon_size(tokens::ICON_SMALL).color(color);
-        let response = tip(watch.show(ui, id.with("watch"), small(left)), app_labels::text("timeline.stopwatch"), None);
-        if response.clicked() {
-            let done = if animated { desk.app.clear_keys(at) } else { desk.app.toggle_key(at) };
-            desk.check(done);
-        }
+        stopwatch(ui, desk, at, id.with("watch"), small(left));
     }
     let nav = rect.right() - tokens::SPACE_2 - NAV;
     if spec.keyable {
@@ -236,13 +229,16 @@ fn value(
     // 100 % does not fit in half of what a pair has.
     let columns = if shown.is_one_number() { columns.holding(ui, desk, &shown, field.width()) } else { columns };
     let wide = columns.pair.map_or(wide, |[wide, _]| wide);
-    control(ui, desk, &shown, field, columns);
+    // Only what is made of words would take the room of the name too.
+    let is_words = matches!(spec.control(), Control::Dropdown | Control::StyledText | Control::Font);
     let taken = match spec.control() {
-        app_project::schema::Control::NumberPair => 2.0 * wide + tokens::SUB_ROW,
-        _ if spec.unit == app_project::schema::Unit::Degrees => 2.0 * wide + tokens::SUB_ROW,
-        app_project::schema::Control::Dropdown => 2.0 * wide,
+        Control::NumberPair => 2.0 * wide + tokens::SUB_ROW,
+        _ if spec.unit == Unit::Degrees => 2.0 * wide + tokens::SUB_ROW,
+        _ if is_words => 2.0 * wide,
         _ => wide,
     };
+    let own = if is_words { field.with_min_x((field.right() - taken).max(field.left())) } else { field };
+    let begins = control(ui, desk, &shown, own, columns);
     let mut parts = of_layer(desk, sight, clip);
     if let (false, RowGroup::Part(_)) = (inside, group) {
         parts.push(of_group(desk, clip, group));
@@ -262,13 +258,13 @@ fn value(
     let room = if mark.is_some() { room.with_max_x(room.right() - tokens::CONTROL_TINY) } else { room };
     let has_code = desk.app.store.project().prop(at).is_some_and(|p| p.expression.is_some());
     let room = if has_code { room.with_max_x(room.right() - tokens::CONTROL_TINY) } else { room };
+    let whip =
+        if !has_code && spec.can_have_code() { code::whip_from_row(ui, desk, at, (rect, begins), id) } else { None };
+    let room = whip.map_or(room, |end| room.with_max_x(room.right().min(end)));
     let mut end = names(ui, desk, &parts, room, color);
     if has_code {
         code::small_sign(ui, desk, at, small(end + 2.0), id);
         end += tokens::CONTROL_TINY;
-    } else if spec.can_have_code() {
-        let button = small(field.right() - taken - tokens::SPACE_1 - tokens::CONTROL_TINY);
-        code::whip_from_row(ui, desk, at, (rect, button), id);
     }
     if let Some((sign, words)) = mark {
         let place = small(end + 2.0);

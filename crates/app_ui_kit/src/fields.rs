@@ -11,6 +11,7 @@ mod font;
 mod in_words;
 mod number;
 mod ramp;
+mod stopwatch;
 mod thing;
 mod unfolded;
 mod value_menu;
@@ -31,6 +32,7 @@ use egui::{Align2, Color32, CursorIcon, Id, Rect, Response, Sense, Ui, UiBuilder
 pub(crate) use font::style as font_style;
 pub use number::link_between;
 use number::{link_button, needs, number};
+pub use stopwatch::stopwatch;
 use unfolded::small_picture;
 
 /// What a field is about.
@@ -43,61 +45,70 @@ pub struct Field<'a> {
     pub small: bool,
 }
 
-/// Draws the control the value has, to the right in `rect`.
-pub fn control(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Columns) {
+/// Draws the control the value has, to the right in `rect`. Gives where what he sees of it begins: a colour or a word is
+/// smaller than its room.
+pub fn control(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Columns) -> f32 {
     let wired = desk.app.wired(field.at).unwrap_or_default();
     if wired.parts != [false; 2] && (wired.pixels || wired.value.is_none()) {
-        return;
+        return rect.right();
     }
     if wired.parts == [true; 2] {
         return locked(ui, true, |ui| free(ui, desk, field, rect, columns, [false; 2]));
     }
-    free(ui, desk, field, rect, columns, wired.parts);
+    free(ui, desk, field, rect, columns, wired.parts)
 }
 
 /// A wire decides: it is seen, but he can not change it here.
-fn locked(ui: &mut Ui, on: bool, draw: impl FnOnce(&mut Ui)) {
+fn locked<T>(ui: &mut Ui, on: bool, draw: impl FnOnce(&mut Ui) -> T) -> T {
     if !on {
         return draw(ui);
     }
     let mut still = ui.new_child(UiBuilder::new().max_rect(ui.max_rect()).id_salt("wired"));
     still.visuals_mut().disabled_alpha = tokens::WIRED;
     still.disable();
-    draw(&mut still);
+    draw(&mut still)
 }
 
 /// `wired` = the numbers of a pair that a wire decides.
-fn free(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Columns, wired: [bool; 2]) {
-    let Some(value) = now(desk, field.at) else { return };
+fn free(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Columns, wired: [bool; 2]) -> f32 {
+    let Some(value) = now(desk, field.at) else { return rect.right() };
     let is_number = matches!(field.spec.control(), Control::Slider | Control::NumberField | Control::NumberPair);
     let was = ui.opacity();
     if !is_number && desk.app.is_mixed(field.at, None) {
         ui.multiply_opacity(tokens::MIXED);
     }
+    let mut begins = rect.left();
     match field.spec.control() {
         Control::Slider if !field.small => number(ui, desk, field, Part::Whole, rect),
         Control::NumberField if field.spec.unit == Unit::Degrees => {
             let [left, _, right] = columns.pair(rect);
             number(ui, desk, field, Part::Turns, left);
             number(ui, desk, field, Part::Degrees, right);
+            begins = left.left();
         }
-        Control::Slider | Control::NumberField => number(ui, desk, field, Part::Whole, columns.single(rect)),
+        Control::Slider | Control::NumberField => {
+            let one = columns.single(rect);
+            number(ui, desk, field, Part::Whole, one);
+            begins = one.left();
+        }
         Control::NumberPair => {
             let [left, link, right] = columns.pair(rect);
             locked(ui, wired[0], |ui| number(ui, desk, field, Part::X, left));
             link_button(ui, desk, field, link);
             locked(ui, wired[1], |ui| number(ui, desk, field, Part::Y, right));
+            begins = left.left();
         }
         Control::Switch => {
             let on = value == Value::Bool(true);
             let response = switch(ui, field.id, rect.right_center(), on);
+            begins = response.rect.left();
             touched(ui, desk, field, &response, None);
             if response.clicked() {
                 put(desk, field, false, Value::Bool(!on));
             }
         }
         Control::Dropdown => choice(ui, desk, field, rect, &value),
-        Control::Color => color::color(ui, desk, field, rect, &value),
+        Control::Color => begins = color::color(ui, desk, field, rect, &value),
         Control::Curves | Control::Curve | Control::Gradient => with_room(ui, desk, field, rect, &value),
         Control::Picker(_) => {
             if let Value::Ref(to) = value {
@@ -114,10 +125,13 @@ fn free(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, columns: Co
                 font::features(ui, desk, field, rect, on);
             }
         }
-        Control::StyledText => written(ui, desk, field, rect, &value),
-        Control::Text | Control::Path | Control::Drawing | Control::Hints => {}
+        Control::StyledText => begins = written(ui, desk, field, rect, &value),
+        Control::Text | Control::Path | Control::Drawing | Control::Hints => {
+            begins = stopwatch::alone(ui, desk, field, rect)
+        }
     }
     ui.set_opacity(was);
+    begins
 }
 
 /// How high a value is that needs the whole width and has no name before it. `None` = an ordinary row.
@@ -146,14 +160,14 @@ fn with_room(ui: &mut Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, value:
 }
 
 /// The first line of a text. A press lets him write in the picture, the one place for that.
-fn written(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, value: &Value) {
+fn written(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, value: &Value) -> f32 {
     let response = ui.interact(rect, field.id, Sense::click()).on_hover_cursor(CursorIcon::Text);
     let color = fill(desk, field, None, response.hovered(), Color32::TRANSPARENT);
     ui.painter().rect_filled(rect, tokens::RADIUS, color);
     let words = in_words::in_words(desk.app.store.project(), None, value);
     let first = words.lines().next().unwrap_or_default();
     let inside = rect.shrink2(vec2(tokens::SPACE_1, 0.0));
-    text_in(ui.painter(), inside, Align2::RIGHT_CENTER, first, Type::Menu, tokens::TEXT);
+    let words = text_in(ui.painter(), inside, Align2::RIGHT_CENTER, first, Type::Menu, tokens::TEXT);
     touched(ui, desk, field, &response, None);
     if response.clicked()
         && let Thing::Layer(layer) = field.at.owner
@@ -163,6 +177,7 @@ fn written(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, value: &Valu
         }
         desk.run("text.edit");
     }
+    words.left()
 }
 
 /// After all panels: what floats over them because of a value.

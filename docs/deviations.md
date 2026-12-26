@@ -299,7 +299,7 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | Effects are deleted, not removed, in menus and messages | One word for one action: X deletes, everywhere | yes |
 | 2026-12-24 | A switch shows its whole track also when it is off | The prototype lost the track in Properties by mistake; its other panels have it | yes |
 | 2026-12-24 | Dash and gap of a stroke have a row each | Every value has its own row, so each can have keyframes and code of its own | yes |
-| 2026-12-24 | A shape drawn with the pen has a row for its path | That is where its keyframes and code are | yes |
+| 2026-12-24 | A shape drawn with the pen has a row for its path, with a stopwatch (2026-12-26) | That is where its keyframes are. An outline, a gradient, curves and a font can not have code: code can not make one | yes |
 | 2026-12-24 | Esc selects nothing whichever panel the pointer is over, if there is nothing to cancel | As in his list of approved keys; the prototype only did it over the viewer | yes |
 | 2026-12-24 | Esc or the right button while he moves the playhead, a value or a dividing line puts it back where it was | The prototype kept the half-finished change | yes |
 | 2026-12-24 | Rows that open under a clip push the tracks below down, and the clip stays where it is | What he points at does not move away from the pointer | yes |

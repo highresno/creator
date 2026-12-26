@@ -23,8 +23,9 @@ fn slot() -> Id {
     Id::unique("the_value_being_picked")
 }
 
-pub(super) fn color(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, value: &Value) {
-    let Value::Color(color) = value else { return };
+/// Gives where the tile begins.
+pub(super) fn color(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, value: &Value) -> f32 {
+    let Value::Color(color) = value else { return rect.right() };
     let [w, h] = tokens::SWATCH;
     let tile = Rect::from_min_size(pos2(rect.right() - w, rect.center().y - h / 2.0), vec2(w, h));
     let response = swatch(ui, field.id, tile, *color, picker::is_open_for(ui.ctx(), field.id));
@@ -32,6 +33,7 @@ pub(super) fn color(ui: &Ui, desk: &mut Desk, field: &Field<'_>, rect: Rect, val
     if response.clicked() {
         pick(ui.ctx(), desk, field.at, field.id, on_screen(ui, tile));
     }
+    tile.left()
 }
 
 /// For a click on the picture of a layer: the colour it is made of, on all that are picked (`App::inks`).

@@ -45,6 +45,7 @@ mod typing;
 mod updates;
 mod viewer;
 mod volume;
+mod whips;
 mod window_frame;
 
 use app_time::Frame;

@@ -247,20 +247,28 @@ pub fn line(ui: &mut Ui, desk: &mut Desk, at: &Address, place: Rect) {
 }
 
 /// A button on the row of a value itself: he pulls a line from it, and the value follows the one he lets go on. There
-/// when the pointer is on the row, and not when the code under it has one.
-pub fn whip_from_row(ui: &Ui, desk: &mut Desk, at: &Address, (row, button): (Rect, Rect), id: Id) {
+/// when the pointer is on the row, and not when the code under it has one. `begins` = where what he sees of the value
+/// begins ([`super::control`]): it stands beside that. Gives where a name before it must end, when it is there.
+pub fn whip_from_row(ui: &Ui, desk: &mut Desk, at: &Address, (row, begins): (Rect, f32), id: Id) -> Option<f32> {
     let id = id.with("whip");
     let is_free = desk.app.store.project().prop(at).is_some_and(|p| p.expression.is_none());
     let on_row = ui.rect_contains_pointer(row) && !desk.pulling && ui.ctx().dragged_id().is_none_or(|d| d == id);
     let wanted = on_row && is_free && editing(ui.ctx()).is_none() && !menu::any_open(ui.ctx());
     if !is_pulled(ui.ctx(), id) && (!wanted || desk.app.is_locked(at.owner) || desk.app.wired(at).is_some()) {
-        return;
+        return None;
+    }
+    let size = vec2(tokens::ICON, tokens::CONTROL_TINY);
+    let button = Rect::from_min_size(pos2(begins - 2.0 - size.x, row.center().y - size.y / 2.0), size);
+    if !desk.pulling && ui.rect_contains_pointer(button) {
+        // It lies over the row, and the keys for this value still work.
+        (desk.app.session.pointed.value, desk.app.session.pointed.component) = (Some(at.clone()), None);
     }
     if let Some(pointed) = whip(ui, desk, id, button, ("whip", app_labels::text("code.pick")))
         && let Some(to) = &pointed.value
     {
         read(ui.ctx(), desk, at, to, pointed.component);
     }
+    Some(button.left())
 }
 
 /// The `=` of a value with code where there is no room for the code itself: a click opens it, and it says what is wrong.

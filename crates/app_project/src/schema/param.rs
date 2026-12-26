@@ -234,9 +234,18 @@ impl ParamSpec {
         self
     }
 
-    /// Text can not go from one keyframe to the next, but code can work it out.
-    pub const fn can_have_code(&self) -> bool {
-        self.keyable || matches!(self.default, DefaultValue::NoStyledText)
+    /// Text can not go from one keyframe to the next, but code can work it out. What code can not make has keyframes only.
+    pub fn can_have_code(&self) -> bool {
+        match self.kind() {
+            ValueKind::StyledText => true,
+            ValueKind::Path
+            | ValueKind::Drawing
+            | ValueKind::Hints
+            | ValueKind::Gradient
+            | ValueKind::Curves
+            | ValueKind::Font => false,
+            _ => self.keyable,
+        }
     }
 
     pub const fn unit(mut self, unit: Unit) -> Self {

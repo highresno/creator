@@ -142,13 +142,13 @@ fn a_text_has_a_row_and_can_have_code() {
     bench.press(1300.0, 189.0);
     let at = Address::layer(bench.window().desk.app.session.active.unwrap(), "text");
     bench.picture("text_row");
-    bench.press(1540.0, 174.0);
+    bench.press(1565.0, 174.0);
     assert!(bench.window().desk.app.typing().is_some(), "a press writes in the picture");
     bench.key(Modifiers::NONE, Key::Escape);
-    bench.press_right(1540.0, 174.0);
+    bench.press_right(1565.0, 174.0);
     bench.picture("text_row_menu");
     bench.key(Modifiers::NONE, Key::Escape);
-    bench.point(1540.0, 174.0);
+    bench.point(1565.0, 174.0);
     bench.window().desk.run("value.expression");
     bench.settle();
     bench.write("\"Take \" + 3");
@@ -157,7 +157,7 @@ fn a_text_has_a_row_and_can_have_code() {
     assert_eq!(code(&mut bench, &at), "\"Take \" + 3");
     let Some(Value::StyledText(now)) = bench.window().desk.app.value_now(&at) else { panic!() };
     assert_eq!(now.text, "Take 3");
-    bench.point(1540.0, 174.0);
+    bench.point(1565.0, 174.0);
     let wide = Address::layer(bench.window().desk.app.session.active.unwrap(), "rotation");
     bench.window().desk.app.write_code(&wide, "thisLayer.width").unwrap();
     let Some(Value::Number(wide)) = bench.window().desk.app.value_now(&wide) else { panic!() };
