@@ -21,6 +21,7 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `hint` | One stroke of that brush: in or out, on one frame of the film | `crates/app_project/src/content/hints.rs` |
 | `denoise` | The effect that takes the noise out of a film | `crates/app_render/src/denoise/mod.rs` |
 | `clean copy` | A film with its noise taken out already, on the disk, to be played. A `light copy` is only smaller | `crates/app_denoise/src/link.rs` |
+| `clean_matte` | The effect that cleans what cut a layer out, whatever it was: a mask, a roto, a key. Also takes the black away from what is filmed on black ("Unmult") | `crates/app_render/src/effects/clean_matte.rs` |
 | `numbers` (of a film) | What the camera wrote, before it is made into light | `crates/app_render/src/films/numbers.rs` |
 | `ink` | What an outline is filled or stroked with: a colour or a gradient | `crates/app_geom/src/draw.rs` |
 | `pen` | How a stroke goes: width, side, corners, ends, dashes | same |

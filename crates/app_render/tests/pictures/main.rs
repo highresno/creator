@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod blending;
+mod clean_matte;
 mod colors;
 mod cutouts;
 mod denoise;

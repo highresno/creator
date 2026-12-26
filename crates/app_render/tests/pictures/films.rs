@@ -9,7 +9,7 @@ use app_render::{Engine, Gpu, Job, MediaPictures, RenderError, Renderer, Shot};
 use app_time::{Fps, Frame};
 use std::sync::{Arc, Mutex};
 
-type Answer = Option<Result<Arc<Picture>, MediaError>>;
+pub type Answer = Option<Result<Arc<Picture>, MediaError>>;
 
 /// Files that are only made up. `None` = not read yet.
 pub struct Files {

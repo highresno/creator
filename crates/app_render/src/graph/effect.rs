@@ -156,8 +156,14 @@ impl Walk<'_, '_> {
         let read: Vec<_> = numbers.iter().map(|(param, part, map)| (*param, *part, map.key)).collect();
         let key = key_of(&(kind, before.key, Written(&values), maps, more, read, Exact(&[frame])));
         let area = self.site.around.area;
-        let setting =
-            Setting { moment, area, seen: None, on_adjustment: is_adjustment(self.site.layer), on_shape: false };
+        let setting = Setting {
+            moment,
+            area,
+            seen: None,
+            on_adjustment: is_adjustment(self.site.layer),
+            on_shape: false,
+            whole: false,
+        };
         let pictures: Vec<_> = pictures.iter().map(|(name, made)| (*name, made.picture.clone())).collect();
         let numbers: Vec<_> = numbers.iter().map(|(param, part, map)| (*param, *part, map.picture.clone())).collect();
         self.keep(key, |stage| {
