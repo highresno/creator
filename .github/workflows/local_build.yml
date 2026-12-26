@@ -2,7 +2,7 @@
 name: Built on his PC
 on:
   push:
-    branches: [experimental, claude/project-thread-t0064h]
+    branches: [experimental]
     paths:
       - setup.ps1
       - xtask/**
