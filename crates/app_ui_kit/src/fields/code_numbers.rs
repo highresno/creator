@@ -56,15 +56,25 @@ fn box_of<'a>(number: &CodeNumber, spec: &'a ParamSpec) -> NumberBox<'a> {
 
 /// The code when he does not write in it, with its numbers to take hold of. `true` = he clicked on one.
 pub(super) fn at_rest(ui: &Ui, desk: &mut Desk, at: &Address, (field, id): (Rect, Id), code: &str, on: bool) -> bool {
-    let (galley, origin) = text_input::code_at_rest(ui, field, code, on);
+    // Empty lines before it are not what he wants to see.
+    let shown = code.trim_start();
+    let skipped = code.chars().count() - shown.chars().count();
+    let (galley, origin) = text_input::code_at_rest(ui, field, shown, on);
+    let seen: usize = galley.rows.first().map_or(0, |r| r.char_count_excluding_newline().into());
+    // The last letter is then the sign for more.
+    let seen = if galley.elided { seen.saturating_sub(1) } else { seen };
     if desk.app.is_locked(at.owner) || desk.pulling {
         return false;
     }
     let over = ui.rect_contains_pointer(field) && !crate::menu::any_open(ui.ctx());
     let mut clicked = false;
     for (i, number) in numbers_in(ui.ctx(), code).iter().enumerate() {
-        let [start, end] = [number.letters.start, number.letters.end].map(|n| galley.pos_from_cursor(CCursor::new(n)));
-        let line = start.with_max_x(if end.top() > start.top() { galley.size().x } else { end.left() });
+        if number.letters.start < skipped || number.letters.end - skipped > seen {
+            continue;
+        }
+        let [start, end] = [number.letters.start - skipped, number.letters.end - skipped]
+            .map(|n| galley.pos_from_cursor(CCursor::new(n)));
+        let line = start.with_max_x(end.left());
         let place = line.translate(origin.to_vec2()).expand2(vec2(1.0, 0.0)).intersect(field);
         if !place.is_positive() {
             continue;

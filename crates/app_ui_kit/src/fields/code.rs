@@ -1,5 +1,5 @@
-//! The code of a value: a line under its row, or a box by the pointer where there is no room for one. It works while
-//! he types; Enter keeps it, Shift+Enter gives a new line, Esc takes it back.
+//! The code of a value: one line under its row that opens when he writes in it, or a box by the pointer where there is
+//! no room for one. It works while he types; Enter keeps it, Shift+Enter gives a new line, Esc takes it back.
 
 use super::{code_numbers, now};
 use crate::board::on_screen;
@@ -12,13 +12,18 @@ use crate::whip::{is_pulled, whip};
 use crate::{Desk, keys};
 use app_project::{Address, Family, Thing};
 use egui::{Align2, Area, Context, CursorIcon, Event, Frame, Id, Order, Pos2, Rect, Sense, Ui, pos2, vec2};
+use std::ops::Range;
 
 #[derive(Debug, Clone)]
 struct Editing {
     at: Address,
     typed: String,
-    /// The letter the caret is before.
+    /// The letter the caret is before, and where what is marked begins. The same when nothing is.
     caret: usize,
+    marked_from: usize,
+    /// What the next line he pulls takes the place of: all of the code when he has just opened it, then what the last
+    /// pull put in. Once he writes or places the caret, it goes in where the caret is.
+    replaced: Option<Range<usize>>,
     /// Where a box goes when no row shows it.
     beside: Pos2,
     /// The picture in which a row last showed it.
@@ -69,6 +74,8 @@ pub fn open(ctx: &Context, desk: &mut Desk, at: &Address, typed: &str) {
         at,
         typed: code,
         caret,
+        marked_from: caret,
+        replaced: typed.is_empty().then_some(0..caret),
         beside,
         shown,
         lit: 0,
@@ -93,8 +100,9 @@ pub fn open(ctx: &Context, desk: &mut Desk, at: &Address, typed: &str) {
 pub fn height(ui: &Ui, desk: &Desk, at: &Address, wide: f32) -> f32 {
     let Some(words) = words_of(ui.ctx(), desk, at) else { return 0.0 };
     let place = Rect::from_min_size(Pos2::ZERO, vec2(wide, tokens::CONTROL));
-    let fault = if told(ui.ctx(), desk, at).is_some() { LINE } else { 0.0 };
-    box_height(ui, &words, code_box(place).width())
+    let writes = is_written(ui.ctx(), at);
+    let fault = if writes && told(ui.ctx(), desk, at).is_some() { LINE } else { 0.0 };
+    box_height(ui, &words, code_box(place).width(), writes)
         + fault
         + code_numbers::height(ui.ctx(), &named_in(ui.ctx(), at, &words))
         + tokens::SPACE_1
@@ -160,7 +168,15 @@ fn words_of(ctx: &Context, desk: &Desk, at: &Address) -> Option<String> {
     project.prop(at)?.expression.as_ref().map(|e| app_expr::shown(project, at, e))
 }
 
-fn box_height(ui: &Ui, words: &str, wide: f32) -> f32 {
+/// Does he write in it now? Then all of it shows, else only its first line.
+fn is_written(ctx: &Context, at: &Address) -> bool {
+    editing(ctx).is_some_and(|e| e.at == *at)
+}
+
+fn box_height(ui: &Ui, words: &str, wide: f32, writes: bool) -> f32 {
+    if !writes {
+        return tokens::CONTROL;
+    }
     let inside = wide - 2.0 * tokens::SPACE_2;
     let galley = ui.painter().layout(words.to_owned(), Type::Code.font(), tokens::TEXT, inside);
     (galley.size().y + 2.0 * tokens::SPACE_1).clamp(tokens::CONTROL, TALLEST)
@@ -184,7 +200,7 @@ pub fn line(ui: &mut Ui, desk: &mut Desk, at: &Address, place: Rect) {
     let on = desk.app.store.project().prop(at).and_then(|p| p.expression.as_ref()).is_none_or(|e| e.enabled);
     let fault = told(ui.ctx(), desk, at).filter(|_| on);
     let field = code_box(place);
-    let field = field.with_max_y(field.top() + box_height(ui, &words, field.width()));
+    let field = field.with_max_y(field.top() + box_height(ui, &words, field.width(), is_written(ui.ctx(), at)));
     sign(ui, desk, at, id, field, on);
     if let Some(pointed) = whip(ui, desk, id.with("whip"), beside(field), ("whip", app_labels::text("code.pick")))
         && let Some(to) = &pointed.value
@@ -192,8 +208,19 @@ pub fn line(ui: &mut Ui, desk: &mut Desk, at: &Address, place: Rect) {
         read(ui.ctx(), desk, at, to, pointed.component);
     }
     let edge = if fault.is_some() { tokens::DANGER } else { tokens::accent() };
+    let mut below = field.bottom();
     match editing(ui.ctx()).filter(|e| e.at == *at) {
-        Some(now) => write(ui, desk, now, field, id, edge),
+        Some(now) => {
+            write(ui, desk, now, field, id, edge);
+            if let Some(fault) = fault {
+                below += LINE;
+                let under = Rect::from_min_size(field.left_bottom(), vec2(field.width(), LINE));
+                crate::paint::text_in(ui.painter(), under, Align2::LEFT_CENTER, &fault, Type::Small, tokens::DANGER);
+                if crate::paint::width(ui.painter(), &fault, Type::Small) > under.width() {
+                    tip(ui.interact(under, id.with("fault"), Sense::hover()), &fault, None);
+                }
+            }
+        }
         None => {
             let response = ui.interact(field, id, Sense::click()).on_hover_cursor(CursorIcon::Text);
             ui.painter().rect_filled(field, tokens::RADIUS, tokens::surface());
@@ -202,18 +229,13 @@ pub fn line(ui: &mut Ui, desk: &mut Desk, at: &Address, place: Rect) {
                 frame(ui.painter(), field, tokens::RADIUS, edge);
             }
             let on_number = code_numbers::at_rest(ui, desk, at, (field, id), &words, on);
-            if response.clicked() || on_number {
+            let clicked = response.clicked();
+            if let Some(fault) = fault {
+                tip(response, &fault, None);
+            }
+            if clicked || on_number {
                 open(ui.ctx(), desk, at, "");
             }
-        }
-    }
-    let mut below = field.bottom();
-    if let Some(fault) = fault {
-        below += LINE;
-        let under = Rect::from_min_size(field.left_bottom(), vec2(field.width(), LINE));
-        crate::paint::text_in(ui.painter(), under, Align2::LEFT_CENTER, &fault, Type::Small, tokens::DANGER);
-        if crate::paint::width(ui.painter(), &fault, Type::Small) > under.width() {
-            tip(ui.interact(under, id.with("fault"), Sense::hover()), &fault, None);
         }
     }
     // Read again: he may have ended the writing just now, and the numbers are then those of what he wrote.
@@ -305,7 +327,14 @@ fn write(ui: &mut Ui, desk: &mut Desk, mut now: Editing, field: Rect, id: Id, ed
     ui.painter().rect_filled(field, tokens::RADIUS, tokens::surface());
     frame(ui.painter(), field, tokens::RADIUS, edge);
     let was = now.typed.clone();
-    let left = text_input::code(ui, id.with("field"), field, &mut now.typed, &mut now.caret, now.new || pressed.take);
+    let put = now.new || pressed.take;
+    let mut marked = [now.marked_from, now.caret];
+    let was_marked = marked;
+    let (left, pressed_in) = text_input::code(ui, id.with("field"), field, &mut now.typed, &mut marked, put);
+    [now.marked_from, now.caret] = marked;
+    if now.typed != was || pressed.take || pressed_in || marked != was_marked {
+        now.replaced = None;
+    }
     now.new = false;
     if now.typed != was || pressed.take {
         (now.lit, now.quiet, now.chose) = (0, false, false);
@@ -326,13 +355,21 @@ fn write(ui: &mut Ui, desk: &mut Desk, mut now: Editing, field: Rect, id: Id, ed
     finish(ui.ctx(), desk, &now, dropped);
 }
 
-/// He pulled a line to another value: the code that reads it goes in where the caret is.
+/// He pulled a line to another value: the code that reads it takes the place of all there is. Where he has written or
+/// placed the caret himself, it goes in there, in the place of what is marked.
 fn read(ctx: &Context, desk: &mut Desk, at: &Address, to: &Address, component: Option<u8>) {
     if at == to {
         return;
     }
-    let writing = editing(ctx).filter(|e| e.at == *at);
-    let amid = writing.as_ref().is_some_and(|now| !now.typed.trim().is_empty());
+    let writing = editing(ctx).filter(|e| e.at == *at).map(|now| {
+        let marked = now.marked_from.min(now.caret)..now.marked_from.max(now.caret);
+        let place = now.replaced.clone().unwrap_or(marked);
+        (now, place)
+    });
+    // Is there anything beside it?
+    let amid = writing.as_ref().is_some_and(|(now, place)| {
+        now.typed.chars().enumerate().any(|(i, c)| !place.contains(&i) && !c.is_whitespace())
+    });
     let component = component.map(usize::from);
     let eval = desk.app.eval();
     let code = match amid {
@@ -341,8 +378,10 @@ fn read(ctx: &Context, desk: &mut Desk, at: &Address, to: &Address, component: O
     };
     let Some(code) = code else { return desk.say("reason.another_kind") };
     match writing {
-        Some(mut now) => {
-            insert(&mut now, 0, &code);
+        Some((mut now, place)) => {
+            let from = place.start;
+            put_in(&mut now, place, &code);
+            now.replaced = Some(from..now.caret);
             now.new = true;
             try_out(ctx, desk, &mut now);
             keep(ctx, now);
@@ -354,12 +393,13 @@ fn read(ctx: &Context, desk: &mut Desk, at: &Address, to: &Address, component: O
     }
 }
 
-fn insert(now: &mut Editing, instead_of: usize, words: &str) {
-    let start = now.caret.saturating_sub(instead_of);
-    let before: String = now.typed.chars().take(start).collect();
-    let after: String = now.typed.chars().skip(now.caret).collect();
+/// Words in the place of some letters, with the caret after them.
+fn put_in(now: &mut Editing, place: Range<usize>, words: &str) {
+    let before: String = now.typed.chars().take(place.start).collect();
+    let after: String = now.typed.chars().skip(place.end).collect();
     now.typed = format!("{before}{words}{after}");
-    now.caret = start + words.chars().count();
+    now.caret = place.start + words.chars().count();
+    now.marked_from = now.caret;
 }
 
 // ---------- the words that fit ----------
@@ -414,7 +454,8 @@ fn names(desk: &Desk, at: &Address) -> Vec<String> {
 
 fn take(now: &mut Editing, word: &str) {
     let (begun, _) = begun(now);
-    insert(now, begun.chars().count(), word);
+    put_in(now, now.caret.saturating_sub(begun.chars().count())..now.caret, word);
+    now.replaced = None;
 }
 
 /// The list under the field. Gives the word he clicked.

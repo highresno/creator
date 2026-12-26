@@ -50,7 +50,7 @@ fn a_number_with_a_name_has_a_row_of_its_own() {
     let (mut bench, at) = open_with(&["layer.new_solid"], "var speed = 2; speed * 10");
     enter(&mut bench);
     bench.picture("named_number");
-    let row = 473.0;
+    let row = 457.0;
     bench.press(1560.0, row);
     bench.write("5");
     enter(&mut bench);
