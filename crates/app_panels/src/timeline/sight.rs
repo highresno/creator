@@ -8,10 +8,8 @@ use super::{volume, ways};
 use app_commands::cuts::{Becomes, Cut, End};
 use app_commands::eases::has_a_way;
 use app_commands::value_rows::{ValueRow, has_speaker};
-use app_commands::{App, Gap, Mode};
-use app_project::{
-    Address, Comp, Key, KeyId, Layer, LayerId, LayerKind, Marker, MarkerId, Project, Prop, Span, Thing, TrackId,
-};
+use app_commands::{App, Gap, Mode, drawings_on};
+use app_project::{Address, Comp, Key, KeyId, Layer, LayerId, Marker, MarkerId, Project, Prop, Span, Thing, TrackId};
 use app_time::Frame;
 use app_ui_kit::paint::{dashes, hairline};
 use app_ui_kit::{Painter, Pos2, Rect, pos2, tokens, vec2};
@@ -105,8 +103,8 @@ pub enum Hit {
 
 impl Sight {
     /// The drawings of a paint layer that stand on its clip.
-    pub fn drawings<'a>(&self, layer: &'a Layer) -> &'a [Key] {
-        if self.shows_keys { drawings(layer) } else { &[] }
+    pub fn drawings(&self, layer: &Layer) -> &[Key] {
+        if self.shows_keys { drawings_on(&self.project, layer) } else { &[] }
     }
 
     pub fn new(
@@ -120,7 +118,7 @@ impl Sight {
         let (cut, plan) = cut.map_or((None, &[][..]), |(cut, plan)| (Some(cut), plan));
         let mut sight = Self {
             comp: Arc::clone(comp),
-            project: Arc::clone(app.store.project()),
+            project: with_moved(app, comp, plan),
             view,
             rows,
             room,
@@ -250,7 +248,7 @@ impl Sight {
         under.or_else(|| self.clips.iter().rev().find(|c| c.rect.contains(at)))
     }
 
-    /// The keys on a row under a clip. Those of a mask or a graph stay where they are when the clip is moved.
+    /// The keys on a row under a clip. Those of a graph, and of a mask that does not follow the clip, stay where they are when it is moved.
     pub fn keys<'a>(&'a self, clip: &'a Clip, at: &Address) -> &'a [Key] {
         self.prop(clip, at).map_or(&[], |p| &p.keys)
     }
@@ -427,6 +425,15 @@ pub fn marker_hit<'a>(
     found
 }
 
+/// The project with the masks and paintings where they will be: they go with the clips they follow, also while he drags.
+fn with_moved(app: &App, comp: &Comp, plan: &[Becomes]) -> Arc<Project> {
+    let moved = plan.iter().filter(|b| b.moved != Frame(0) && comp.masks().any(|m| m.follows == Some(b.layer)));
+    let moved: Vec<_> = moved.map(|b| (b.layer, b.moved)).collect();
+    let tried = (!moved.is_empty())
+        .then(|| app.store.tried(|e| moved.iter().try_for_each(|(layer, by)| e.move_layer(*layer, *by))));
+    tried.and_then(Result::ok).unwrap_or_else(|| Arc::clone(app.store.project()))
+}
+
 /// A value of a layer as it is shown, its own or that of one of its parts.
 fn prop_of<'a>(layer: &'a Layer, at: &Address) -> Option<&'a Prop> {
     let key = at.param.as_str();
@@ -435,10 +442,4 @@ fn prop_of<'a>(layer: &'a Layer, at: &Address) -> Option<&'a Prop> {
         Thing::Item(id) => layer.items.get(id).and_then(|(_, item)| item.params.get(key)),
         _ => None,
     }
-}
-
-/// The drawings of a paint layer: their keyframes stand on the clip itself, as they are what it shows.
-pub fn drawings(layer: &Layer) -> &[Key] {
-    let drawing = (layer.kind == LayerKind::Paint).then(|| layer.params.get("drawing")).flatten();
-    drawing.map_or(&[], |prop| &prop.keys)
 }

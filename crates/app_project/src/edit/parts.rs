@@ -11,6 +11,10 @@ impl Edit<'_> {
         if !family.belongs(holder, layer) {
             return Err(EditError::BadValue(format!("{} {kind} can not be on this", family.code())));
         }
+        // An outline has no colour of its own to paint with.
+        if kind != "strokes" && matches!(holder, Thing::Mask(id) if self.project.mask(id).is_some_and(|m| m.paints)) {
+            return Err(EditError::BadValue(format!("{kind} can not be in a painting")));
+        }
         let mut params = ParamSet::default();
         if family == Family::Shape && matches!(holder, Thing::Mask(_)) {
             params.add_missing(std::iter::once(&schema::COMBINE_IN_A_MASK), self.sizes(holder)?);

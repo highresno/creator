@@ -42,10 +42,10 @@ fn nothing_moves_by_a_hair_when_layers_begin_to_stand_in_space() {
     let vector = scene.add(LayerKind::Vector);
     scene.shape(Thing::Layer(vector), "ellipse", &[("size", Value::Pair([20.0, 9.0]))]);
     scene.set(Thing::Layer(vector), "blend", Value::choice("screen"));
-    let paint = scene.add(LayerKind::Paint);
+    let (paint, part) = scene.paint_layer();
     let points = vec![[5.0, 5.0, 1.0], [40.0, 25.0, 1.0]];
     let stroke = BrushStroke { erase: false, size: 4.0, hardness: 1.0, opacity: 1.0, flow: 1.0, color: RED, points };
-    scene.stroke(Thing::Layer(paint), stroke);
+    scene.stroke(part, stroke);
     let flat = scene.light();
     for layer in [solid, vector, paint] {
         place(&mut scene, layer, &[]);

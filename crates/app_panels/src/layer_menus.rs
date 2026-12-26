@@ -1,7 +1,7 @@
-//! Menus about layers that are asked for from several places: the one on a layer, the parent, the mask and the label colour.
+//! Menus about layers that are asked for from several places: the one on a layer, the parent, the mask, the painting and the label colour.
 
 use crate::label_menu;
-use app_commands::App;
+use app_commands::{App, DrawnKind};
 use app_project::{EditError, Thing};
 use app_ui_kit::menu::{self, Menu, Pointed, Row};
 use app_ui_kit::{Context, Desk, Id, Pos2, tokens};
@@ -14,8 +14,8 @@ fn labels() -> Id {
     Id::unique("labels")
 }
 
-fn masks() -> Id {
-    Id::unique("masks")
+fn all_drawn(kind: DrawnKind) -> Id {
+    Id::unique(if kind == DrawnKind::Mask { "masks" } else { "paintings" })
 }
 
 pub(crate) fn by_the_pointer(ctx: &Context) -> Pos2 {
@@ -31,15 +31,15 @@ pub fn label(ctx: &Context) {
     label_menu::open(ctx, labels());
 }
 
-/// The masks of the comp, for the picked layers to share.
-pub fn mask(ctx: &Context) {
-    menu::open(ctx, masks(), by_the_pointer(ctx), tokens::PARENT_LIST);
+/// The masks or the paintings of the comp, for the picked layers to share.
+pub fn drawn(ctx: &Context, kind: DrawnKind) {
+    menu::open(ctx, all_drawn(kind), by_the_pointer(ctx), tokens::PARENT_LIST);
 }
 
-fn show_masks(ctx: &Context, desk: &mut Desk) {
-    menu::searched(ctx, masks(), |m, typed| {
+fn show_drawn(ctx: &Context, desk: &mut Desk, kind: DrawnKind) {
+    menu::searched(ctx, all_drawn(kind), |m, typed| {
         let project = desk.app.store.project();
-        let all = desk.app.comp().into_iter().flat_map(|c| c.masks());
+        let all = desk.app.comp().into_iter().flat_map(|c| kind.all_in(project, c.id));
         let named = all.map(|k| (k.id, app_labels::thing(project, Thing::Mask(k.id))));
         let found = app_labels::find::fitting(named, typed);
         let users: Vec<_> = found.iter().map(|(k, _)| desk.app.mask_users(*k).to_string()).collect();
@@ -50,7 +50,7 @@ fn show_masks(ctx: &Context, desk: &mut Desk) {
             }
         }
         if let Some(mask) = chosen {
-            let done = desk.app.link_mask(mask);
+            let done = desk.app.link_drawn(mask);
             desk.check(done);
         }
     });
@@ -83,7 +83,8 @@ pub fn show(ctx: &Context, desk: &mut Desk) {
     let project = desk.app.store.project();
     let now = desk.app.session.active.and_then(|l| project.layer(l)?.color.clone());
     label_menu::show(ctx, desk, labels(), now.as_deref(), |app, color| app.set_label(color));
-    show_masks(ctx, desk);
+    show_drawn(ctx, desk, DrawnKind::Mask);
+    show_drawn(ctx, desk, DrawnKind::Painting);
     for of in [Colored::Markers, Colored::Tracks] {
         label_menu::follow(ctx, desk, of.id(), |app, color| of.set(app, color));
     }

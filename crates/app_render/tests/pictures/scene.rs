@@ -135,6 +135,21 @@ impl Scene {
         (mask, user)
     }
 
+    /// A painting with one part to paint in, and the Paint effect on the layer that shows it: the part, and the effect.
+    pub fn paint_on(&mut self, layer: LayerId, follows: Option<LayerId>) -> (Thing, Thing) {
+        let comp = self.comp;
+        let painting = Thing::Mask(self.edit(|e| e.add_painting(comp, Name::Word("test".into()), follows)));
+        let part = Thing::Item(self.edit(|e| e.add_item(painting, Family::Shape, "strokes")));
+        let user = self.effect_with(layer, "paint", &[("painting", Value::Ref(Some(painting)))]);
+        (part, user)
+    }
+
+    /// A paint layer, and what is painted in on it.
+    pub fn paint_layer(&mut self) -> (LayerId, Thing) {
+        let layer = self.add(LayerKind::Paint);
+        (layer, self.paint_on(layer, Some(layer)).0)
+    }
+
     /// Something painted: one stroke through these points.
     pub fn stroke(&mut self, owner: Thing, stroke: BrushStroke) {
         let at = Address::new(owner, "drawing");

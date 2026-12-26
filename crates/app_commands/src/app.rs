@@ -221,6 +221,8 @@ pub enum ViewRequest {
     PickParent,
     /// Choose a mask from a list, for the picked layers to share.
     PickMask,
+    /// The same with a painting.
+    PickPainting,
     /// Choose a label colour for the picked layers from a list.
     PickLabel,
     /// Choose the comp to go to from a list.

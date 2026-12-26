@@ -236,7 +236,10 @@ mod tests {
         let missing: Vec<_> = wanted.iter().filter(|k| get(k).is_none()).collect();
         assert!(missing.is_empty(), "add to labels.txt: {missing:?}");
         // Fields in Properties that are no value in the schema.
-        hidden.extend(["comp_size", "fps", "mask_parent", "point_feather"].map(|field| format!("param.{field}")));
+        hidden.extend(
+            ["comp_size", "fps", "mask_parent", "painting_parent", "point_feather"]
+                .map(|field| format!("param.{field}")),
+        );
         // Made while the app runs, for nodes.
         hidden.extend(["menu_item", "range_value"].map(|made| format!("param.{made}")));
         let described = ["param.", "enum.", "category."];

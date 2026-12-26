@@ -11,7 +11,7 @@ mod seen;
 mod tools;
 
 pub(crate) use gaussian_blur::{LARGEST_SIGMA, SIGMAS};
-pub(crate) use tools::{Outside, moved_sides};
+pub(crate) use tools::{Outside, Sides, moved_sides};
 
 use crate::blend;
 use crate::passes::{Passes, shader};
@@ -168,6 +168,19 @@ pub(crate) fn out_of_focus(passes: &mut Passes, picture: &Picture, radius: f64, 
     blur.draw(&mut effect, &start)
 }
 
+/// The picture with room for what is painted beside it, as far as somebody will look at it.
+pub(crate) fn with_room(
+    passes: &mut Passes,
+    eval: &Eval<'_>,
+    item: &Item,
+    (picture, wanted): (&Picture, Sides),
+    setting: Setting,
+) -> Picture {
+    let mut effect = Effect::new(passes, From::Layer(eval, item), picture, setting);
+    let sides = effect.worth_drawing(picture, wanted);
+    effect.framed(picture, sides)
+}
+
 /// What the effect before this one has to show, when `setting.seen` is looked at after this one.
 pub(crate) fn needed(
     passes: &mut Passes,
@@ -219,11 +232,12 @@ pub(crate) fn mixed(
     let mut effect = Effect::new(passes, From::Layer(eval, item), before, setting);
     let amount = effect.amount();
     let mode = blend::number(&effect.choice("blend"));
-    if amount >= 1.0 && mode == blend::NORMAL && mask.is_none() {
+    let is_over = crate::paintings::is_paint(item);
+    if !is_over && amount >= 1.0 && mode == blend::NORMAL && mask.is_none() {
         return after;
     }
     let before = effect.moved(before, &after);
-    let rows = [[amount, mode as f64, f64::from(u8::from(mask.is_some())), 0.0]];
+    let rows = [[amount, mode as f64, f64::from(u8::from(mask.is_some())), f64::from(u8::from(is_over))]];
     let mut pictures: Vec<&Texture> = vec![&before.texture, &after.texture];
     pictures.extend(mask);
     let texture = effect.draw(shader!("mix_effect"), &rows, &pictures, after.texture.size());
@@ -238,10 +252,10 @@ mod tests {
     #[test]
     fn every_effect_he_can_add_is_drawn() {
         // `crate::stack` cuts with a mask by itself. A graph is drawn by `crate::graph`, and `crate::denoise` needs more of
-        // the film than one picture.
+        // the film than one picture. What is painted is laid on by `crate::paintings`.
         let all = schema::items(Family::Effect).iter().map(|i| i.key);
         let mut described: Vec<_> =
-            all.filter(|kind| !["mask", schema::GRAPH_EFFECT, schema::DENOISE].contains(kind)).collect();
+            all.filter(|kind| !["mask", "paint", schema::GRAPH_EFFECT, schema::DENOISE].contains(kind)).collect();
         let mut drawn: Vec<_> = DRAWERS.iter().map(|(kind, _)| *kind).collect();
         described.sort_unstable();
         drawn.sort_unstable();

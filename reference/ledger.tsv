@@ -380,7 +380,7 @@ effect.lens_distortion	8	not_verified	app_render/tests/pictures/shapes.rs::a_ben
 effect.luma_key	8	not_verified	app_render/tests/pictures/colors.rs::keys_and_spill_give_what_their_formula_says
 effect.map_range	8	not_verified	app_render/tests/pictures/colors.rs::color_effects_give_what_their_formula_says
 effect.mirror_tile	8	not_verified	app_render/tests/pictures/shapes.rs::tiles_and_blocks_repeat_and_average
-effect.paint	8	not_verified	video_app/tests/window/drawing.rs::he_paints_erases_and_sets_the_brush_with_the_pointer
+effect.paint	8	not_verified	app_render/tests/pictures/paintings.rs::it_lies_over_the_layer_and_goes_with_the_eye
 effect.pixelate	8	not_verified	app_render/tests/pictures/shapes.rs::tiles_and_blocks_repeat_and_average
 effect.posterize	8	not_verified	app_render/tests/pictures/colors.rs::color_effects_give_what_their_formula_says
 effect.radial_blur	8	not_verified	app_render/tests/pictures/shapes.rs::blurs_stay_in_the_layer_or_run_past_it
@@ -473,11 +473,14 @@ command.marker.prev	9	not_verified	app_commands/tests/timeline.rs::markers_are_s
 command.marker.range	9	not_verified	app_commands/tests/timeline.rs::markers_are_set_walked_picked_and_deleted
 command.marker.rename	9	not_verified	app_commands/tests/timeline.rs::what_needs_the_pointer_or_a_list_is_asked_of_the_panel
 command.marker.select_all	9	not_verified	app_commands/tests/timeline.rs::markers_are_set_walked_picked_and_deleted
-command.paint.brush	9	not_verified	app_commands/tests/brush.rs::the_first_stroke_makes_a_layer_above_the_picked_one_that_follows_it
+command.paint.brush	9	not_verified	app_commands/tests/brush.rs::the_first_stroke_gives_the_picked_layer_a_painting_that_follows_it
 command.paint.duplicate_drawing	9	not_verified	app_commands/tests/brush.rs::a_picked_drawing_is_the_one_that_is_copied
 command.paint.eraser	9	not_verified	app_commands/tests/brush.rs::the_eraser_needs_something_to_erase
+command.paint.link	9	not_verified	app_commands/tests/brush.rs::layers_share_a_drawing_and_one_can_get_its_own
+command.paint.new	9	not_verified	app_commands/tests/brush.rs::the_brush_paints_in_the_picked_effect_else_in_the_topmost_that_is_on
 command.paint.new_drawing	9	not_verified	app_commands/tests/brush.rs::a_picked_drawing_is_the_one_that_is_copied
 command.paint.onion	9	not_verified	video_app/tests/window/drawing.rs::the_drawings_before_and_after_are_seen_faintly
+command.paint.purge	9	not_verified	app_commands/tests/brush.rs::layers_share_a_drawing_and_one_can_get_its_own
 command.timeline.groups	9	not_verified	app_commands/tests/timeline.rs::layers_alone_and_groups_of_them
 command.timeline.move	5	not_verified	video_app/tests/window/timeline.rs::g_moves_without_a_button_and_takes_a_number
 command.timeline.add_opacity	9	not_verified	app_commands/tests/timeline.rs::one_value_opens_alone_or_beside_the_others_on_every_picked_layer
@@ -525,6 +528,9 @@ rule.mask_on_adjustment	7	not_verified	app_render/tests/pictures/masks.rs::a_mas
 rule.mask_gradient	7	not_verified	app_render/tests/pictures/masks.rs::a_gradient_fades_across_the_layer
 rule.mask_painted	7	not_verified	app_render/tests/pictures/masks.rs::a_mask_can_be_painted_and_erased
 rule.mask_from_layer	7	not_verified	app_render/tests/pictures/masks.rs::another_layer_can_be_the_mask
+rule.painting_parts	7	not_verified	app_render/tests/pictures/paintings.rs::parts_are_put_together_as_those_of_a_mask
+rule.painting_shared	7	not_verified	app_render/tests/pictures/paintings.rs::two_layers_show_the_same_drawing_in_the_same_place
+rule.masks_move_in_time	7	not_verified	app_project/tests/clips.rs::a_mask_goes_in_time_with_the_layer_it_follows
 rule.adjustment_shape	7	not_verified	app_render/tests/pictures/masks.rs::a_blur_that_is_not_cut_softens_the_shape_of_an_adjustment_layer
 rule.picture_text	7	not_verified	app_render/tests/pictures/outlines.rs::text_is_drawn_and_stands_still_while_he_types
 rule.picture_vector	7	not_verified	app_render/tests/pictures/outlines.rs::a_shape_is_sharp_however_much_it_is_scaled_up

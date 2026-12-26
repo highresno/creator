@@ -43,7 +43,8 @@ Code name first. The display names are in `crates/app_labels/src/labels.txt`; re
 | `typing`, `caret`, `marked` | He writes in a text in the picture; where he is, and the letters he has chosen | `crates/app_commands/src/typing.rs` |
 | `drawing`, `brush_stroke` | What is painted, and one movement of the brush | `crates/app_project/src/content/drawing.rs` |
 | `shown`, `rows` | When a value has a row, and the rows a thing has now | `crates/app_project/src/schema/shown.rs` |
-| `mask` | A shape in the comp that others point at. Shared | `crates/app_project/src/project.rs` |
+| `mask` | A shape in the comp that others point at. Shared | `crates/app_project/src/mask.rs` |
+| `painting` | A mask that is laid on in its colours by a Paint effect (`paints` is on). He reads "Drawing" | same |
 | `graph` | Nodes. Shared by the whole project | same |
 | `media_item` | A file in the project | same |
 | `bin`, `smart_bin` | A folder in the Media panel; a saved search there | `crates/app_project/src/library.rs` |

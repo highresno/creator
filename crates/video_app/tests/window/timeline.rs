@@ -446,7 +446,7 @@ fn the_keys_of_a_mask_stand_under_each_effect_that_uses_it() {
     let shape = app.store.project().mask(mask).unwrap().items.all().next().unwrap().1.id;
     bench.window().desk.run("layer.new_solid");
     let app = &mut bench.window().desk.app;
-    app.link_mask(mask).unwrap();
+    app.link_drawn(mask).unwrap();
     let second = app.session.active.unwrap();
     app.toggle_key(&Address::new(Thing::Item(shape), "size")).unwrap();
     for layer in [first, second] {

@@ -21,6 +21,7 @@ mod item;
 mod layer;
 mod library;
 mod marker;
+mod mask;
 mod name;
 mod project;
 pub mod refs;
@@ -50,8 +51,9 @@ pub use library::{
     SceneSource, SmartBin, SoundAbout,
 };
 pub use marker::{LayerGroup, Marker};
+pub use mask::Mask;
 pub use name::Name;
-pub use project::{ColorView, Comp, Mask, MediaFacts, MediaItem, MediaKind, Project, Track};
+pub use project::{ColorView, Comp, MediaFacts, MediaItem, MediaKind, Project, Track};
 pub use space::{Focus, LARGEST_BLUR};
 pub use store::{Place, Request, Step, Store, StoreId};
 pub use thing::{Address, Home, Thing, ThingKind};

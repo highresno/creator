@@ -2,17 +2,18 @@
 //! lies in the project as it will be, so the picture is right all the time and letting go changes nothing.
 
 use super::Pointer;
-use super::make::{Landed, add_mask_on};
+use super::kinds::{DrawnKind, add_drawn_on, place_of_strokes};
+use super::make::Landed;
 use crate::add_cmds::{NewLayer, add_new_layer};
-use crate::needs::Reason;
+use crate::needs::{Reason, when};
 use crate::{App, ViewTool};
 use app_geom::{Mat3, Point, tenths};
 use app_paint::{Smoother, on_layer, paint};
 use app_path::add_part;
 use app_project::content::BrushStroke;
 use app_project::{
-    Address, Edit, EditError, Eval, Expressions, ItemId, LayerId, LayerKind, MaskId, Moment, Thing, Value,
-    schema::IN_SPACE,
+    Address, Edit, EditError, Eval, Expressions, Family, Item, ItemId, Layer, LayerId, LayerKind, Mask, MaskId, Moment,
+    Project, Thing, Value, schema::IN_SPACE,
 };
 use app_time::Frame;
 
@@ -21,73 +22,91 @@ const LINE_FROM: f64 = 3.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PaintTarget {
-    Layer(LayerId),
-    /// The strokes in a mask; `None` = the mask gets its first.
-    Mask(MaskId, Option<ItemId>),
-    /// The layer gets a mask, in this effect that has none yet.
-    NewMask(LayerId, ItemId),
+    /// The strokes in this mask or painting, which this effect of the picked layer uses.
+    In { drawn: MaskId, part: Option<ItemId>, effect: ItemId },
+    /// The layer gets a mask or a painting: in this effect that has none yet, else with a new effect.
+    New(DrawnKind, LayerId, Option<ItemId>),
     /// A new paint layer right above this one, which it follows; without one, on top.
     NewLayer(Option<LayerId>),
 }
 
 impl App {
-    /// The paint layer, or the strokes of the mask he paints in, whose drawings before and after are seen now. Never in
-    /// a clean picture, nor while it plays.
+    /// The strokes he paints in, whose drawings before and after are seen now. Never in a clean picture, nor while it
+    /// plays.
     pub fn onion(&self) -> Option<Thing> {
-        let (session, comp) = (&self.session, self.comp()?);
+        let session = &self.session;
         if !session.view.onion || session.view.clean || session.playing {
             return None;
         }
-        let layer = comp.layer(session.active?)?;
-        let is_seen = layer.span.contains(session.frame) && !comp.is_muted(layer);
-        if let Ok(PaintTarget::Mask(_, Some(part))) = self.paint_target() {
-            return Some(Thing::Item(part));
-        }
-        (layer.kind == LayerKind::Paint && is_seen).then_some(Thing::Layer(layer.id))
+        let layer = self.comp()?.layer(session.active?)?;
+        self.is_there(layer).ok()?;
+        self.painted_part(layer).map(Thing::Item)
     }
 
-    /// Where the next stroke goes, or why it can not.
+    /// Where the next stroke goes, or why it can not: into the mask of the picked effect, or into the picked painting,
+    /// else into the topmost painting of the layer, which gets one when it has none (Magnus 2026-12-26).
     pub fn paint_target(&self) -> Result<PaintTarget, Reason> {
         let project = self.store.project();
         let erases = self.session.view_tool == ViewTool::Eraser;
         let Some(layer) = self.selected().into_iter().find(|l| Some(l.id) == self.session.active) else {
             return if erases { Err(Reason("no_paint_layer")) } else { Ok(PaintTarget::NewLayer(None)) };
         };
-        let mask = self.active_mask_even_locked();
-        let empty = self.empty_mask_effect(layer.id).filter(|_| mask.is_none());
-        let is_paint = layer.kind == LayerKind::Paint;
-        let in_time = layer.span.contains(self.session.frame);
-        let seen = in_time && self.comp().is_some_and(|c| !c.is_muted(layer));
-        if mask.is_some() || empty.is_some() || is_paint {
-            if self.comp().is_some_and(|c| c.is_locked(layer)) {
-                return Err(Reason("locked"));
-            }
-            if !seen {
-                return Err(Reason(if in_time { "layer_hidden" } else { "playhead_outside" }));
-            }
+        let there = self.is_there(layer);
+        // Sound, a camera and an Empty have no picture to paint on.
+        if !layer.kind.has_picture() {
+            let has_place = project.prop(&Address::layer(layer.id, "position")).is_some();
+            let over = (there.is_ok() && has_place).then_some(layer.id);
+            return if erases { Err(Reason("no_paint_layer")) } else { Ok(PaintTarget::NewLayer(over)) };
         }
-        if let Some(mask) = mask {
-            let items = self.shape_items(Thing::Mask(mask));
-            if erases && items.is_empty() {
-                return Err(Reason("nothing_to_erase"));
-            }
-            let is_strokes = |i: &&app_project::Item| i.enabled && i.kind.as_str() == "strokes";
-            let picked = items.iter().rev().find(|i| self.session.parts.contains(&i.id) && is_strokes(i));
-            return Ok(PaintTarget::Mask(mask, picked.or(items.last().filter(is_strokes)).map(|i| i.id)));
-        }
-        match empty {
-            Some(_) if erases => return Err(Reason("nothing_to_erase")),
-            Some(effect) => return Ok(PaintTarget::NewMask(layer.id, effect)),
-            None if is_paint => return Ok(PaintTarget::Layer(layer.id)),
-            None if erases => return Err(Reason("no_paint_layer")),
-            None => {}
-        }
-        let has_place = project.prop(&Address::layer(layer.id, "position")).is_some();
-        Ok(PaintTarget::NewLayer((seen && has_place).then_some(layer.id)))
+        when(!self.comp().is_some_and(|c| c.is_locked(layer)), "locked")?;
+        there?;
+        let Some((effect, drawn)) = self.painted_effect(layer) else {
+            when(!erases, "nothing_to_erase")?;
+            let empty = |kind| Some((kind, self.empty_effect(kind, layer.id)?));
+            let empty = empty(DrawnKind::Mask).or_else(|| empty(DrawnKind::Painting));
+            let (kind, effect) = empty.map_or((DrawnKind::Painting, None), |(kind, effect)| (kind, Some(effect)));
+            return Ok(PaintTarget::New(kind, layer.id, effect));
+        };
+        when(effect.enabled || !is_paint(effect), "effect_off")?;
+        when(!erases || !self.shape_items(Thing::Mask(drawn)).is_empty(), "nothing_to_erase")?;
+        Ok(PaintTarget::In { drawn, part: self.strokes_at_hand(drawn), effect: effect.id })
     }
 
-    fn active_mask_even_locked(&self) -> Option<MaskId> {
-        self.mask_of(self.shown_effect()?)
+    fn is_there(&self, layer: &Layer) -> Result<(), Reason> {
+        when(layer.span.contains(self.session.frame), "playhead_outside")?;
+        when(self.comp().is_some_and(|c| !c.is_muted(layer)), "layer_hidden")
+    }
+
+    /// The effect of a layer that he paints in now, and what it uses. `None` = there is none, or the picked one is empty.
+    fn painted_effect<'l>(&self, layer: &'l Layer) -> Option<(&'l Item, MaskId)> {
+        let project = self.store.project();
+        let effects = layer.items.of(Family::Effect);
+        if let Some(picked) = effects.iter().find(|e| self.session.parts.contains(&e.id)) {
+            if is_paint(picked) {
+                return Some((picked, DrawnKind::Painting.used_by(project, picked)?));
+            }
+            if let Some(mask) = DrawnKind::Mask.used_by(project, picked) {
+                return Some((picked, mask));
+            }
+            if picked.kind.as_str() == DrawnKind::Mask.effect() {
+                return None;
+            }
+        }
+        let on = effects.iter().rev().filter(|e| e.enabled && is_paint(e));
+        on.filter_map(|e| Some((e, DrawnKind::Painting.used_by(project, e)?))).next()
+    }
+
+    /// The strokes in it that are picked, else the uppermost part when that one is painted.
+    fn strokes_at_hand(&self, drawn: MaskId) -> Option<ItemId> {
+        let items = self.shape_items(Thing::Mask(drawn));
+        let is_strokes = |i: &&Item| i.enabled && i.kind.as_str() == "strokes";
+        let picked = items.iter().rev().find(|i| self.session.parts.contains(&i.id) && is_strokes(i));
+        picked.or(items.last().filter(is_strokes)).map(|i| i.id)
+    }
+
+    /// The strokes on a layer that the brush, the eraser and the drawings in time are about.
+    pub(crate) fn painted_part(&self, layer: &Layer) -> Option<ItemId> {
+        self.strokes_at_hand(self.painted_effect(layer)?.1)
     }
 
     /// Everything is seen of what he paints on now, also what comes later when it paints itself.
@@ -175,15 +194,13 @@ impl BrushDrag {
 
     /// The layer he paints on, which is not picked yet when it is new.
     pub fn layer(&self) -> Option<LayerId> {
-        match self.target {
-            PaintTarget::Layer(layer) => Some(layer),
-            _ => self.landed.layer,
-        }
+        self.landed.layer
     }
 
     fn show(&mut self, app: &mut App) -> Result<(), EditError> {
         let plan = Plan {
             target: self.target,
+            active: app.session.active,
             stroke: &self.stroke,
             place: app.drawn_layer_place(),
             frame: app.session.frame,
@@ -200,6 +217,7 @@ impl BrushDrag {
 
 struct Plan<'a> {
     target: PaintTarget,
+    active: Option<LayerId>,
     stroke: &'a BrushStroke,
     place: NewLayer,
     frame: Frame,
@@ -211,29 +229,21 @@ const DRAWING: &str = "drawing";
 
 impl Plan<'_> {
     fn put(&self, e: &mut Edit<'_>) -> Result<Landed, EditError> {
-        match self.target {
-            PaintTarget::Layer(layer) => {
-                self.paint_layer(e, layer)?;
-                Ok(Landed { layer: Some(layer), ..Landed::default() })
-            }
+        let (comp, layer, (drawn, effect), part) = match self.target {
+            PaintTarget::In { drawn, part, effect } => (None, self.active, (drawn, effect), part),
+            PaintTarget::New(kind, layer, effect) => (None, Some(layer), add_drawn_on(e, kind, layer, effect)?, None),
             PaintTarget::NewLayer(over) => {
                 let (comp, layer) = add_new_layer(e, self.place, &LayerKind::Paint)?;
                 if let Some(over) = over {
                     self.follow(e, layer, over)?;
                 }
-                self.paint_layer(e, layer)?;
-                Ok(Landed { comp: Some(comp), layer: Some(layer), ..Landed::default() })
+                let effects = e.project().items(Thing::Layer(layer)).map_or(&[][..], |i| i.of(Family::Effect));
+                let made = effects.iter().find_map(|i| Some((DrawnKind::Painting.used_by(e.project(), i)?, i.id)));
+                (Some(comp), Some(layer), made.ok_or(EditError::Missing("the painting"))?, None)
             }
-            PaintTarget::Mask(mask, part) => {
-                let shape = self.paint_mask(e, mask, part)?;
-                Ok(Landed { shape: Some(shape), ..Landed::default() })
-            }
-            PaintTarget::NewMask(layer, effect) => {
-                let (mask, effect) = add_mask_on(e, layer, Some(effect))?;
-                let shape = Some(self.paint_mask(e, mask, None)?);
-                Ok(Landed { layer: Some(layer), effect: Some(effect), shape, comp: None })
-            }
-        }
+        };
+        let shape = Some(self.paint_in(e, drawn, part)?);
+        Ok(Landed { comp, layer, effect: Some(effect), shape })
     }
 
     /// The stroke in the pixels of what it is painted on.
@@ -242,14 +252,6 @@ impl Plan<'_> {
         // Beyond where a layer in space can be seen there is no place on it.
         stroke.points.retain(|p| p.iter().all(|n| n.is_finite()));
         stroke
-    }
-
-    fn matrix(&self, e: &Edit<'_>, layer: LayerId) -> Mat3 {
-        let project = e.project();
-        let Some(comp) = project.comp_of(Thing::Layer(layer)) else { return Mat3::IDENTITY };
-        let eval = Eval::new(project);
-        let eval = if let Some(code) = &self.code { eval.with_expressions(code.as_ref()) } else { eval };
-        eval.layer_matrix(layer, Moment::new(comp.id, self.frame))
     }
 
     /// The new layer moves with the one it is painted over.
@@ -271,49 +273,53 @@ impl Plan<'_> {
         e.set_parent(layer, Some(over), self.frame)
     }
 
-    fn paint_layer(&self, e: &mut Edit<'_>, layer: LayerId) -> Result<(), EditError> {
-        let stroke = self.on(&self.matrix(e, layer));
-        let start = e.project().layer(layer).map_or(Frame(0), |l| l.span.start);
-        paint(e, &Address::layer(layer, DRAWING), self.frame, start, stroke, self.auto_key)
-    }
-
     /// A mask has one drawing, whatever auto key says: its strokes paint themselves with start and end. Once he has made
-    /// a second one it is painted frame by frame, as a layer is.
-    fn paint_mask(&self, e: &mut Edit<'_>, mask: MaskId, part: Option<ItemId>) -> Result<ItemId, EditError> {
-        let follows = e.project().mask(mask).and_then(|m| m.follows);
-        let place = follows.map_or(Mat3::IDENTITY, |l| self.matrix(e, l));
+    /// a second one it is painted frame by frame, as a painting always is.
+    fn paint_in(&self, e: &mut Edit<'_>, drawn: MaskId, part: Option<ItemId>) -> Result<ItemId, EditError> {
+        let holder = Thing::Mask(drawn);
         let part = match part {
             Some(part) => part,
             None => {
-                let part = add_part(e, Thing::Mask(mask), "strokes", "strokes")?;
+                let part = add_part(e, holder, "strokes", "strokes")?;
                 // Its middle is where the first stroke begins.
                 let first = self.stroke.points.first().map_or([0.0; 2], |[x, y, _]| [*x, *y]);
-                let first = place.inverse().unwrap_or(Mat3::IDENTITY).point(first).map(tenths);
+                let to_part = self.place(e, part)?.inverse().unwrap_or(Mat3::IDENTITY);
                 let at = Address::new(Thing::Item(part), "position");
-                e.change_value(&at, Frame(0), &Value::Pair(first), false)?;
+                e.change_value(&at, Frame(0), &Value::Pair(to_part.point(first).map(tenths)), false)?;
                 part
             }
         };
+        let mut stroke = self.on(&self.place(e, part)?);
         let owner = Thing::Item(part);
-        let Some(comp) = e.project().comp_of(owner).map(|c| c.id) else { return Err(EditError::Missing("the comp")) };
-        let (own, takes) = {
-            let eval = Eval::new(e.project());
-            let eval = if let Some(code) = &self.code { eval.with_expressions(code.as_ref()) } else { eval };
-            let now = Moment::new(comp, self.frame);
-            let [across, down] = eval.pair(owner, "scale", now);
-            let own = Mat3::moved(eval.pair(owner, "position", now))
-                .after(&Mat3::rotated(eval.number(owner, "rotation", now)))
-                .after(&Mat3::scaled([across / 100.0, down / 100.0]));
-            let combine = e.project().prop(&Address::new(owner, "combine")).map(|p| &p.base);
-            (own, matches!(combine, Some(Value::Choice(c)) if &**c == "subtract"))
-        };
-        let mut stroke = self.on(&place.after(&own));
-        // Where strokes take away from the mask, more of them is less mask.
-        stroke.erase ^= takes;
-        stroke.color = [1.0; 4];
+        let combine = e.project().prop(&Address::new(owner, "combine")).map(|p| &p.base);
+        // Where strokes take away, more of them is less of the whole.
+        stroke.erase ^= matches!(combine, Some(Value::Choice(c)) if &**c == "subtract");
+        let mask = e.project().mask(drawn).ok_or(EditError::Missing("the mask"))?;
         let at = Address::new(owner, DRAWING);
-        let in_time = e.project().prop(&at).is_some_and(|p| p.is_animated());
-        paint(e, &at, self.frame, Frame(0), stroke, self.auto_key && in_time)?;
+        let (start, by_frame) = if mask.paints {
+            (first_frame(e.project(), mask), true)
+        } else {
+            stroke.color = [1.0; 4];
+            (Frame(0), e.project().prop(&at).is_some_and(|p| p.is_animated()))
+        };
+        paint(e, &at, self.frame, start, stroke, self.auto_key && by_frame)?;
         Ok(part)
     }
+
+    fn place(&self, e: &Edit<'_>, part: ItemId) -> Result<Mat3, EditError> {
+        let comp = e.project().comp_of(Thing::Item(part)).ok_or(EditError::Missing("the comp"))?.id;
+        let eval = Eval::new(e.project());
+        let eval = if let Some(code) = &self.code { eval.with_expressions(code.as_ref()) } else { eval };
+        Ok(place_of_strokes(&eval, part, Moment::new(comp, self.frame)))
+    }
+}
+
+/// Where the first drawing begins: with the layer the painting follows.
+pub(crate) fn first_frame(project: &Project, mask: &Mask) -> Frame {
+    let layer = mask.follows.filter(|_| mask.paints).and_then(|l| project.layer(l));
+    layer.map_or(Frame(0), |l| l.span.start)
+}
+
+fn is_paint(effect: &Item) -> bool {
+    effect.kind.as_str() == DrawnKind::Painting.effect()
 }

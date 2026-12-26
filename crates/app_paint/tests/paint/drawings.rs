@@ -3,7 +3,7 @@
 use crate::stroke;
 use app_paint::{around, drawing_at, new_drawing, paint};
 use app_project::content::BrushStroke;
-use app_project::{Address, LayerKind, Name, Place, Prop, Span, Store, Thing};
+use app_project::{Address, Family, Name, Place, Prop, Store, Thing};
 use app_time::{Fps, Frame};
 
 const START: Frame = Frame(10);
@@ -19,10 +19,10 @@ impl Scene {
         let made = store.edit("setup", Place::default(), |e| {
             let name = Name::next("comp", std::iter::empty());
             let comp = e.add_comp(name.clone(), [100, 100], Fps::FPS_25, Frame(100));
-            let track = e.comp(comp)?.tracks[0].id;
-            e.add_layer(comp, track, Span { start: START, end: Frame(90) }, LayerKind::Paint, name)
+            let painting = e.add_painting(comp, name, None)?;
+            e.add_item(Thing::Mask(painting), Family::Shape, "strokes")
         });
-        Self { at: Address::new(Thing::Layer(made.unwrap()), "drawing"), store }
+        Self { at: Address::new(Thing::Item(made.unwrap()), "drawing"), store }
     }
 
     fn paint(&mut self, frame: i64, auto_key: bool) {

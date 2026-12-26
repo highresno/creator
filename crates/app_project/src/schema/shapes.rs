@@ -137,6 +137,8 @@ pub static SHAPES: &[ItemSpec] = &[
         key: "strokes",
         category: "mask",
         params: &[
+            // Its keys are the drawings in time; each holds until the next. Start and end say how much of the one that
+            // shows is there, strokes in the order they were painted.
             ParamSpec::new("drawing", DefaultValue::NoDrawing).hidden(),
             percent("start", 0.0),
             percent("end", 100.0),

@@ -19,7 +19,7 @@ use crate::top_bar::TopBar;
 use crate::viewer::Viewer;
 use app_commands::keys::Panel;
 use app_commands::places::Bounds;
-use app_commands::{App, ViewRequest};
+use app_commands::{App, DrawnKind, ViewRequest};
 use app_geom::space::View;
 use app_project::CompId;
 use app_ui_kit::panel::inside;
@@ -241,7 +241,8 @@ impl Shell {
                 ViewRequest::ToggleList(Panel::Properties) => self.properties.toggle_list(),
                 ViewRequest::ToggleList(_) => {}
                 ViewRequest::PickParent => crate::layer_menus::parent(ui.ctx(), None),
-                ViewRequest::PickMask => crate::layer_menus::mask(ui.ctx()),
+                ViewRequest::PickMask => crate::layer_menus::drawn(ui.ctx(), DrawnKind::Mask),
+                ViewRequest::PickPainting => crate::layer_menus::drawn(ui.ctx(), DrawnKind::Painting),
                 ViewRequest::PickLabel => crate::layer_menus::label(ui.ctx()),
                 ViewRequest::PickComp => crate::comp_menus::choose(ui.ctx()),
                 ViewRequest::OpenUpdates => self.top_bar.updates.open(),

@@ -32,6 +32,7 @@ mod modes;
 mod node_fields;
 mod nodes;
 mod numbers;
+mod paintings;
 mod parts;
 mod pictures;
 mod properties;

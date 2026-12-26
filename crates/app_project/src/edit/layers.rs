@@ -55,14 +55,18 @@ impl Edit<'_> {
         self.comp(comp)?.layers.get_mut(&id).map(Arc::make_mut).ok_or(EditError::Missing("the layer"))
     }
 
-    /// Moves a layer in time, with all its keys and markers. Never change `span.start` to move a layer: the keys would stay behind.
+    /// Moves a layer in time, with all its keys and markers, and the masks and paintings that follow it. Never change
+    /// `span.start` to move a layer: the keys would stay behind.
     pub fn move_layer(&mut self, id: LayerId, by: Frame) -> Result<(), EditError> {
+        let home = self.project.comp_of(Thing::Layer(id)).ok_or(EditError::Missing("the layer"))?;
+        let along: Vec<_> = home.masks().filter(|m| m.follows == Some(id)).map(|m| m.id).collect();
+        for mask in along.into_iter().filter(|_| by != Frame(0)) {
+            self.mask(mask)?.param_sets_mut().for_each(|params| shift_keys(params, by));
+        }
         let layer = self.layer(id)?;
         layer.span = layer.span.moved(by);
         layer.markers.iter_mut().for_each(|m| m.frame = m.frame + by);
-        for params in layer.param_sets_mut() {
-            params.iter_mut().for_each(|(_, prop)| prop.keys.iter_mut().for_each(|k| k.frame = k.frame + by));
-        }
+        layer.param_sets_mut().for_each(|params| shift_keys(params, by));
         Ok(())
     }
 
@@ -84,4 +88,8 @@ impl Edit<'_> {
         }
         Ok(())
     }
+}
+
+pub(super) fn shift_keys(params: &mut ParamSet, by: Frame) {
+    params.iter_mut().for_each(|(_, prop)| prop.keys.iter_mut().for_each(|k| k.frame = k.frame + by));
 }

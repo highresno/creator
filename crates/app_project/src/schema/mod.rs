@@ -83,8 +83,9 @@ pub fn layer_params(kind: &LayerKind) -> impl Iterator<Item = &'static ParamSpec
         LayerKind::Video { .. } | LayerKind::Comp { .. } => (TRANSFORM, VOLUME, &[]),
         LayerKind::Solid => (TRANSFORM, &[], SOLID),
         LayerKind::Text => (TRANSFORM, &[], text::TEXT),
-        LayerKind::Paint => (TRANSFORM, &[], text::PAINT),
-        LayerKind::Image { .. } | LayerKind::Empty | LayerKind::Adjustment | LayerKind::Vector => (TRANSFORM, &[], &[]),
+        LayerKind::Image { .. } | LayerKind::Empty | LayerKind::Adjustment | LayerKind::Vector | LayerKind::Paint => {
+            (TRANSFORM, &[], &[])
+        }
         LayerKind::Camera => (&[], &[], CAMERA),
     };
     let is_flat = *kind == LayerKind::Adjustment;

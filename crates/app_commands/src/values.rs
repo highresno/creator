@@ -4,6 +4,7 @@
 //! Resetting gives each its own default. One action = one step.
 
 use crate::App;
+use crate::drawing::DrawnKind;
 use crate::space_cmds::make_with_depth;
 use crate::text_place::Stays;
 use crate::value_rows::owners_on;
@@ -238,7 +239,10 @@ impl App {
                 let all = comp.into_iter().flat_map(|c| c.draw_order().into_iter().rev());
                 all.filter(|l| fits(l)).map(|l| Thing::Layer(l.id)).filter(|l| Some(*l) != holder).collect()
             }
-            ThingKind::Mask => comp.into_iter().flat_map(|c| c.masks()).map(|m| Thing::Mask(m.id)).collect(),
+            ThingKind::Mask | ThingKind::Painting => {
+                let wanted = if kind == ThingKind::Mask { DrawnKind::Mask } else { DrawnKind::Painting };
+                comp.into_iter().flat_map(|c| wanted.all_in(project, c.id)).map(|m| Thing::Mask(m.id)).collect()
+            }
             ThingKind::Media => project.media().map(|m| Thing::Media(m.id)).collect(),
             ThingKind::Comp => project.comps().map(|c| Thing::Comp(c.id)).collect(),
             ThingKind::Graph => project.graphs().filter(|g| !g.makes_files).map(|g| Thing::Graph(g.id)).collect(),

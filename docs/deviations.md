@@ -4,6 +4,14 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-26 | Paint is an effect in the list, as Mask is: with an eye, `M`, an order, Mix, a blend mode and a Mask field, and several on one layer. What comes after it in the list works on the paint too | He asked that Paint can be muted and works as a mask does, and pressed Bygg | yes |
+| 2026-12-26 | With a layer picked the brush paints on that layer, in the picked Paint effect, else in the topmost one that is on, else in a new one. The prototype made a new paint layer above it. With nothing picked it still makes a paint layer | He chose it on a card | yes |
+| 2026-12-26 | What is painted is a drawing of its own in the comp. Several Paint effects can show the same one: it lies in the same place of the comp and has the same time for all of them. A copied layer gets a copy of its own | As masks, so there is one system. He pressed Bygg on it | yes |
+| 2026-12-26 | Under a Paint effect stand the parts of its drawing, as under Mask: each with an eye, an order, how it works on those below, its place and its Start and End. The last row is the parent | One system with masks | yes |
+| 2026-12-26 | The keyframes of a mask or a drawing go along when the clip it follows is moved in time. Those of masks stayed behind before | He read it in the summary and pressed Bygg | yes |
+| 2026-12-26 | The brush says no when the picked layer is not at the playhead, is hidden, or when the picked Paint effect is off, and nothing is made. A layer without a picture (sound, camera, Empty) still gets a paint layer above it | As the brush does in a mask: he never paints what he can not see | yes |
+| 2026-12-26 | Another effect alone on a paint layer still has the paint to work on | Without it the layer was empty | yes |
+| 2026-12-26 | Drawings on paint layers from before this day are gone when an old project is opened | He only tries the app out, and asked that no work be done for old projects yet | yes |
 | 2026-12-26 | When he stands still the viewer shows every film from its original file, and from the light copy only while it plays or until the original is read | The light copies are hard pressed and looked grainy. He pressed Bygg | yes |
 | 2026-12-26 | From 100 to 400 % the picture in the viewer is smooth. Nearer, each pixel has its edges | At 135 % some pixels were drawn twice and others once, so grain looked coarser than it is. He pressed Bygg | yes |
 | 2026-12-26 | In the 3D view the film as the camera sees it is seen small in a corner. He drags it to any corner and makes it larger by its inner corner; a click picks the camera, two go into it. On from the start, with a button beside the 3D button that is only there in the 3D view. It has no key | He asked for it, decided the points on cards and pressed Bygg | yes |

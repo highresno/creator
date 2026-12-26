@@ -98,16 +98,16 @@ fn layers_share_a_mask_and_one_can_get_its_own() {
     let all = layers(&a);
     let first = a.active_mask().unwrap();
     a.pick([all[0], all[1]]);
-    a.link_mask(first).unwrap();
+    a.link_drawn(first).unwrap();
     assert_eq!(a.mask_users(first), 3);
     // On one: only that one stops sharing.
     a.pick([all[0]]);
     let field = Address::new(Thing::Item(masks(&a, all[0])[0].0), "mask");
-    a.give_own_mask(&field).unwrap();
+    a.give_own_drawn(&field).unwrap();
     let own = masks(&a, all[0])[0].1.unwrap();
     assert!(own != first && a.mask_users(first) == 2);
     assert_eq!(a.shape_items(Thing::Mask(own)).len(), 1, "it looks like the one it had");
-    a.give_new_mask(&field).unwrap();
+    a.give_new_drawn(&field).unwrap();
     let new = masks(&a, all[0])[0].1.unwrap();
     assert!(new != own && a.shape_items(Thing::Mask(new)).len() == 1, "a new one is a box over all of it");
 }
@@ -136,7 +136,7 @@ fn a_mask_stays_when_the_layer_it_followed_is_deleted() {
     let [first, second] = layers(&a)[..] else { panic!() };
     let mask = a.active_mask().unwrap();
     a.pick([first]);
-    a.link_mask(mask).unwrap();
+    a.link_drawn(mask).unwrap();
     move_to(&mut a, second, [300.0, 200.0]);
     let before = corners(&a);
     a.store.edit("delete", a.place(), |e| e.remove(&[Thing::Layer(second)], Frame(0))).unwrap();
@@ -184,7 +184,7 @@ fn he_is_told_when_others_are_uncovered_by_what_he_deletes() {
     let all = layers(&a);
     let first = a.active_mask().unwrap();
     a.pick([all[1], all[2]]);
-    a.link_mask(first).unwrap();
+    a.link_drawn(first).unwrap();
     let mask = a.store.project().mask(first).unwrap();
     let part = mask.items.of(Family::Shape).iter().find(|s| s.kind.as_str() == "matte").unwrap().id;
     let to = Value::Ref(Some(Thing::Layer(all[0])));

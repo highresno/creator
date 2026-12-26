@@ -305,8 +305,11 @@ nodes.unlink	yes
 paint.brush	no	it is a tool for the pointer
 paint.duplicate_drawing	yes
 paint.eraser	no	it is a tool for the pointer
+paint.link	no	it opens a list. Use add_mask with the drawing in change
+paint.new	no	it is a tool for the pointer
 paint.new_drawing	yes
 paint.onion	no	it only changes what he sees
+paint.purge	yes
 part.delete	yes
 part.duplicate	yes
 part.move_down	yes

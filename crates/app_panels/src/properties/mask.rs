@@ -1,9 +1,10 @@
-//! What is inside the mask of a Mask effect, under the effect's own values: its shapes, how each works on those below
+//! What is inside the mask of a Mask effect or the painting of a Paint effect, under the effect's own values: its parts, how each works on those below
 //! it, the values of the picked one, and what the mask moves with. All who use the mask share this.
 
 use super::{Properties, cutout, parts};
+use app_commands::DrawnKind;
 use app_project::schema::{ParamSpec, Unit};
-use app_project::{Address, Family, ItemId, LayerId, MaskId, Thing};
+use app_project::{Address, Family, ItemId, LayerId, Mask, Thing};
 use app_ui_kit::buttons::dropdown;
 use app_ui_kit::fields::{self, Columns, Field};
 use app_ui_kit::menu::{self, Pointed, Row};
@@ -38,9 +39,12 @@ pub(super) fn mode(ui: &mut Ui, desk: &mut Desk, shape: ItemId, room: Rect) -> f
 impl Properties {
     /// Gives the height it took.
     pub(super) fn mask_of(&mut self, ui: &mut Ui, desk: &mut Desk, effect: ItemId, place: Rect) -> f32 {
-        let is_mask = desk.app.store.project().item(effect).is_some_and(|i| i.kind.as_str() == app_commands::MASK);
-        let mask = desk.app.mask_of(effect).filter(|_| is_mask);
-        let Some(mask) = mask.and_then(|m| desk.app.store.project().mask(m)).map(Arc::clone) else { return 0.0 };
+        let project = desk.app.store.project();
+        let mask = project.item(effect).and_then(|item| {
+            let kind = [DrawnKind::Mask, DrawnKind::Painting].into_iter().find(|k| k.effect() == item.kind.as_str());
+            project.mask(kind?.used_by(project, item)?)
+        });
+        let Some(mask) = mask.map(Arc::clone) else { return 0.0 };
         let mut top = place.top();
         let shapes = mask.items.of(Family::Shape);
         if !shapes.is_empty() {
@@ -67,7 +71,7 @@ impl Properties {
             top += tokens::PART_ROW;
         }
         top += tokens::SPACE_2;
-        parent(ui, desk, (mask.id, mask.follows), row(top));
+        parent(ui, desk, &mask, row(top));
         top + tokens::PART_ROW - place.top()
     }
 }
@@ -111,9 +115,10 @@ fn point_feather(ui: &mut Ui, desk: &mut Desk, now: f64, row: Rect) {
     desk.check(done);
 }
 
-/// What the mask moves with. It stays where it is when he chooses another.
-fn parent(ui: &mut Ui, desk: &mut Desk, (mask, now): (MaskId, Option<LayerId>), row: Rect) {
-    let room = label(ui, row, "param.mask_parent");
+/// What the mask or painting moves with. It stays where it is when he chooses another.
+fn parent(ui: &mut Ui, desk: &mut Desk, mask: &Mask, row: Rect) {
+    let room = label(ui, row, if mask.paints { "param.painting_parent" } else { "param.mask_parent" });
+    let (mask, now) = (mask.id, mask.follows);
     let name = |desk: &Desk, layer: &Option<LayerId>| match layer {
         Some(layer) => app_labels::thing(desk.app.store.project(), Thing::Layer(*layer)),
         None => app_labels::text("value.points_at_nothing").to_owned(),

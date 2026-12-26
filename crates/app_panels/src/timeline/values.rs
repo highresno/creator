@@ -9,7 +9,7 @@ use super::sight::{Clip, Sight};
 use super::volume;
 use super::waves::{self, Look};
 use super::ways::Ways;
-use app_commands::MASK;
+use app_commands::DrawnKind;
 use app_commands::value_rows::{RowGroup, ValueRow, has_speaker, is_volume};
 use app_commands::value_search::group_code;
 use app_project::schema::{Control, GRAPH_EFFECT, Unit};
@@ -301,7 +301,8 @@ fn shared_with(desk: &Desk, group: RowGroup, at: &Address) -> Option<Option<(Str
     let holder = project.holder(own)?;
     let users = project.users_of(holder).len();
     let mark = (users > 1).then(|| {
-        let kind = if matches!(holder, Thing::Graph(_)) { GRAPH_EFFECT } else { MASK };
+        let drawn = if let Thing::Mask(id) = holder { project.mask(id) } else { None };
+        let kind = drawn.map_or(GRAPH_EFFECT, |mask| DrawnKind::of(mask).effect());
         let words = app_labels::text("timeline.shared_by").replacen("{}", &app_labels::thing(project, holder), 1);
         (of_part(Family::Effect, kind), words.replacen("{}", &users.to_string(), 1))
     });

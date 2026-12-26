@@ -223,7 +223,7 @@ impl<'a> Stage<'a> {
         } else {
             own
         };
-        let has_effects = self.look.effects(layer).next().is_some() && !self.busy.contains(&layer.id);
+        let has_effects = !self.effects_on(layer, moment).is_empty() && !self.busy.contains(&layer.id);
         if !has_effects && blur <= 0.0 {
             return Some(Ready { laying, content, area: own });
         }

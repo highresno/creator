@@ -1,3 +1,4 @@
+use super::layers::shift_keys;
 use super::sources::{picks_layers, sources_of};
 use super::{CopyTo, Edit};
 use crate::refs::Refs;
@@ -227,10 +228,9 @@ impl Edit<'_> {
             self.file_items(&mask.items, Thing::Mask(new));
         }
         mask.follows = mask.follows.filter(|l| moving.contains(l));
-        let sets = std::iter::once(&mut mask.params).chain(mask.items.all_mut().map(|(_, i)| &mut i.params));
-        for params in sets {
+        for params in mask.param_sets_mut() {
             only_inside(params, (moving, copies), &|_| None);
-            params.iter_mut().for_each(|(_, p)| p.keys.iter_mut().for_each(|k| k.frame = k.frame + by));
+            shift_keys(params, by);
         }
         self.comp(to)?.masks.insert(new, Arc::new(mask));
         self.file(new, Home::Comp(to));

@@ -20,6 +20,7 @@ mod graph;
 mod make;
 mod marks;
 mod masks;
+mod paintings;
 mod passes;
 mod picture;
 mod pool;

@@ -1496,8 +1496,8 @@ layer.paint.blend=screen
 layer.paint.blend=soft_light
 layer.paint.blend=subtract
 layer.paint.blend=vivid_light
-layer.paint.drawing
-layer.paint.end
+layer.paint.drawing	until 3
+layer.paint.end	until 3
 layer.paint.opacity
 layer.paint.position
 layer.paint.position_linked
@@ -1508,7 +1508,7 @@ layer.paint.rotation_y
 layer.paint.scale
 layer.paint.scale_linked
 layer.paint.scale_z
-layer.paint.start
+layer.paint.start	until 3
 layer.paint.three_d
 layer.solid
 layer.solid.anchor
@@ -2255,3 +2255,38 @@ rule=text
 rule=version
 unit=folder
 unit=megabits
+effect.paint
+effect.paint.amount
+effect.paint.blend
+effect.paint.blend=add
+effect.paint.blend=color
+effect.paint.blend=color_burn
+effect.paint.blend=color_dodge
+effect.paint.blend=darken
+effect.paint.blend=darker_color
+effect.paint.blend=difference
+effect.paint.blend=divide
+effect.paint.blend=exclusion
+effect.paint.blend=hard_light
+effect.paint.blend=hard_mix
+effect.paint.blend=hue
+effect.paint.blend=lighten
+effect.paint.blend=lighter_color
+effect.paint.blend=linear_burn
+effect.paint.blend=linear_light
+effect.paint.blend=luminosity
+effect.paint.blend=multiply
+effect.paint.blend=normal
+effect.paint.blend=overlay
+effect.paint.blend=pin_light
+effect.paint.blend=saturation
+effect.paint.blend=screen
+effect.paint.blend=soft_light
+effect.paint.blend=subtract
+effect.paint.blend=vivid_light
+effect.paint.mask
+effect.paint.mask_expand
+effect.paint.mask_feather
+effect.paint.mask_invert
+effect.paint.mask_opacity
+effect.paint.painting

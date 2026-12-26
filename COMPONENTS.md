@@ -35,7 +35,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Adding or taking away points of an animated shape | `change_points` | `crates/app_path/src/change.rs` |
 | Adding, cutting, growing and stroking areas | `combine`, `grow`, `stroke_area` | `crates/app_path/src/area.rs` |
 | Putting pieces that lie over each other together as one outline, so its edge is clean | `one_area` | `crates/app_geom/src/area.rs` |
-| Brush strokes on a paint layer or in a mask, ready to draw | `painted` | `crates/app_paint/src/picture.rs` |
+| Brush strokes in a painting or in a mask, ready to draw | `painted` | `crates/app_paint/src/picture.rs` |
 | Which drawing shows, and where a stroke lands | `drawing_at`, `paint` | `crates/app_paint/src/drawings.rs` |
 | Which fonts there are, and their styles and axes | `Fonts` | `crates/app_text/src/fonts.rs` |
 | What a text layer looks like, with its animators | `text_picture` | `crates/app_text/src/picture.rs` |
@@ -46,7 +46,8 @@ Look here before you build. A new shared part gets a row in the same commit.
 | Something that goes on for a while (drag, scrub, colour picker) | `Store::begin_drag`, `drag`, `end_drag`, `cancel_drag` | `crates/app_project/src/store.rs` |
 | Drawing in the viewer: what a press, a drag and a click do with the tools | `App::tool_press`, `ToolDrag` | `crates/app_commands/src/drawing/mod.rs` |
 | The shapes that are open in the viewer, of a layer or of a mask | `App::holder`, `App::tool_shapes` | `crates/app_commands/src/drawing/holder.rs` |
-| New masks, sharing one, what a mask moves with, who uses it | `App::link_mask`, `give_new_mask`, `give_own_mask`, `set_mask_parent`, `mask_users` | `crates/app_commands/src/mask_cmds.rs` |
+| Telling a mask from a painting: its effect, its value, all in a comp | `DrawnKind`, `add_drawn_on` | `crates/app_commands/src/drawing/kinds.rs` |
+| New masks and paintings, sharing one, what it moves with, who uses it | `App::link_drawn`, `give_new_drawn`, `give_own_drawn`, `set_mask_parent`, `mask_users` | `crates/app_commands/src/mask_cmds.rs` |
 | Where something new that he draws lands | `App::draw_target`, `Drawing::put` | `crates/app_commands/src/drawing/make.rs` |
 | Snapping while drawing | `App::snap_point` | `crates/app_commands/src/drawing/snap.rs` |
 | Lines, points and handles over the picture | `Overlay` | `crates/app_panels/src/viewer_tools/overlay.rs` |
@@ -96,6 +97,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | A comp as the numbers of a film | `Renderer::deliver` | `crates/app_render/src/deliver.rs` |
 | The small picture of a layer | `thumb` in the panels, `Desk::thumbs`, made by `Renderer::small` | `crates/app_panels/src/thumb.rs` |
 | What a mask covers | `Stage::mask` | `crates/app_render/src/masks.rs` |
+| What a Paint effect lays over its layer | `Stage::painting` | `crates/app_render/src/paintings.rs` |
 | What a layer shows before its effects | `Stage::content`, a new kind of layer is an arm there | `crates/app_render/src/content.rs` |
 | Fonts, files and expressions for the engine | `Sources` | `crates/app_render/src/sources.rs` |
 | Drawing on the graphics card | `Passes::draw`, one `.wgsl` file each | `crates/app_render/src/passes.rs` |
