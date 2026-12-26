@@ -129,7 +129,7 @@ pub(crate) fn code(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, caret: &m
     let inside = rect.shrink2(egui::vec2(tokens::SPACE_2, tokens::SPACE_1));
     let field = TextEdit::multiline(text)
         .id(id)
-        .font(FontSelection::FontId(Type::Number.font()))
+        .font(FontSelection::FontId(Type::Code.font()))
         .text_color(tokens::TEXT)
         .frame(egui::Frame::NONE)
         .margin(0.0)
@@ -165,7 +165,7 @@ pub(crate) fn code(ui: &mut Ui, id: Id, rect: Rect, text: &mut String, caret: &m
 pub(crate) fn code_at_rest(ui: &Ui, rect: Rect, text: &str, on: bool) -> (std::sync::Arc<egui::Galley>, egui::Pos2) {
     let inside = rect.shrink2(egui::vec2(tokens::SPACE_2, tokens::SPACE_1));
     let color = if on { tokens::TEXT } else { tokens::TEXT_MUTED };
-    let mut job = egui::text::LayoutJob::simple(text.to_owned(), Type::Number.font(), color, inside.width());
+    let mut job = egui::text::LayoutJob::simple(text.to_owned(), Type::Code.font(), color, inside.width());
     if !on {
         let line = paint::hairline(color);
         job.sections.iter_mut().for_each(|s| s.format.strikethrough = line);

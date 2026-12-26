@@ -445,20 +445,24 @@ pub enum Type {
     NumberSmall,
     NumberThin,
     Ruler,
+    /// What he writes in the code of a value.
+    Code,
 }
 
 /// The letters are drawn for the size they are read at.
 const READING_SIZE: f32 = 12.0;
 
-/// How far the letters reach over and under their line, as parts of their size. Both fonts have the same.
+/// How far the letters reach over and under their line, as parts of their size, when a line is put in the
+/// middle of its row. One pair for all fonts, so that names and numbers in a row stand on the same line.
 pub(crate) const ASCENT: f32 = 0.966;
 pub(crate) const DESCENT: f32 = 0.286;
 
 const SANS: &str = "sans";
 const SANS_STRONG: &str = "sans_strong";
 const SANS_BOLD: &str = "sans_bold";
+const NUMBERS: &str = "numbers";
+const NUMBERS_THIN: &str = "numbers_thin";
 const CODE: &str = "code";
-const CODE_THIN: &str = "code_thin";
 
 impl Type {
     pub fn font(self) -> FontId {
@@ -470,10 +474,11 @@ impl Type {
             Self::Menu => (13.0, SANS),
             Self::MenuStrong => (13.0, SANS_STRONG),
             Self::Large => (15.0, SANS),
-            Self::Number => (12.0, CODE),
-            Self::NumberSmall => (11.0, CODE),
-            Self::NumberThin => (12.0, CODE_THIN),
-            Self::Ruler => (10.0, CODE_THIN),
+            Self::Number => (12.0, NUMBERS),
+            Self::NumberSmall => (11.0, NUMBERS),
+            Self::NumberThin => (12.0, NUMBERS_THIN),
+            Self::Ruler => (10.0, NUMBERS_THIN),
+            Self::Code => (12.0, CODE),
         };
         FontId::new(size, FontFamily::Name(family.into()))
     }
@@ -520,22 +525,25 @@ pub(crate) fn install(ctx: &Context) {
 }
 
 fn fonts() -> FontDefinitions {
-    let sans: &'static [u8] = include_bytes!("../assets/google-sans-flex.ttf");
+    let sans: &'static [u8] = include_bytes!("../../app_text/assets/magnus-sans.ttf");
+    // The same letters with digits that are equally wide, so that a number does not move while it changes.
+    let numbers: &'static [u8] = include_bytes!("../assets/magnus-sans-numbers.ttf");
     let code: &'static [u8] = include_bytes!("../assets/google-sans-code.ttf");
     let mut fonts = FontDefinitions::empty();
     let weights = [
         (SANS, sans, 400.0),
         (SANS_STRONG, sans, 500.0),
         (SANS_BOLD, sans, 700.0),
+        (NUMBERS, numbers, 500.0),
+        (NUMBERS_THIN, numbers, 400.0),
         (CODE, code, 500.0),
-        (CODE_THIN, code, 400.0),
     ];
     for (name, bytes, weight) in weights {
         let mut data = FontData::from_static(bytes);
         data.tweak.coords = egui::epaint::text::VariationCoords::new([("wght", weight), ("opsz", READING_SIZE)]);
         fonts.font_data.insert(name.to_owned(), Arc::new(data));
         // A letter one of them does not have is taken from the other.
-        let other = if bytes.len() == sans.len() { CODE_THIN } else { SANS };
+        let other = if name == CODE { SANS } else { CODE };
         fonts.families.insert(FontFamily::Name(name.into()), vec![name.to_owned(), other.to_owned()]);
     }
     fonts.families.insert(FontFamily::Proportional, vec![SANS.to_owned()]);

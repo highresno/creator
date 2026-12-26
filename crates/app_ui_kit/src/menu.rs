@@ -498,7 +498,7 @@ impl<'a> Menu<'a> {
         let counted = if row.users > 0 { tokens::COUNT + tokens::SPACE_2 } else { 0.0 };
         let after = after + end + counted;
         let after = after + if more { tokens::ICON + tokens::SPACE_2 } else { 0.0 };
-        let look = if row.code { Type::Number } else { Type::Menu };
+        let look = if row.code { Type::Code } else { Type::Menu };
         let words = width(&painter, row.words, look).max(width(&painter, row.caption, Type::Small));
         self.widest = self.widest.max((words + before + after + 2.0 * tokens::SPACE_2).min(tokens::MENU_WIDEST));
         let height = if row.caption.is_empty() { tokens::CONTROL } else { tokens::MENU_TWO_LINES };

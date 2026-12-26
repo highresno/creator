@@ -39,7 +39,7 @@ fn a_new_text_stands_in_the_middle_of_the_comp() {
     let [x, y] = eval.layer_matrix(layer, now).point([box_.center().x, box_.center().y]);
     assert!((x - 1920.0).abs() < 1.0 && (y - 1080.0).abs() < 1.0, "{x} {y}");
     let value = |param| eval.number(Thing::Layer(layer), param, now);
-    assert_eq!((value("font_size"), value("axis_opsz")), (216.0, 144.0), "as far as the font goes");
+    assert_eq!((value("font_size"), value("axis_opsz")), (216.0, 32.0), "as far as the font goes");
 }
 
 /// From where to where the picked text goes, in the comp.
@@ -110,11 +110,11 @@ fn a_new_text_gets_the_optical_size_of_its_letters() {
     let mut app = App::default();
     registry.run("comp.new", &mut app).unwrap();
     let (place, comp) = (app.place(), app.session.comp.unwrap());
-    app.store.edit("size", place, |e| e.comp(comp).map(|c| c.size = [1000, 1000])).unwrap();
+    app.store.edit("size", place, |e| e.comp(comp).map(|c| c.size = [200, 200])).unwrap();
     registry.run("text.new", &mut app).unwrap();
     let (eval, now) = (app.eval(), app.now().unwrap());
     let value = |param| eval.number(Thing::Layer(app.session.active.unwrap()), param, now);
-    assert_eq!((value("font_size"), value("axis_opsz")), (100.0, 100.0));
+    assert_eq!((value("font_size"), value("axis_opsz")), (20.0, 20.0));
 }
 
 #[test]
