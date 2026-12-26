@@ -110,12 +110,28 @@ impl Shelf {
 
     /// It is there whole or not at all, also when the power goes.
     pub fn write(&self, frame: i64, kind: &str, bytes: &[u8]) -> io::Result<()> {
+        self.put(frame, kind, bytes, true)
+    }
+
+    /// A copy of something that is safe elsewhere. Quicker, but it may be broken if the power goes just after.
+    pub fn write_copy(&self, frame: i64, kind: &str, bytes: &[u8]) -> io::Result<()> {
+        self.put(frame, kind, bytes, false)
+    }
+
+    fn put(&self, frame: i64, kind: &str, bytes: &[u8], is_sure: bool) -> io::Result<()> {
         let (path, part) = (self.place(frame, kind)?, self.path(frame, &format!("{kind}.{PART}")));
         let mut file = fs::File::create(&part)?;
         file.write_all(bytes)?;
-        file.sync_data()?;
+        if is_sure {
+            file.sync_data()?;
+        }
         drop(file);
         fs::rename(part, path)
+    }
+
+    /// The file itself, whether it is there or not. For whoever copies it as it is.
+    pub fn file(&self, frame: i64, kind: &str) -> PathBuf {
+        self.path(frame, kind)
     }
 
     pub fn remove(&self, frame: i64, kind: &str) {

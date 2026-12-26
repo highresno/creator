@@ -6,9 +6,10 @@
 //! His file may be changed on another computer. The app remembers a sign of what it last saw there, and never writes over
 //! anything else: what he did here then becomes a project of its own beside it.
 
+use crate::along::Along;
 use crate::beside::found_again;
-use crate::his_file::{InFile, Taken, ToFile, belongs_to, changed, sign_of, write_over};
-use crate::kept_files::{self, TRIES, begins, set_aside};
+use crate::his_file::{InFile, Taken, ToFile, belongs_to, changed, sign_of};
+use crate::kept_files::{self, TRIES, begins, keep_earlier, set_aside};
 use app_commands::file_names::{as_file_name, free};
 use app_format::{About, Autosave, EXTENSION, FileError, Opened};
 use app_project::{Project, Store};
@@ -48,6 +49,13 @@ pub struct WorkFile {
     pub news: Vec<&'static str>,
     /// What he opens is a copy, and his own file is never written to. For quick builds, which nobody has tested.
     pub only_copies: bool,
+    along: Along,
+    /// What goes along in the file he had open is taken out of it since the app began.
+    taking: Option<JoinHandle<()>>,
+    /// How many frames of what goes along were made since the app began. The window counts.
+    pub made: u64,
+    /// As many as that there were when his file was last seen to.
+    made_in_file: u64,
 }
 
 /// How long to wait before the autosave is begun again.
@@ -112,11 +120,17 @@ impl WorkFile {
         let is_crash = crashed.is_some();
         let waits = !is_crash && before.as_ref().is_some_and(|b| b.about.not_in_file);
         let found = crashed.or_else(|| before.map(|b| (b, saved)));
-        let taken = found.map(|(work, when)| belongs_to(work, when, &mut news)).unwrap_or_default();
+        let along = Along::of(folder);
+        let taken = found.map(|(work, when)| belongs_to(work, when, &along, &mut news)).unwrap_or_default();
         let Taken { mut store, file, sign, written } = taken;
         if let Some(file) = &file {
             store = found_again(store, file);
         }
+        // It may be much, and the window is not up yet.
+        let taking = file.clone().map(|file| {
+            let along = along.clone();
+            std::thread::spawn(move || along.take_in(&file))
+        });
         let mut work = Self {
             folder: folder.to_path_buf(),
             file,
@@ -134,6 +148,10 @@ impl WorkFile {
             starting: Some(Instant::now()),
             news,
             only_copies: false,
+            along,
+            taking,
+            made: 0,
+            made_in_file: 0,
         };
         work.tell_repaired(&store);
         if waits && work.file.is_some() && !matches!(work.put_in_file(store.project()), Ok(InFile::Yes(_))) {
@@ -146,6 +164,11 @@ impl WorkFile {
         }
         work.start(&store);
         (work, store)
+    }
+
+    /// What came along in his file is where it is looked for.
+    pub fn is_taken_in(&self) -> bool {
+        self.taking.as_ref().is_none_or(JoinHandle::is_finished)
     }
 
     pub fn file(&self) -> Option<&Path> {
@@ -239,7 +262,8 @@ impl WorkFile {
         if autosave.is_behind(store) || self.filing.is_some() {
             return Some(SOON);
         }
-        let is_waiting = self.file.is_some() && !Arc::ptr_eq(store.project(), &self.written);
+        let is_new = !Arc::ptr_eq(store.project(), &self.written) || self.made != self.made_in_file;
+        let is_waiting = self.file.is_some() && is_new;
         is_waiting.then(|| FILE_EVERY.saturating_sub(self.filed.elapsed()).max(SOON))
     }
 
@@ -247,11 +271,12 @@ impl WorkFile {
     fn due_in_file(&mut self, store: &Store) -> Option<ToFile> {
         let file = self.file.clone()?;
         let is_time = self.filed.elapsed() >= FILE_EVERY && self.filing.is_none() && !store.is_dragging();
-        if !is_time || Arc::ptr_eq(store.project(), &self.written) {
+        let is_more = self.made != self.made_in_file;
+        if !is_time || Arc::ptr_eq(store.project(), &self.written) && !is_more {
             return None;
         }
-        self.filed = Instant::now();
-        if store.project().same_content(&self.written) {
+        (self.filed, self.made_in_file) = (Instant::now(), self.made);
+        if store.project().same_content(&self.written) && !is_more {
             self.written = Arc::clone(store.project());
             return None;
         }
@@ -260,7 +285,8 @@ impl WorkFile {
 
     fn on_its_way(&self, file: PathBuf, project: &Arc<Project>) -> ToFile {
         let (sign, written) = (self.sign.clone(), Arc::clone(&self.written));
-        ToFile { file, sign, written, project: Arc::clone(project), earlier: self.earlier() }
+        let (project, along) = (Arc::clone(project), self.along.clone());
+        ToFile { file, sign, written, project, earlier: self.earlier(), along }
     }
 
     fn earlier(&self) -> PathBuf {
@@ -314,6 +340,7 @@ impl WorkFile {
         self.tell_repaired(&opened.store);
         let written = Arc::clone(opened.store.project());
         let store = found_again(opened.store, path);
+        self.along.take_in(path);
         if self.only_copies {
             let written = Arc::clone(store.project());
             return Ok(self.take_up(Taken { store, written, ..Taken::default() }));
@@ -377,7 +404,7 @@ impl WorkFile {
             match self.put_in_file(project) {
                 Ok(InFile::Yes(_)) => return Ok(()),
                 Ok(InFile::ChangedElsewhere) => {
-                    app_format::save(project, &free(&file))?;
+                    self.along.save(project, Some(&file), &free(&file))?;
                     self.news.push("message.file_changed_elsewhere");
                     return Ok(());
                 }
@@ -400,7 +427,8 @@ impl WorkFile {
         let named = self.file.as_deref().and_then(Path::file_stem).map(|n| n.to_string_lossy().into_owned());
         let name = named.or_else(|| project.comps().next().map(|c| app_labels::name(&c.name, None)));
         let name = as_file_name(&name.unwrap_or_else(|| "project".to_owned()));
-        app_format::save(project, &free(&folder.join(format!("{name}.{EXTENSION}"))))
+        let file = free(&folder.join(format!("{name}.{EXTENSION}")));
+        self.along.save(project, self.file.as_deref(), &file)
     }
 
     fn take_up(&mut self, taken: Taken) -> Store {
@@ -464,7 +492,10 @@ impl WorkFile {
     }
 
     fn write_to(&mut self, path: PathBuf, project: &Arc<Project>) -> Result<(), FileError> {
-        self.sign = write_over(&self.earlier(), &path, project)?;
+        // The file that was there is kept as it was: without a Save he can not choose that.
+        keep_earlier(&self.earlier(), &path);
+        self.along.save(project, self.file.as_deref(), &path)?;
+        self.sign = sign_of(&path);
         (self.file, self.written, self.filed) = (Some(path), Arc::clone(project), Instant::now());
         Ok(())
     }

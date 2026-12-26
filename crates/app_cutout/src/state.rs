@@ -2,6 +2,7 @@
 //! can be tested.
 
 use crate::fault::CutoutFault;
+use crate::films::Marked;
 use crate::order::{Order, Plan};
 use crate::run::Job;
 use crate::wants::Want;
@@ -46,6 +47,7 @@ pub enum CutoutState {
 /// What has been found out about an order.
 pub(crate) struct Known {
     pub plan: Arc<Plan>,
+    pub mark: Marked,
     /// Those that are on the disk.
     pub made: BTreeSet<i64>,
     pub fault: Option<(CutoutFault, Instant)>,
@@ -92,6 +94,8 @@ pub(crate) struct State {
     pub urgent: Vec<Urgent>,
     pub doing: Option<Doing>,
     jobs: u64,
+    /// Frames made since the app began.
+    pub count: u64,
     /// The card is needed for something else.
     pub hold: bool,
     /// Another number: the films may have changed on the disk.
@@ -185,9 +189,10 @@ impl State {
         if self.known.get_mut(&name).is_some_and(|known| known.fault.take().is_some()) {
             self.round += 1;
         }
+        let mark = self.known.get(&name).map(|known| known.mark.clone()).unwrap_or_default();
         self.jobs += 1;
         self.doing = Some(Doing { job: self.jobs, name, frames, near, stage: Stage::Waiting });
-        Some(Some(Job { id: self.jobs, order, frames, near }))
+        Some(Some(Job { id: self.jobs, order, frames, near, mark }))
     }
 
     pub fn is_made(&self, name: &str, frame: i64) -> bool {
@@ -291,7 +296,8 @@ mod tests {
         for (name, frames, near) in wants {
             let order = order(file.path(), vec![stroke(50, false, &[[1.0, 1.0]])], Edge::Hair);
             let plan = Plan::new(&order, &mark).unwrap().into();
-            let known = Known { plan, made: BTreeSet::new(), fault: None, crashes: 0, frozen: BTreeSet::new() };
+            let (made, frozen, mark) = (BTreeSet::new(), BTreeSet::new(), Marked::default());
+            let known = Known { plan, mark, made, fault: None, crashes: 0, frozen };
             state.known.insert((*name).to_owned(), known);
             let item = serde_json::from_value(state.wants.len().into()).unwrap();
             let want = Want { item, order, frames: *frames, near: *near, frozen: false };

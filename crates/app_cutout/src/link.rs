@@ -2,6 +2,8 @@
 //! the app works the same when the helper can not be started, when it is busy and when it crashes.
 
 use crate::fault::CutoutFault;
+use crate::films::{Films, Marked};
+use crate::finished::{Best, FRAMES, FROZEN, best};
 use crate::helper::{FLAG, LONGEST, Said, Told};
 use crate::matte::MatteLink;
 use crate::order::{Order, Plan};
@@ -107,18 +109,14 @@ impl Shared {
 
     /// Asks the disk what there is of it.
     fn look_up(&self, order: &Order) -> Result<Known, CutoutFault> {
-        let plan = Plan::new(order, &order.mark()?).ok_or(CutoutFault::Canceled)?;
-        let mut made = BTreeSet::new();
+        let films = Films::in_folder(&self.setup.folder);
+        let marks = films.marks(order)?;
+        let Best { plan, mark, made } = best(order, &marks, &[&self.store, &self.frozen])?;
+        let mark = marks.here.map(|here| Marked::new(here, mark)).unwrap_or_default();
         for keys in plan.all_keys() {
-            for store in [&self.store, &self.frozen] {
-                let shelf = store.shelf(&keys.edge);
-                shelf.used();
-                let frames = shelf.frames(run::EDGE).map_err(|e| CutoutFault::Disk(e.to_string()))?;
-                // The start itself lies with the way forward, and what was made before a correction is not part of it.
-                made.extend(frames.into_iter().filter(|frame| plan.keys(*frame) == Some(keys)));
-            }
+            self.store.shelf(&keys.edge).used();
         }
-        Ok(Known { plan: Arc::new(plan), made, fault: None, crashes: 0, frozen: BTreeSet::new() })
+        Ok(Known { plan: Arc::new(plan), mark, made, fault: None, crashes: 0, frozen: BTreeSet::new() })
     }
 }
 
@@ -130,8 +128,8 @@ impl CutoutLink {
             state: Mutex::default(),
             changed: Condvar::new(),
             listeners: Mutex::default(),
-            store: FrameStore::new(setup.folder.join("frames"), Some(setup.most_bytes)),
-            frozen: FrameStore::new(setup.folder.join("frozen"), None),
+            store: FrameStore::new(setup.folder.join(FRAMES), Some(setup.most_bytes)),
+            frozen: FrameStore::new(setup.folder.join(FROZEN), None),
             setup,
         });
         let own = shared.clone();
@@ -176,6 +174,11 @@ impl CutoutLink {
     /// The frames of the film that are made, of those it needs: the first and the last of each stretch.
     pub fn made(&self, item: ItemId) -> Vec<[i64; 2]> {
         self.shared.lock().made(item)
+    }
+
+    /// Goes up each time a frame is made.
+    pub fn count(&self) -> u64 {
+        self.shared.lock().count
     }
 
     /// Something is being made.
@@ -355,7 +358,7 @@ fn keep(shared: &Arc<Shared>) {
                 Some(said) => hear(&own, said),
                 None => own.wake(),
             };
-            match Helper::start(&shared.setup, "frames", heard) {
+            match Helper::start(&shared.setup, FRAMES, heard) {
                 Ok(new) => helper = Some(new),
                 Err(why) => {
                     shared.lock().failed(job.id, CutoutFault::Runtime(why));
@@ -386,6 +389,7 @@ fn broken(order: &Order, why: CutoutFault) -> Known {
     let plan = Plan::nowhere(order);
     Known {
         plan: Arc::new(plan),
+        mark: Marked::default(),
         made: BTreeSet::new(),
         fault: Some((why, Instant::now())),
         crashes: 0,
@@ -569,6 +573,7 @@ fn hear(shared: &Shared, said: Said) {
             doing.stage = Stage::Making;
             known.made.insert(frame);
             known.crashes = 0;
+            state.count += 1;
         }
         Said::Done { job } => {
             let Some((doing, known)) = state.doing(job) else { return };

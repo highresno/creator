@@ -9,5 +9,5 @@
 mod key;
 mod shelf;
 
-pub use key::{FileMark, KeyMaker};
+pub use key::{FileMark, KeyMaker, look_of};
 pub use shelf::{FrameStore, Shelf};

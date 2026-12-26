@@ -41,19 +41,22 @@ pub(crate) fn order_of(project: &Project, layer: &Layer, item: &Item) -> Option<
 
 /// Those in the comp he works in first.
 pub(crate) fn wants(project: &Project, at: Option<(CompId, Frame)>) -> Vec<Want> {
-    let mut out = Vec::new();
-    for comp in project.comps() {
-        let items = comp.masks().flat_map(|m| m.items.all()).map(|(_, item)| item);
-        for item in items.filter(|i| i.kind.as_str() == CUTOUT && i.enabled) {
-            let Some(layer) = film_of(project, comp, item) else { continue };
-            let (Some(order), Some(used)) = (order_of(project, layer, item), project.film_use(comp, layer, at)) else {
-                continue;
-            };
-            let (frames, near) = (used.frames, used.near);
-            let frozen = matches!(item.params.get("frozen").map(|p| &p.base), Some(Value::Bool(true)));
-            out.push(Want { item: item.id, order, frames, near, frozen });
-        }
-    }
+    let mut out: Vec<_> = all(project, at).filter(|(item, _)| item.enabled).map(|(_, want)| want).collect();
     out.sort_by_key(|want| want.near.is_none());
     out
+}
+
+/// Also those that are turned off.
+pub(crate) fn all(project: &Project, at: Option<(CompId, Frame)>) -> impl Iterator<Item = (&Item, Want)> {
+    let items = project.comps().flat_map(|comp| {
+        let items = comp.masks().flat_map(|m| m.items.all()).map(|(_, item)| item);
+        items.map(move |item| (comp, item))
+    });
+    items.filter(|(_, item)| item.kind.as_str() == CUTOUT).filter_map(move |(comp, item)| {
+        let layer = film_of(project, comp, item)?;
+        let (order, used) = (order_of(project, layer, item)?, project.film_use(comp, layer, at)?);
+        let (frames, near) = (used.frames, used.near);
+        let frozen = matches!(item.params.get("frozen").map(|p| &p.base), Some(Value::Bool(true)));
+        Some((item, Want { item: item.id, order, frames, near, frozen }))
+    })
 }

@@ -11,8 +11,11 @@ workspace = true
 [dependencies]
 app_project.workspace = true
 app_time.workspace = true
+log.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# Only the box itself: what is put in it is packed already, or small.
+zip = { version = "9", default-features = false }
 
 [dev-dependencies]
 tempfile = "3"

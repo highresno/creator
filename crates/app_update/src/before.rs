@@ -50,7 +50,12 @@ pub(crate) fn copy(folder: &Path) -> io::Result<PathBuf> {
     let inside: Vec<PathBuf> = copies.folders.iter().flat_map(|f| files_in(f)).collect();
     for (n, from) in files.into_iter().chain(inside).enumerate() {
         let name = format!("{n}-{}", from.file_name().unwrap_or_default().to_string_lossy());
-        fs::copy(&from, to.join(&name))?;
+        // Of a project only the text, without what goes along with it: also the version before knows how to read that.
+        if from.extension().is_some_and(|e| e == app_format::EXTENSION) {
+            fs::write(to.join(&name), app_format::bytes_of(&from)?)?;
+        } else {
+            fs::copy(&from, to.join(&name))?;
+        }
         copies.files.push(Copied { from, name });
     }
     fs::write(to.join(LIST), serde_json::to_string_pretty(&copies)?)?;

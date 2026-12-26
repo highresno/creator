@@ -16,7 +16,8 @@ const FOLDER: &str = "updates";
 const UP: &str = "is_up";
 /// A new version has this long to come up. A slow disk and a virus scanner may both be busy with it.
 const TIME_TO_COME_UP: Duration = Duration::from_secs(45);
-const TIME_TO_CLOSE: Duration = Duration::from_secs(60);
+/// The old one writes his work down first, which may be much, on a disk that is slow.
+const TIME_TO_CLOSE: Duration = Duration::from_secs(180);
 const LOOK: Duration = Duration::from_millis(100);
 
 pub(crate) fn folder_of(program: &Path) -> PathBuf {

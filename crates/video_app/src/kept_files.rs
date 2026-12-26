@@ -46,12 +46,15 @@ pub fn set_aside(folder: &Path, file: &Path) {
     }
 }
 
-/// A copy of the file before it is written over, among the others of the same project. A full disk here must never stop
+/// A copy of the project in the file before it is written over, without what goes along with it, among the others of the same project. A full disk here must never stop
 /// his file from being written, so the copy is then beside the file, and at worst there is none.
 pub fn keep_earlier(folder: &Path, file: &Path) {
+    if !file.exists() {
+        return;
+    }
     let folder = folder.join(own_name(file));
     let copy = |to: &Path| {
-        fs::copy(file, to).inspect_err(|_| {
+        app_format::bytes_of(file).and_then(|bytes| fs::write(to, bytes)).inspect_err(|_| {
             // Half a copy only takes room.
             _ = fs::remove_file(to);
         })

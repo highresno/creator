@@ -10,6 +10,8 @@ mod edges;
 mod fault;
 mod fetch;
 mod film;
+mod films;
+mod finished;
 mod helper;
 mod link;
 mod matte;
@@ -23,6 +25,7 @@ mod state;
 mod wants;
 
 pub use fault::CutoutFault;
+pub use finished::{Finished, Going, TakeIn};
 pub use helper::help;
 pub use link::{CutoutLink, CutoutSetup, CutoutState, Stage};
 pub use matte::{MatteLink, MatteMaker};
