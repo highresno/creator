@@ -983,6 +983,7 @@ param.matte_feather = Feather
 param.matte_from = Use
 param.matte_hair = Hair
 param.matte_size = Size
+param.matte_steady = Steady
 param.range_between = Interpolation
 param.range_first = First frame
 param.range_last = Last frame

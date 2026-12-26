@@ -350,6 +350,7 @@ pub static EFFECTS: &[ItemSpec] = &[
             percent("matte_contrast", 0.0, 0.0, 100.0),
             pixels("matte_size", 0.0).range(-100.0, 100.0).feel(0.1, 1.0, 1),
             pixels("matte_feather", 0.0).range(0.0, 100.0).feel(0.1, 1.0, 1),
+            percent("matte_steady", 0.0, 0.0, 100.0),
             percent("matte_edge_color", 0.0, 0.0, 100.0).when(BY_ALPHA),
             ParamSpec::choice("key_view", &["result", "matte"], "result"),
         ],

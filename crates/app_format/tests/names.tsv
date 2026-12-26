@@ -2336,3 +2336,4 @@ effect.clean_matte.matte_from=alpha
 effect.clean_matte.matte_from=brightness
 effect.clean_matte.matte_hair
 effect.clean_matte.matte_size
+effect.clean_matte.matte_steady

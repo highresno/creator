@@ -1,7 +1,7 @@
 //! The effects of a layer, one after the other, each inside its mask.
 
 use crate::compose::Stage;
-use crate::effects::{self, Setting};
+use crate::effects::{self, Setting, Sight};
 use crate::paintings::is_paint;
 use crate::passes::{Onto, shader};
 use crate::picture::Picture;
@@ -84,9 +84,7 @@ impl Stage<'_> {
             } else if item.kind.as_str() == DENOISE {
                 self.denoise(layer, item, moment, &picture)
             } else if item.kind.as_str() == CLEAN_MATTE {
-                let around = Around { seen, ..around };
-                let whole = self.effects(layer, moment, start.clone(), around, Part::Whole(item.id));
-                effects::clean_matte(self.passes, self.eval, item, (&picture, &whole), setting)
+                self.clean_matte(layer, item, (&start, &picture), Around { seen, ..around }, setting)
             } else {
                 effects::draw(self.passes, self.eval, item, &picture, setting)
             };
@@ -101,6 +99,38 @@ impl Stage<'_> {
             picture = effects::mixed(self.passes, self.eval, item, all, setting);
         }
         picture
+    }
+
+    /// `start` = the layer before all effects, `picture` = before this one.
+    fn clean_matte(
+        &mut self,
+        layer: &Layer,
+        item: &Item,
+        (start, picture): (&Picture, &Picture),
+        around: Around,
+        setting: Setting,
+    ) -> Option<Picture> {
+        let Setting { moment, on_adjustment, .. } = setting;
+        let whole = self.effects(layer, moment, start.clone(), around, Part::Whole(item.id));
+        let now = Sight { picture: picture.clone(), whole };
+        let mut others = Vec::new();
+        // What lies below an adjustment layer is only there now.
+        let frames = effects::frames_around(self.passes, self.eval, item, picture, setting);
+        for by in frames.into_iter().filter(|_| !on_adjustment) {
+            let then = Moment { frame: moment.frame + by, ..moment };
+            if !layer.span.holds(then.frame) {
+                continue;
+            }
+            let Some((start, area)) = self.plain(layer, then, start.detail) else { continue };
+            // Where it lies then, unless it is looked at by itself.
+            let is_in_comp = around.to_comp == self.eval.layer_matrix(layer.id, moment);
+            let to_comp = if is_in_comp { self.eval.layer_matrix(layer.id, then) } else { around.to_comp };
+            let around = Around { area, to_comp, ..around };
+            let mut part = |part| self.effects(layer, then, start.clone(), around, part);
+            let (picture, whole) = (part(Part::Before(item.id)), part(Part::Whole(item.id)));
+            others.push(Sight { picture, whole });
+        }
+        effects::clean_matte(self.passes, self.eval, item, (&now, &others), setting)
     }
 
     /// The effects with what is looked at after each of them. A blur at the end needs more than what is in the comp.

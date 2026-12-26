@@ -264,8 +264,12 @@ impl Cleaner<'_> {
     }
 
     fn apart(&mut self, film: &Texture) -> Apart {
-        let size = film.size();
-        let texture = self.plain(pass!("apart"), &[], &[film], size);
+        let texture = self.plain(pass!("apart"), &[], &[film], film.size());
+        self.with_small(texture)
+    }
+
+    fn with_small(&mut self, texture: Arc<Texture>) -> Apart {
+        let size = texture.size();
         let mut small = vec![self.plain(pass!("smaller"), &[[1.0, 0.0, 0.0, 0.0]], &[&texture], size)];
         while small.len() <= MOST_HALVINGS
             && let Some(last) = small.last().cloned()
@@ -338,6 +342,14 @@ impl Cleaner<'_> {
         }
         clean
     }
+}
+
+/// Where each square of a picture lies in another one of the same size, in texels, and the side of the squares. How
+/// bright they are, as he sees it, is in their red.
+pub(crate) fn motion(passes: &mut Passes, own: &Arc<Texture>, other: &Arc<Texture>) -> (Arc<Texture>, f64) {
+    let mut cleaner = Cleaner { passes, rows: Vec::new() };
+    let [own, other] = [own, other].map(|picture| cleaner.with_small(picture.clone()));
+    cleaner.motion(&own, &other)
 }
 
 /// The squares of a frame that its noise is measured in, and the same places in the next one, wherever they have moved
