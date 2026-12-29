@@ -224,12 +224,12 @@ command.view.zoom_400	5	not_verified	video_app/tests/window/viewer.rs::the_keys_
 command.view.zoom_50	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
 command.view.zoom_800	5	not_verified	video_app/tests/window/viewer.rs::the_keys_for_zoom_and_f_show_as_much_as_they_say
 command.layer.new_vector	7	not_verified	video_app/tests/window/fields.rs::new_layers_get_their_kind_and_the_lowest_free_number_and_all_are_picked_at_once
-command.mask.brush	7	not_verified	app_commands/tests/masks.rs::the_brush_opens_an_empty_mask
+command.mask.brush	7	not_verified	app_commands/tests/masks.rs::a_new_brush_is_one_more_part_of_the_open_mask
 command.mask.follow	7	not_verified	app_commands/tests/masks.rs::a_mask_let_go_of_stays_where_it_is
 command.mask.gradient	7	not_verified	app_commands/tests/masks.rs::a_gradient_goes_in_the_open_mask_or_a_new_one
 command.mask.layer	7	not_verified	app_commands/tests/masks.rs::a_gradient_goes_in_the_open_mask_or_a_new_one
 command.mask.link	7	not_verified	app_commands/tests/masks.rs::layers_share_a_mask_and_one_can_get_its_own
-command.mask.new	7	not_verified	app_commands/tests/masks.rs::every_picked_layer_gets_a_mask_around_itself
+command.mask.new	7	not_verified	app_commands/tests/masks.rs::every_picked_layer_gets_an_empty_mask_of_its_own
 command.mask.purge	7	not_verified	app_commands/tests/masks.rs::unused_masks_are_cleaned_away
 command.shape.close	7	not_verified	app_commands/tests/shapes.rs::forms_become_paths_that_look_the_same_and_can_be_opened_and_turned_around
 command.shape.delete	7	not_verified	app_commands/tests/shapes.rs::the_order_goes_one_step_at_a_time_and_a_deleted_one_leaves_the_next_picked

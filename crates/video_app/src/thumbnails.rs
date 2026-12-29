@@ -1,7 +1,7 @@
 //! Keeps the small pictures of the layers, comps and assets that are on screen up to date.
 
 use app_commands::App;
-use app_project::{CompId, Layer, LayerId, LayerKind, MediaItem, Project};
+use app_project::{CompId, Layer, LayerId, LayerKind, MaskId, MediaItem, Project};
 use app_render::{Engine, FinishedSmall, Small, SmallJob, SmallPicture, Sources};
 use app_text::Fonts;
 use app_time::Frame;
@@ -14,6 +14,8 @@ use std::time::{Duration, Instant};
 const SIDE: u32 = 128;
 /// Comps are shown larger, in the media.
 const COMP_SIDE: u32 = 512;
+/// Of a mask. Not more than twice what is shown, or a thin stroke comes out as dots.
+const MASK_SIDE: u32 = 36;
 /// While he changes something they follow a few times in a second, not in every frame.
 const REST: Duration = Duration::from_millis(250);
 
@@ -36,6 +38,7 @@ enum What {
     Tones(LayerId),
     Close(LayerId, Frame),
     Comp(CompId),
+    Mask(MaskId),
 }
 
 fn what(of: Small) -> What {
@@ -44,13 +47,14 @@ fn what(of: Small) -> What {
         Small::Whole(layer, _) => What::Tones(layer),
         Small::Close(layer, frame, _) => What::Close(layer, frame),
         Small::Comp(comp, _) => What::Comp(comp),
+        Small::Mask(mask, _) => What::Mask(mask),
     }
 }
 
 /// What a small picture was made from.
 struct Known {
     of: Small,
-    /// `None` for a comp.
+    /// `None` for a comp and a mask: anything in the project may count for them.
     layer: Option<Arc<Layer>>,
     media: Option<Arc<MediaItem>>,
     /// Of the project, when anything else in it may count: for a comp, and for values that follow others.
@@ -70,6 +74,7 @@ impl Known {
         let layer = match of {
             Small::Layer(id) | Small::Whole(id, _) | Small::Close(id, ..) => Some(project.layer(id)?.clone()),
             Small::Comp(comp, _) => project.comp(comp).map(|_| None)?,
+            Small::Mask(mask, _) => project.mask(mask).map(|_| None)?,
         };
         let kind = layer.as_ref().map(|l| &l.kind);
         let is_comp = kind.is_none_or(|k| matches!(k, LayerKind::Comp { .. }));
@@ -134,11 +139,13 @@ impl Thumbnails {
         }
         let project = Arc::clone(desk.app.store.project());
         desk.thumbs.keep(|id| project.layer(id).is_some(), |id| project.comp(id).is_some());
+        desk.thumbs.keep_masks(|id| project.mask(id).is_some());
         let close = desk.thumbs.take_wanted_close();
         self.known.retain(|what, _| match what {
             What::Layer(id) | What::Tones(id) => project.layer(*id).is_some(),
             What::Close(id, frame) => close.contains_key(&(*id, *frame)),
             What::Comp(id) => project.comp(*id).is_some(),
+            What::Mask(id) => project.mask(*id).is_some(),
         });
         let mut now = BTreeMap::new();
         let [pictures, tones] = desk.thumbs.take_wanted();
@@ -146,7 +153,8 @@ impl Thumbnails {
         let comps = desk.thumbs.take_wanted_comps().into_iter().map(|(id, frame)| Small::Comp(id, frame));
         let whole = tones.into_iter().map(|id| Small::Whole(id, frame));
         let near = close.iter().map(|((id, frame), wish)| Small::Close(*id, *frame, wish.area));
-        for of in pictures.into_iter().map(Small::Layer).chain(whole).chain(comps).chain(near) {
+        let masks = desk.thumbs.take_wanted_masks().into_iter().map(|id| Small::Mask(id, frame));
+        for of in pictures.into_iter().map(Small::Layer).chain(whole).chain(comps).chain(near).chain(masks) {
             let Some(new) = Known::new(&desk.app, of, arrived) else { continue };
             if !self.known.get(&what(of)).is_some_and(|k| k.is_same(&new)) {
                 now.insert(what(of), new);
@@ -167,7 +175,11 @@ impl Thumbnails {
         if !is_first && rested < REST {
             return ctx.request_repaint_after(REST - rested);
         }
-        let side = |of| if matches!(of, Small::Comp(..)) { COMP_SIDE } else { SIDE };
+        let side = |of| match of {
+            Small::Comp(..) => COMP_SIDE,
+            Small::Mask(..) => MASK_SIDE,
+            _ => SIDE,
+        };
         let wanted: Vec<_> = now.values().map(|k| (k.of, side(k.of))).collect();
         (self.under_way, self.asset, self.asked) = (wanted.len(), None, Some(Instant::now()));
         self.known.extend(now);
@@ -227,6 +239,7 @@ impl Thumbnails {
                 desk.thumbs.put_close(layer, frame, close);
             }
             Small::Comp(comp, _) => _ = picture.map(|p| desk.thumbs.put_comp(comp, thumb(p))),
+            Small::Mask(mask, _) => _ = picture.map(|p| desk.thumbs.put_mask(mask, thumb(p))),
         }
         ctx.request_repaint();
     }

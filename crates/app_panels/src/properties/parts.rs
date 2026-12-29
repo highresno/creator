@@ -2,6 +2,7 @@
 //! drawn. Dragging a row changes the order.
 
 use super::{Properties, Section, Shown, mask};
+use app_commands::DrawnKind;
 use app_project::{Address, Family, Item, ItemId, Layer, Thing, Value};
 use app_ui_kit::buttons::{Button, tip};
 use app_ui_kit::icons::{icon, of_command, of_item, of_layer};
@@ -9,15 +10,29 @@ use app_ui_kit::menu::{self, Row};
 use app_ui_kit::paint::{bottom_line, solo_frame, text, width};
 use app_ui_kit::reorder::{self, Along};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Desk, Id, Rect, Response, Sense, Ui, keys, rename, scroll, vec2};
+use app_ui_kit::{Align2, Desk, Id, Rect, Response, Sense, Ui, fields, keys, rename, scroll, vec2};
 
 const FAMILIES: [Family; 3] = [Family::Shape, Family::Animator, Family::Effect];
 
 /// How a row looks.
 struct Look<'a> {
     icon: &'a str,
-    on: bool,
+    lit: Lit,
     off: bool,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Lit {
+    No,
+    /// Something in the row is picked, not the row itself.
+    Ground,
+    All,
+}
+
+impl Lit {
+    fn of(on: bool) -> Self {
+        if on { Self::All } else { Self::No }
+    }
 }
 
 impl Properties {
@@ -59,14 +74,14 @@ impl Properties {
             Section::Exposed => of_command("value.expose"),
         };
         let on = shown.contains(&Shown::Layer(section));
-        let color = ground(ui, rect, &response, &Look { icon: &icon, on, off: false });
+        let color = ground(ui, rect, &response, &Look { icon: &icon, lit: Lit::of(on), off: false });
         let words = rect.with_min_x(rect.left() + NAME);
         text(ui.painter(), words.left_center(), Align2::LEFT_CENTER, section.name(&layer.kind), Type::Label, color);
         if !response.clicked() {
             return;
         }
         if !keys::adds_to_pick(ui.ctx()) {
-            desk.app.session.parts.clear();
+            desk.app.pick_effects([]);
             self.shown = vec![section];
         } else if on && shown.len() > 1 {
             self.shown.retain(|s| *s != section);
@@ -113,7 +128,10 @@ impl Properties {
         let response = ui.interact(rect, id, Sense::click_and_drag());
         let sign = of_item(desk.app.store.project(), family, item);
         let on = desk.app.session.parts.contains(&item.id);
-        let color = ground(ui, rect, &response, &Look { icon: &sign, on, off: !item.enabled });
+        // The picture of its mask is lit instead when that is what he works on.
+        let is_beside = on && item.kind.as_str() != DrawnKind::Mask.effect() && desk.app.is_at_mask(item.id);
+        let look = if is_beside { Lit::Ground } else { Lit::of(on) };
+        let color = ground(ui, rect, &response, &Look { icon: &sign, lit: look, off: !item.enabled });
         if desk.app.session.solo_parts.contains(&item.id) {
             solo_frame(ui.painter(), rect);
         }
@@ -134,6 +152,10 @@ impl Properties {
         let lock = Rect::from_center_size(rect.right_center() - vec2(36.0, 0.0), vec2(20.0, 20.0));
         if family == Family::Effect && crate::cutouts::padlock(ui, desk, item.id, lock) {
             right = lock.left();
+        }
+        // It stands where a cutout has its padlock.
+        if family == Family::Effect && fields::mask_slot(ui, desk, item.id, lock.expand(2.0)) {
+            right = lock.left() - tokens::SPACE_1;
         }
         if let Some(mix) = mix(desk, item).filter(|m| *m < 100.0) {
             let words = format!("{mix:.0}%");
@@ -176,11 +198,13 @@ impl Properties {
             return desk.app.pick_shape(holder, id, keys::adds_to_pick(ui.ctx()));
         }
         let same = desk.app.same_part(id);
-        let parts = &mut desk.app.session.parts;
         if !keys::adds_to_pick(ui.ctx()) {
             self.shown.clear();
-            *parts = same.into_iter().collect();
-        } else if parts.contains(&id) {
+            return desk.app.pick_effects(same);
+        }
+        desk.app.session.at_mask.retain(|p| !same.contains(p));
+        let parts = &mut desk.app.session.parts;
+        if parts.contains(&id) {
             parts.retain(|p| !same.contains(p));
         } else {
             parts.extend(same);
@@ -198,8 +222,10 @@ pub(super) fn row(list: Rect, top: f32) -> Rect {
 /// The ground and the icon of a row. Gives the colour of its name.
 fn ground(ui: &Ui, rect: Rect, response: &Response, look: &Look<'_>) -> app_ui_kit::Color32 {
     let painter = ui.painter();
-    let (ground, sign, color) = match (look.on, response.hovered()) {
-        (true, _) => (Some(tokens::faded(tokens::accent(), tokens::TINT)), tokens::accent(), tokens::accent()),
+    let tint = || Some(tokens::faded(tokens::accent(), tokens::TINT));
+    let (ground, sign, color) = match (look.lit, response.hovered()) {
+        (Lit::All, _) => (tint(), tokens::accent(), tokens::accent()),
+        (Lit::Ground, _) => (tint(), tokens::TEXT_MUTED, tokens::TEXT),
         (_, true) => (Some(tokens::surface_raised()), tokens::TEXT, tokens::TEXT),
         _ => (None, tokens::TEXT_MUTED, tokens::TEXT),
     };

@@ -1,5 +1,6 @@
 //! Where a new drawing lands. The picked layer decides (Magnus 2026-12-22): in a vector layer or an open mask it is one
-//! more shape, on any other layer that has a picture it is a new mask, and with nothing picked a new vector layer.
+//! more shape, on any other layer that has a picture it is a new mask, of the picked effect if there is one, and with
+//! nothing picked a new vector layer.
 
 use super::Middle;
 use super::kinds::{DrawnKind, add_drawn_on};
@@ -71,8 +72,7 @@ impl App {
             self.pick_new([layer]);
         }
         if let Some(effect) = landed.effect {
-            self.session.parts.clear();
-            self.session.parts.insert(effect);
+            self.pick_effects([effect]);
         }
         // What he sees as one thing is picked as one.
         let project = self.store.project();
@@ -112,8 +112,7 @@ pub(crate) struct Drawing {
 
 impl App {
     pub(crate) fn drawing_on(&self, target: Target) -> Drawing {
-        let empty_effect =
-            if let Target::NewMask(layer) = target { self.empty_effect(DrawnKind::Mask, layer) } else { None };
+        let empty_effect = if let Target::NewMask(layer) = target { self.unmasked_effect(layer) } else { None };
         let middle = if let Target::In(holder) = target { Middle::of(self, holder) } else { None };
         let begins = if let Target::In(holder) = target { first_frame_of(self, holder) } else { None };
         Drawing { target, place: self.drawn_layer_place(), empty_effect, middle, begins }

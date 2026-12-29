@@ -58,6 +58,8 @@ pub struct Session {
     /// Picked shapes, animators, effects and nodes. May hold parts of layers that are not picked; ask
     /// [`App::target_parts`].
     pub parts: BTreeSet<ItemId>,
+    /// Picked effects whose mask he works on, not their own values. Ask [`App::is_at_mask`].
+    pub at_mask: BTreeSet<ItemId>,
     /// Effects that are looked at alone: the others on their layers do nothing for as long as he looks. The film is
     /// not changed by it. Ask [`App::solo_parts`].
     pub solo_parts: BTreeSet<ItemId>,
@@ -681,7 +683,7 @@ impl App {
     pub fn pick(&mut self, layers: impl IntoIterator<Item = LayerId>) {
         self.session.picked = layers.into_iter().collect();
         self.session.active = self.session.picked.last().copied();
-        self.session.parts.clear();
+        self.pick_effects([]);
         self.session.view.picked_guide = None;
         self.session.points.clear();
         self.session.keys.clear();

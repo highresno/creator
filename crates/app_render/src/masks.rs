@@ -149,7 +149,7 @@ impl Stage<'_> {
         let scale = place.determinant().abs().sqrt().max(1e-6);
         let vector = vector_picture(self.eval, Thing::Mask(mask.id), moment, 0.1 / scale);
         let items = mask.items.of(Family::Shape).iter().filter(|i| i.enabled);
-        let parts: Vec<_> = items.filter_map(|item| self.part(item, moment, &vector, scale)).collect();
+        let parts: Vec<_> = items.filter_map(|item| self.part(item, moment, &vector, (scale, mask.paints))).collect();
         // One that takes away has something to take from. A painting begins with nothing.
         let is_full = !mask.paints && matches!(parts.first()?.combine, Combine::Subtract | Combine::Intersect);
         let texture = self.passes.room(size);
@@ -163,7 +163,13 @@ impl Stage<'_> {
     }
 
     /// `None` = nothing in it yet.
-    fn part<'s>(&mut self, item: &Item, moment: Moment, vector: &'s VectorPicture, scale: f64) -> Option<Part<'s>>
+    fn part<'s>(
+        &mut self,
+        item: &Item,
+        moment: Moment,
+        vector: &'s VectorPicture,
+        (scale, in_color): (f64, bool),
+    ) -> Option<Part<'s>>
     where
         Self: 's,
     {
@@ -184,8 +190,13 @@ impl Stage<'_> {
                     return None;
                 }
                 // A frame without a stroke covers nothing.
-                let drawing = self.drawing(owner, moment).unwrap_or_default();
                 let is_whole = item.kind.as_str() == FIXES;
+                let drawing = if is_whole || in_color {
+                    self.drawing(owner, moment)
+                } else {
+                    self.drawing_in_mask(owner, moment)
+                };
+                let drawing = drawing.unwrap_or_default();
                 let part = if is_whole { 0.0..1.0 } else { self.painted_part(owner, moment) };
                 let own = placed(&values);
                 Source::Strokes(self.strokes(&drawing, part, scale * own.determinant().abs().sqrt()), own)

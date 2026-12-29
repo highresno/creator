@@ -272,6 +272,22 @@ fn a_frame_without_a_stroke_covers_nothing_but_a_mask_never_painted_is_no_limit(
 }
 
 #[test]
+fn before_its_first_drawing_a_mask_shows_that_one() {
+    let mut scene = Scene::new();
+    let layer = scene.solid([1.0; 4]);
+    let (mask, _) = scene.mask_on(layer, None);
+    let part = Thing::Item(scene.edit(|e| e.add_item(mask, Family::Shape, "strokes")));
+    let points = vec![[0.0, 0.0, 1.0], [10.0, 0.0, 1.0]];
+    let stroke = BrushStroke { erase: false, size: 8.0, hardness: 1.0, opacity: 1.0, flow: 1.0, color: RED, points };
+    let at = app_project::Address::new(part, "drawing");
+    let (now, start) = (app_time::Frame(5), app_time::Frame(0));
+    scene.edit(|e| app_paint::paint(e, &at, now, start, stroke, true));
+    let first = sum(&scene.light_of(5.0));
+    assert!(first > 10.0);
+    assert!((sum(&scene.light_of(0.0)) - first).abs() < 1e-3);
+}
+
+#[test]
 fn one_that_is_grown_or_shrunk_without_end_is_full_or_empty() {
     let (mut scene, _, [_, user, shape]) = masked();
     let began = std::time::Instant::now();

@@ -1,7 +1,7 @@
 //! Every icon by code name, from `icons.txt`. A command has the icon with its own id.
 
 use crate::tokens;
-use app_project::{Family, Item, LayerKind, Project, Value};
+use app_project::{Family, Item, LayerKind, Name, Project, Value};
 use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke};
 use kurbo::{Affine, BezPath, PathEl};
 use std::collections::BTreeMap;
@@ -74,7 +74,10 @@ pub fn of_item(project: &Project, family: Family, item: &Item) -> String {
         ("gradient", _) if family == Family::Shape => of_command("mask.gradient"),
         ("cutout", _) if family == Family::Shape => of_command("tool.cutout"),
         ("spot", _) if family == Family::Shape => of_command("trace.spot"),
-        ("strokes", _) if family == Family::Shape => of_command("paint.brush"),
+        ("strokes", _) if family == Family::Shape => {
+            let is_eraser = matches!(&item.name, Some(Name::Numbered { kind, .. }) if &**kind == "eraser");
+            of_command(if is_eraser { "paint.eraser" } else { "paint.brush" })
+        }
         (kind, _) => of_part(family, kind),
     }
 }

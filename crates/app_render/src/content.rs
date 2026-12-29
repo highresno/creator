@@ -7,11 +7,11 @@ use crate::passes::to_light;
 use crate::picture::Picture;
 use app_geom::Mat3;
 use app_geom::draw::Drawn;
-use app_paint::{PaintedStroke, around, drawing_at, painted};
+use app_paint::{PaintedStroke, around, drawing_at, drawing_in_mask, painted};
 use app_path::vector_picture;
 use app_project::content::Drawing;
 use app_project::schema::GRAPH_EFFECT;
-use app_project::{Address, Comp, Layer, LayerKind, MediaItem, Moment, Thing, Value};
+use app_project::{Address, Comp, Layer, LayerKind, MediaItem, Moment, Prop, Thing, Value};
 use app_text::text_picture;
 use app_time::Frame;
 use kurbo::{Affine, Rect};
@@ -141,11 +141,25 @@ impl Stage<'_> {
         }
     }
 
-    /// The drawing that shows, in a part of a painting or of a mask. `None` = nothing is painted.
+    /// The drawing that shows, in a part of a painting, or what is put right in a mask. `None` = nothing is painted.
     pub(crate) fn drawing(&self, owner: Thing, moment: Moment) -> Option<Arc<Drawing>> {
+        self.drawing_by(drawing_at, owner, moment)
+    }
+
+    /// The same in the painted part of a mask.
+    pub(crate) fn drawing_in_mask(&self, owner: Thing, moment: Moment) -> Option<Arc<Drawing>> {
+        self.drawing_by(drawing_in_mask, owner, moment)
+    }
+
+    fn drawing_by(
+        &self,
+        find: fn(&Prop, Frame) -> Option<Arc<Drawing>>,
+        owner: Thing,
+        moment: Moment,
+    ) -> Option<Arc<Drawing>> {
         let at = Address::new(owner, "drawing");
         let frame = self.eval.own_frame(owner, moment)?;
-        let drawing = drawing_at(self.eval.project().prop(&at)?, Frame((frame + 1e-6).floor() as i64))?;
+        let drawing = find(self.eval.project().prop(&at)?, Frame((frame + 1e-6).floor() as i64))?;
         (!drawing.strokes.is_empty()).then_some(drawing)
     }
 

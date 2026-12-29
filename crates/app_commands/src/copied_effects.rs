@@ -82,7 +82,7 @@ impl App {
         for (layer, effects) in &new {
             effects.iter().for_each(|item| self.open_group(*layer, RowGroup::Part(*item), false));
         }
-        self.session.parts = new.into_iter().flat_map(|(_, effects)| effects).collect();
+        self.pick_effects(new.into_iter().flat_map(|(_, effects)| effects));
     }
 }
 

@@ -2,7 +2,7 @@
 
 #![cfg(test)]
 
-use app_commands::{App, Registry, ViewTool};
+use app_commands::{App, HeldKeys, Pointer, Pressed, Registry, ViewTool};
 use app_project::{Address, Family, ItemId, LayerId, MaskId, Thing, Value};
 use app_time::Frame;
 
@@ -31,6 +31,17 @@ fn move_to(app: &mut App, layer: LayerId, to: [f64; 2]) {
     app.store.edit("move", app.place(), |e| e.change_value(&at, Frame(0), &Value::Pair(to), false)).unwrap();
 }
 
+/// A mask on the open layer with a rectangle in it.
+fn boxed(commands: &[&str]) -> App {
+    let mut app = app(commands);
+    app.session.view_tool = ViewTool::Rectangle;
+    let at = |at| Pointer { at, pixel: 1.0, pressure: 1.0, held: HeldKeys::default() };
+    let Pressed::Drag(mut drag) = app.tool_press(at([100.0, 100.0]), None).unwrap() else { panic!("no drag") };
+    drag.moved(&mut app, at([400.0, 300.0])).unwrap();
+    drag.end(&mut app).unwrap();
+    app
+}
+
 /// Around the first shape of the open mask, in the comp.
 fn corners(app: &App) -> Vec<[i64; 2]> {
     let shapes = app.tool_shapes(app.holder().unwrap());
@@ -38,19 +49,14 @@ fn corners(app: &App) -> Vec<[i64; 2]> {
 }
 
 #[test]
-fn every_picked_layer_gets_a_mask_around_itself() {
+fn every_picked_layer_gets_an_empty_mask_of_its_own() {
     let mut a = app(&["layer.new_solid", "layer.new_empty", "layer.new_solid", "layer.select_all", "mask.new"]);
     let all = layers(&a);
     let own: Vec<_> = all.iter().filter_map(|l| masks(&a, *l).first().and_then(|(_, m)| *m)).collect();
     assert_eq!(own.len(), 2, "an empty layer has nothing to cut");
     assert_ne!(own[0], own[1]);
-    assert_eq!(
-        a.session.parts.len(),
-        4,
-        "the new effects are picked, so what he draws next goes in the mask, and what is in them"
-    );
-    let size = a.comp().unwrap().size;
-    assert_eq!(corners(&a)[2], [i64::from(size[0]), i64::from(size[1])]);
+    assert_eq!(a.session.parts.len(), 2, "the new effects are picked, so what he draws next goes in the mask");
+    assert!(own.iter().all(|m| a.shape_items(Thing::Mask(*m)).is_empty()), "nothing is hidden before he draws");
     a.store.undo().unwrap();
     assert!(a.comp().unwrap().masks().next().is_none(), "one step");
 }
@@ -82,19 +88,45 @@ fn a_mask_effect_without_a_mask_is_filled_first() {
 }
 
 #[test]
-fn the_brush_opens_an_empty_mask() {
-    let mut a = app(&["layer.new_solid", "mask.brush"]);
-    assert_eq!(a.session.view_tool, ViewTool::Brush);
-    let mask = a.active_mask().unwrap();
-    assert!(a.shape_items(Thing::Mask(mask)).is_empty());
-    a.session.view_tool = ViewTool::Select;
+fn a_new_brush_is_one_more_part_of_the_open_mask() {
+    let mut a = app(&["layer.new_solid"]);
+    assert_eq!(Registry::default().why_not("mask.brush", &a).map(|why| why.0), Some("no_mask_open"));
+    run(&mut a, "mask.new");
+    let mask = Thing::Mask(a.active_mask().unwrap());
     run(&mut a, "mask.brush");
-    assert_eq!(a.active_mask(), Some(mask), "it paints on in the one that is open");
+    assert_eq!((a.session.view_tool, a.shape_items(mask).len()), (ViewTool::Brush, 1));
+    assert_eq!(a.picked_shapes(mask), [a.shape_items(mask)[0].id]);
+    run(&mut a, "mask.brush");
+    assert_eq!(a.shape_items(mask).len(), 1, "one that waits for its first stroke is used first");
+}
+
+#[test]
+fn an_effect_has_two_sides_its_values_and_its_mask() {
+    let mut a = app(&["layer.new_solid", "layer.new_solid", "layer.select_all", "effect.gaussian_blur"]);
+    let all = layers(&a);
+    let effects: Vec<_> = all.iter().map(|l| masks(&a, *l)[0].0).collect();
+    assert!(effects.iter().all(|e| !a.is_at_mask(*e)));
+    a.pick_masks_of(effects.clone());
+    assert!(!a.is_at_mask(effects[0]), "it has none yet");
+    a.give_new_drawn(&Address::new(Thing::Item(effects[0]), "mask")).unwrap();
+    assert!(effects.iter().all(|e| a.is_at_mask(*e)));
+    assert_ne!(masks(&a, all[0])[0].1, masks(&a, all[1])[0].1);
+    a.pick_effects(effects.clone());
+    assert!(!a.is_at_mask(effects[0]));
+    // What he picks in the mask is on that side.
+    let (step, mask) = ("t", masks(&a, all[0])[0].1.unwrap());
+    let add = |e: &mut app_project::Edit<'_>| e.add_item(Thing::Mask(mask), Family::Shape, "gradient");
+    let part = a.store.edit(step, a.place(), add).unwrap();
+    a.pick_shapes([part]);
+    assert!(a.is_at_mask(effects[0]) && !a.is_at_mask(effects[1]));
+    // The Mask effect has only the one.
+    run(&mut a, "mask.new");
+    assert!(a.session.parts.iter().all(|e| a.is_at_mask(*e)));
 }
 
 #[test]
 fn layers_share_a_mask_and_one_can_get_its_own() {
-    let mut a = app(&["layer.new_solid", "layer.new_solid", "layer.new_solid", "mask.new"]);
+    let mut a = app(&["layer.new_solid", "layer.new_solid", "layer.new_solid", "mask.gradient"]);
     let all = layers(&a);
     let first = a.active_mask().unwrap();
     a.pick([all[0], all[1]]);
@@ -109,12 +141,12 @@ fn layers_share_a_mask_and_one_can_get_its_own() {
     assert_eq!(a.shape_items(Thing::Mask(own)).len(), 1, "it looks like the one it had");
     a.give_new_drawn(&field).unwrap();
     let new = masks(&a, all[0])[0].1.unwrap();
-    assert!(new != own && a.shape_items(Thing::Mask(new)).len() == 1, "a new one is a box over all of it");
+    assert!(new != own && a.shape_items(Thing::Mask(new)).is_empty(), "a new one is empty");
 }
 
 #[test]
 fn a_mask_let_go_of_stays_where_it_is() {
-    let mut a = app(&["layer.new_solid", "mask.new"]);
+    let mut a = boxed(&["layer.new_solid"]);
     let layer = layers(&a)[0];
     let before = corners(&a);
     move_to(&mut a, layer, [300.0, 200.0]);
@@ -132,7 +164,7 @@ fn a_mask_let_go_of_stays_where_it_is() {
 
 #[test]
 fn a_mask_stays_when_the_layer_it_followed_is_deleted() {
-    let mut a = app(&["layer.new_solid", "layer.new_solid", "mask.new"]);
+    let mut a = boxed(&["layer.new_solid", "layer.new_solid"]);
     let [first, second] = layers(&a)[..] else { panic!() };
     let mask = a.active_mask().unwrap();
     a.pick([first]);
@@ -158,7 +190,10 @@ fn unused_masks_are_cleaned_away() {
 #[test]
 fn he_is_told_when_a_mask_can_only_see_half_of_a_clip_he_cut() {
     for (how, is_told) in [("add", false), ("subtract", false), ("intersect", true)] {
-        let mut a = app(&["layer.new_solid", "layer.new_solid", "mask.new", "mask.layer"]);
+        let mut a = app(&["layer.new_solid", "layer.new_solid", "mask.new"]);
+        let first = Thing::Mask(a.active_mask().unwrap());
+        a.store.edit("shape", a.place(), |e| e.add_item(first, Family::Shape, "outline")).unwrap();
+        run(&mut a, "mask.layer");
         let comp = a.comp().unwrap().clone();
         let mask = comp.masks().next().unwrap();
         let part = mask.items.of(Family::Shape).iter().find(|s| s.kind.as_str() == "matte").unwrap().id;

@@ -2,11 +2,11 @@
 //! effect that points at it, while how a mask cuts, and how a painting is laid on, belong to each of those effects.
 
 use crate::add_cmds::new_layer;
-use crate::drawing::{DrawnKind, add_drawn_on, use_drawn};
+use crate::drawing::{DrawnKind, STROKES, add_drawn_on, is_unpainted, use_drawn};
 use crate::needs::when;
 use crate::{ActsOn, App, Command, Need, Reason, ViewRequest, ViewTool};
 use app_geom::tenths;
-use app_path::{Form, NewShape, add_part, add_shape};
+use app_path::add_part;
 use app_project::{Address, Edit, EditError, Family, ItemId, LayerId, LayerKind, MaskId, Thing, Value};
 use app_time::Frame;
 use std::collections::BTreeSet;
@@ -19,15 +19,8 @@ pub fn commands() -> Vec<Command> {
             app.add_mask_part("mask.gradient", "gradient")
         }),
         Command::new("mask.layer", masked, ActsOn::AllSelected, |app| app.add_mask_part("mask.layer", "matte")),
-        Command::new("mask.brush", Need::Check(some_paintable), ActsOn::One("the brush paints in one mask"), |app| {
-            let Some(layer) = app.open_layer() else { return Ok(()) };
-            if app.active_mask().is_none() && app.empty_effect(DrawnKind::Mask, layer).is_none() {
-                let made =
-                    app.store.edit("mask.brush", app.place(), |e| add_drawn_on(e, DrawnKind::Mask, layer, None))?;
-                app.show_effects([made.1]);
-            }
-            app.session.view_tool = ViewTool::Brush;
-            Ok(())
+        Command::new("mask.brush", Need::Check(some_open_mask), ActsOn::One("the brush paints in one mask"), |app| {
+            app.new_brush_in_mask()
         }),
         Command::new(
             "paint.new",
@@ -56,9 +49,12 @@ pub fn commands() -> Vec<Command> {
     ]
 }
 
-fn some_paintable(app: &App) -> Result<(), Reason> {
+/// The mask of the picked effect, open for more strokes.
+fn some_open_mask(app: &App) -> Result<(), Reason> {
     when(app.free_view().is_none(), "in_free_view")?;
-    some_picture(app)
+    let mask = app.active_mask().ok_or(Reason("no_mask_open"))?;
+    // What is put right over a cutout has its own place, one for each frame.
+    when(!app.is_of_a_film(mask), "no_mask_open")
 }
 
 pub(crate) fn some_picture(app: &App) -> Result<(), Reason> {
@@ -77,7 +73,7 @@ fn new_painting(app: &mut App) -> Result<(), EditError> {
     if let Some(layer) = app.with_picture().into_iter().find(|l| Some(*l) == app.session.active) {
         let empty = app.empty_effect(DrawnKind::Painting, layer);
         let made = app.store.edit("paint.new", app.place(), |e| add_drawn_on(e, DrawnKind::Painting, layer, empty))?;
-        app.show_effects([made.1]);
+        app.pick_effects([made.1]);
     } else {
         new_layer(app, &LayerKind::Paint, |_, _| Ok(()))?;
     }
@@ -99,11 +95,6 @@ fn open_masks(app: &App) -> Result<(), Reason> {
 fn some_unused(app: &App, kind: DrawnKind) -> Result<(), Reason> {
     Need::Comp.check(app)?;
     when(!app.unused(kind).is_empty(), if kind == DrawnKind::Mask { "no_unused_masks" } else { "no_unused_paintings" })
-}
-
-fn rectangle(e: &mut Edit<'_>, mask: MaskId, position: [f64; 2], size: [f64; 2]) -> Result<ItemId, EditError> {
-    let new = NewShape { form: Form::Rectangle, position, size, path: Default::default(), look: Vec::new() };
-    add_shape(e, Thing::Mask(mask), new)
 }
 
 impl App {
@@ -142,30 +133,53 @@ impl App {
         self.store.edit(step, self.place(), |e| e.remove(&unused, frame))
     }
 
-    /// Picks these effects and no other parts.
-    fn show_effects(&mut self, effects: impl IntoIterator<Item = ItemId>) {
+    /// Picks these effects and no other parts: their own values are what he sees.
+    pub fn pick_effects(&mut self, effects: impl IntoIterator<Item = ItemId>) {
         self.session.parts = effects.into_iter().collect();
+        self.session.at_mask.clear();
     }
 
-    /// Every picked layer gets a mask of its own with a rectangle around what is seen of it.
+    /// Picks these effects and opens the masks of them.
+    pub fn pick_masks_of(&mut self, effects: impl IntoIterator<Item = ItemId>) {
+        self.pick_effects(effects);
+        self.session.at_mask.clone_from(&self.session.parts);
+    }
+
+    /// Is the mask of this effect what he works on, and not the values of the effect? The effect that is nothing but a
+    /// mask is always there.
+    pub fn is_at_mask(&self, effect: ItemId) -> bool {
+        let Some(item) = self.store.project().item(effect).filter(|_| self.session.parts.contains(&effect)) else {
+            return false;
+        };
+        let is_open = || self.session.at_mask.contains(&effect) && self.mask_of(effect).is_some();
+        item.kind.as_str() == DrawnKind::Mask.effect() || is_open()
+    }
+
+    /// Every picked layer gets a mask of its own. It hides nothing before he draws in it (Magnus 2026-12-29).
     fn mask_layers(&mut self) -> Result<(), EditError> {
-        let all: Vec<_> = self
-            .with_picture()
-            .into_iter()
-            .map(|l| (l, self.empty_effect(DrawnKind::Mask, l), self.middle_and_size(l)))
-            .collect();
-        let (effects, shapes) = self.store.edit("mask.new", self.place(), |e| {
-            let (mut made, mut shapes) = (BTreeSet::new(), Vec::new());
-            for (layer, effect, (position, size)) in all {
-                let (mask, effect) = add_drawn_on(e, DrawnKind::Mask, layer, effect)?;
-                shapes.push(rectangle(e, mask, position, size)?);
-                made.insert(effect);
-            }
-            Ok((made, shapes))
+        let layers = self.with_picture().into_iter();
+        let all: Vec<_> = layers.map(|l| (l, self.empty_effect(DrawnKind::Mask, l))).collect();
+        let effects = self.store.edit("mask.new", self.place(), |e| {
+            let new = |(layer, effect)| Ok(add_drawn_on(e, DrawnKind::Mask, layer, effect)?.1);
+            all.into_iter().map(new).collect::<Result<Vec<_>, EditError>>()
         })?;
-        self.show_effects(effects);
-        // Where it is and how large is what he changes first.
-        self.pick_shapes(shapes);
+        self.pick_effects(effects);
+        Ok(())
+    }
+
+    /// One more brush in the open mask, with a way of its own to work on what is below it. One he has not painted with
+    /// yet is used first.
+    fn new_brush_in_mask(&mut self) -> Result<(), EditError> {
+        let Some(mask) = self.active_mask() else { return Ok(()) };
+        let waiting = self.shape_items(Thing::Mask(mask)).last().filter(|part| is_unpainted(part)).map(|part| part.id);
+        let part = match waiting {
+            Some(part) => part,
+            None => {
+                self.store.edit("mask.brush", self.place(), |e| add_part(e, Thing::Mask(mask), STROKES, STROKES))?
+            }
+        };
+        self.pick_shapes([part]);
+        self.session.view_tool = ViewTool::Brush;
         Ok(())
     }
 
@@ -216,7 +230,7 @@ impl App {
             Ok((parts, effects))
         })?;
         if !effects.is_empty() {
-            self.show_effects(effects);
+            self.pick_effects(effects);
         }
         self.pick_shapes(parts);
         Ok(())
@@ -268,24 +282,17 @@ impl App {
             };
             all.iter().map(link).collect::<Result<Vec<_>, _>>()
         })?;
-        self.show_effects(effects);
+        self.pick_effects(effects);
         Ok(())
     }
 
-    /// A new mask or painting for the effect with this field, and one for the same effect on every other picked layer. A
-    /// mask has a rectangle around what is seen of its layer. What is drawn next goes into it.
+    /// A new mask or painting for the effect with this field, and one for the same effect on every other picked layer.
+    /// What is drawn next goes into it.
     pub fn give_new_drawn(&mut self, at: &Address) -> Result<(), EditError> {
         let Some(kind) = DrawnKind::from_param(at.param.as_str()) else { return Ok(()) };
-        let mut shapes = Vec::new();
         let step = if kind == DrawnKind::Mask { "mask.new" } else { "paint.new" };
-        self.each_field(step, at, |e, layer, effect, (position, size)| {
-            let (drawn, _) = add_drawn_on(e, kind, layer, Some(effect))?;
-            if kind == DrawnKind::Mask {
-                shapes.push(rectangle(e, drawn, position, size)?);
-            }
-            Ok(())
-        })?;
-        self.pick_shapes(shapes);
+        self.each_field(step, at, |e, layer, effect| add_drawn_on(e, kind, layer, Some(effect)).map(|_| ()))?;
+        self.pick_shapes([]);
         Ok(())
     }
 
@@ -293,7 +300,7 @@ impl App {
     pub fn give_own_drawn(&mut self, at: &Address) -> Result<(), EditError> {
         let Some(kind) = DrawnKind::from_param(at.param.as_str()) else { return Ok(()) };
         let step = if kind == DrawnKind::Mask { "step.mask_own" } else { "step.painting_own" };
-        self.each_field(step, at, |e, _, effect, _| {
+        self.each_field(step, at, |e, _, effect| {
             let used = e.project().item(effect).and_then(|item| kind.used_by(e.project(), item));
             let Some(used) = used else { return Ok(()) };
             let copy = e.copy_mask(used)?;
@@ -305,17 +312,15 @@ impl App {
         &mut self,
         step: &'static str,
         at: &Address,
-        mut change: impl FnMut(&mut Edit<'_>, LayerId, ItemId, ([f64; 2], [f64; 2])) -> Result<(), EditError>,
+        mut change: impl FnMut(&mut Edit<'_>, LayerId, ItemId) -> Result<(), EditError>,
     ) -> Result<(), EditError> {
         let project = self.store.project();
         let field = |at: Address| {
             let Thing::Item(effect) = at.owner else { return None };
             let Some(Thing::Layer(layer)) = project.holder(effect) else { return None };
-            Some((layer, effect, self.middle_and_size(layer)))
+            Some((layer, effect))
         };
         let all: Vec<_> = self.same_value(at).into_iter().filter_map(field).collect();
-        self.store.edit(step, self.place(), |e| {
-            all.iter().try_for_each(|(layer, effect, place)| change(e, *layer, *effect, *place))
-        })
+        self.store.edit(step, self.place(), |e| all.iter().try_for_each(|(layer, effect)| change(e, *layer, *effect)))
     }
 }

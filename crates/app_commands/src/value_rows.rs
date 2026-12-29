@@ -532,7 +532,8 @@ mod tests {
     fn what_moves_in_a_shared_mask_or_graph_has_a_row_under_every_effect_that_uses_it() {
         let (mut app, first) = solid(&["mask.new"]);
         let mask = app.active_mask().unwrap();
-        let shape = app.store.project().mask(mask).unwrap().items.all().next().unwrap().1.id;
+        let add = |e: &mut app_project::Edit<'_>| e.add_item(Thing::Mask(mask), app_project::Family::Shape, "outline");
+        let shape = app.store.edit("t", app.place(), add).unwrap();
         let commands = Registry::default();
         commands.run("layer.new_solid", &mut app).unwrap();
         app.link_drawn(mask).unwrap();

@@ -31,6 +31,12 @@ pub fn around(prop: &Prop, frame: Frame) -> [Option<Arc<Drawing>>; 2] {
     [get(next.checked_sub(2)), get(Some(next))]
 }
 
+/// The same in a mask: before the first drawing the first one shows, as every value is before its first key. Else
+/// all of the layer would be gone until then.
+pub fn drawing_in_mask(prop: &Prop, frame: Frame) -> Option<Arc<Drawing>> {
+    drawing_at(prop, prop.keys.first().map_or(frame, |first| frame.max(first.frame)))
+}
+
 /// Adds a stroke to the right drawing. `start` = where the layer begins (for a mask: the comp).
 ///
 /// With auto key on, a frame without a drawing gets a new one: empty for the brush, a copy of what shows for the eraser,
