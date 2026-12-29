@@ -75,3 +75,21 @@ fn a_comp_has_its_own_shape_and_all_that_is_in_it() {
     assert_eq!(at(&picture, 5, 5), [255, 0, 0, 255]);
     assert!(!picture.is_see_through);
 }
+
+#[test]
+fn a_mask_is_white_where_it_covers_and_all_white_when_it_is_empty() {
+    let mut scene = Scene::new();
+    let layer = scene.solid(RED);
+    let (mask, _) = scene.mask_on(layer, None);
+    let Thing::Mask(id) = mask else { panic!("a mask") };
+    let taken = |scene: &mut Scene| {
+        let of = Small::Mask(id, Frame(0));
+        scene.renderer.small(scene.store.project(), of, 32, &scene.sources).unwrap().unwrap()
+    };
+    let empty = taken(&mut scene);
+    assert_eq!([at(&empty, 1, 1), at(&empty, 16, 16)], [[255; 4]; 2]);
+    let shape = scene.shape(mask, "rectangle", &[("size", Value::Pair([20.0, 20.0]))]);
+    scene.set(Thing::Item(shape), "position", Value::Pair([32.0, 16.0]));
+    let drawn = taken(&mut scene);
+    assert_eq!([at(&drawn, 16, 16), at(&drawn, 12, 16), at(&drawn, 8, 16)], [[255; 4], [255; 4], [0; 4]]);
+}

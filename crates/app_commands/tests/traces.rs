@@ -310,8 +310,6 @@ fn a_mask_on_the_film_says_what_is_left_out() {
     a.pick([film]);
     run(&mut a, "mask.new");
     let mask = a.active_mask().unwrap();
-    // It covers all of the film to begin with.
-    run(&mut a, "shape.delete");
     a.go_to(Frame(8));
     a.session.view_tool = ViewTool::Rectangle;
     drag(&mut a, [100.0, 50.0], [150.0, 100.0]);

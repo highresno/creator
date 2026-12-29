@@ -175,7 +175,7 @@ marker.prev	yes
 marker.range	yes
 marker.rename	no	it waits for typing. Use rename in change
 marker.select_all	yes
-mask.brush	no	it is a tool for the pointer. Use mask.new, or add_mask in change
+mask.brush	no	it is a tool for the pointer. Use mask.new, or add_mask and add_part in change
 mask.follow	yes
 mask.gradient	yes
 mask.layer	yes

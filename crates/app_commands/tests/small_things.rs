@@ -286,10 +286,10 @@ fn a_picture_effect_does_not_go_on_what_has_no_picture() {
 }
 
 #[test]
-fn a_new_mask_for_an_effect_starts_with_a_box_around_the_layer() {
+fn a_new_mask_for_an_effect_starts_empty() {
     let a = app(&["layer.new_solid", "mask.new"]);
     let holder = a.holder().unwrap();
-    assert!(matches!(holder, Thing::Mask(_)) && a.shape_items(holder).len() == 1);
+    assert!(matches!(holder, Thing::Mask(_)) && a.shape_items(holder).is_empty());
 }
 
 #[test]
@@ -317,7 +317,8 @@ fn a_wire_back_to_where_it_came_from_would_make_a_loop() {
 #[test]
 fn a_count_has_no_hidden_decimals_and_small_files_are_told_in_kb() {
     let mut a = app(&["layer.new_solid", "mask.new"]);
-    let shape = a.shape_items(a.holder().unwrap())[0].id;
+    let mask = a.holder().unwrap();
+    let shape = a.store.edit("t", a.place(), |e| e.add_item(mask, Family::Shape, "outline")).unwrap();
     let at = Address::new(Thing::Item(shape), "points");
     a.set_value(&at, |_| Value::Number(7.4)).unwrap();
     assert_eq!(a.value_now(&at), Some(Value::Number(7.0)));

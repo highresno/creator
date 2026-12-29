@@ -213,7 +213,8 @@ fn head(
     if response.clicked() && !clip.locked {
         desk.app.open_group(clip.layer.id, group, !open);
         if let Some((_, item)) = item {
-            desk.app.session.parts = desk.app.same_part(item.id).into_iter().collect();
+            let same = desk.app.same_part(item.id);
+            desk.app.pick_effects(same);
         }
     }
 }
@@ -534,7 +535,8 @@ pub fn menus(ui: &Ui, desk: &mut Desk) {
         }
         if let ValueRow::Group { group: RowGroup::Part(item), .. } = row {
             if !desk.app.session.parts.contains(&item) {
-                desk.app.session.parts = desk.app.same_part(item).into_iter().collect();
+                let same = desk.app.same_part(item);
+                desk.app.pick_effects(same);
             }
             let holder = desk.app.store.project().layer(layer);
             if let Some(family) = holder.and_then(|l| l.items.get(item)).map(|(family, _)| family) {

@@ -107,8 +107,18 @@ impl App {
         let is_shape = |id: ItemId| project.items(project.holder(id)?)?.get(id).map(|(family, _)| family);
         self.session.parts.retain(|id| is_shape(*id) != Some(Family::Shape));
         self.session.parts.extend(shapes);
+        self.open_masks_of_picked();
         let parts = &self.session.parts;
         self.session.points.retain(|shape, _| parts.contains(shape));
+    }
+
+    /// Who picks something in a mask works on the mask, not on the effect that uses it.
+    fn open_masks_of_picked(&mut self) {
+        let project = self.store.project();
+        let holders: BTreeSet<_> = self.session.parts.iter().filter_map(|id| project.holder(*id)).collect();
+        let uses = |id: &&ItemId| self.mask_of(**id).is_some_and(|mask| holders.contains(&Thing::Mask(mask)));
+        let open: Vec<_> = self.session.parts.iter().filter(uses).copied().collect();
+        self.session.at_mask.extend(open);
     }
 
     /// A click on a shape. `more` = add it, or take it out again.

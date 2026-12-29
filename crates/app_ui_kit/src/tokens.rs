@@ -115,6 +115,8 @@ pub const CONTROL: f32 = 28.0;
 pub const CONTROL_SMALL: f32 = 24.0;
 /// A button inside a row.
 pub const CONTROL_TINY: f32 = 20.0;
+/// The small picture of a mask beside an effect.
+pub const MASK_PICTURE: f32 = 18.0;
 /// A large button; a row in Properties.
 pub const TILE: f32 = 32.0;
 /// A row with a value of an effect, a shape or an animator.
@@ -695,6 +697,8 @@ pub fn screen([r, g, b]: [f64; 3]) -> Color32 {
 
 /// A picture is shown with its own colours.
 pub const AS_IT_IS: Color32 = Color32::WHITE;
+/// Where a mask hides what it is on.
+pub const MASKED_OUT: Color32 = Color32::BLACK;
 /// The dark end of what is mixed with light.
 pub const NO_LIGHT: Color32 = Color32::BLACK;
 

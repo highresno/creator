@@ -4,6 +4,12 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 
 | Date | What | Why | Visible |
 | --- | --- | --- | --- |
+| 2026-12-29 | A new mask is empty and hides nothing until he draws in it. "Brush mask" is gone: a search for "brush" finds New mask | He chose it with a prototype of 2026-12-29 and said build. Before, it began with a box around the layer | yes |
+| 2026-12-29 | What he draws with the brush, the pen or a shape goes into the mask of the picked effect, which gets one if it has none. With no effect picked the brush paints and the others make a mask, as before | The same | yes |
+| 2026-12-29 | An effect has two sides in Properties: a press on its name shows its own values, a press on the small picture of its mask shows only the mask, and that picture is lit | The same: the mask no longer stands at the end of long effects | yes |
+| 2026-12-29 | The mask in Properties has its name and a plus for one more brush, each with its own way to work on those below | The same: before, all strokes went into one | yes |
+| 2026-12-29 | The eraser takes from all of a mask, shapes too. Over a shape, or a part that takes away, it gets a part of its own called Eraser | The same. Before, in a part that takes away it gave back | yes |
+| 2026-12-29 | With auto key on, a frame gets a drawing of its own in a mask too. Before the first drawing the first one shows, or the layer would be gone until then | The same, as in Paint | yes |
 | 2026-12-26 | The panel beside the clips has pages, chosen with icons at its right side: Map, Layer groups and Markers. The map shows every layer as a box in its colour, with a frame around what he sees: a click goes to the layer with the same zoom and picks it, pulling moves the timeline. A click in the list of layers goes there too. The pages have commands and no keys | He asked for it, decided the points on cards and pressed Bygg | yes |
 | 2026-12-26 | The X, Y and Z arrows of something in space stand in space: they turn evenly with the view, get shorter as they point away, have solid tips, and the nearest lies on top. One that points straight at him or away is a round button about the anchor: up or to the right is away. They still follow the space, not how the layer is turned | At an angle the arrow for Z jumped to another direction. He tried it outside the app, chose on cards and pressed Bygg | yes |
 | 2026-12-26 | Space twice while it plays goes back to where he began to play and plays from there. The first press stops at once. When it stands still two presses play and stop, as before | He asked for it and pressed Bygg | yes |
@@ -119,7 +125,6 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-25 | A layer that is made very thin can be clicked a little beside it | It was almost impossible to hit | no |
 | 2026-12-25 | A copy of a name of his own gets a number: Sign, Sign 2 | Both were called Sign | yes |
 | 2026-12-25 | The anchor of a line he draws with the pen follows its middle | It stood where the first point was | yes |
-| 2026-12-25 | A new mask for an effect begins with a box around the layer | It was empty, and Feather did nothing | yes |
 | 2026-12-25 | Enter in the field for a colour keeps it and closes the picker | Esc after it took the colour away | yes |
 | 2026-12-25 | What counts something, such as copies and points, has no decimals | 2.4 copies was shown and drawn as 2 | yes |
 | 2026-12-25 | Clear guides is grey while the guides are locked | It deleted them | yes |
@@ -324,7 +329,6 @@ Magnus looks through this list. Newest first. One line each: what, why, and whet
 | 2026-12-24 | File and Edit in the menu of the app's sign hold what the app can do: open, save, export, undo of the layout | The prototype had no files | yes |
 | 2026-12-24 | With the Selection tool a right-click on a shape gives the menu of its layer; with Direct selection that of the shape | He works on the whole layer with V | yes |
 | 2026-12-24 | A drawing tool also draws when there is no comp: one is made first | "New text" and media in an empty project do the same | yes |
-| 2026-12-24 | A new mask has its rectangle picked | Its place and size are what he changes first | yes |
 | 2026-12-24 | Media dragged over clips snap to their ends and to marks while Ctrl is held | Everything else in the timeline does, and without it a clip can not be put right after another | yes |
 | 2026-12-24 | Every angle shows whole turns beside the degrees, also Rotation X and Y and that of a shape | One kind of field for all angles | yes |
 | 2026-12-24 | The 3D view can be opened when a camera is all there is in space | He places the camera first and sees where it stands | yes |

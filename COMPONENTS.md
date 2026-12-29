@@ -48,6 +48,7 @@ Look here before you build. A new shared part gets a row in the same commit.
 | The shapes that are open in the viewer, of a layer or of a mask | `App::holder`, `App::tool_shapes` | `crates/app_commands/src/drawing/holder.rs` |
 | Telling a mask from a painting: its effect, its value, all in a comp | `DrawnKind`, `add_drawn_on` | `crates/app_commands/src/drawing/kinds.rs` |
 | New masks and paintings, sharing one, what it moves with, who uses it | `App::link_drawn`, `give_new_drawn`, `give_own_drawn`, `set_mask_parent`, `mask_users` | `crates/app_commands/src/mask_cmds.rs` |
+| Picking effects, for their values or for their masks, and which of the two he works on | `App::pick_effects`, `pick_masks_of`, `is_at_mask` | `crates/app_commands/src/mask_cmds.rs` |
 | Where something new that he draws lands | `App::draw_target`, `Drawing::put` | `crates/app_commands/src/drawing/make.rs` |
 | Snapping while drawing | `App::snap_point` | `crates/app_commands/src/drawing/snap.rs` |
 | What an effect counts from, and from there to the comp | `Eval::effect_area` | `crates/app_project/src/flare.rs` |
@@ -239,6 +240,7 @@ A panel is given a `Desk` (`desk.rs`): the project, the commands, and `check` fo
 | Every place the pointer was since the last picture, with the pressure | `pointer::trail` | `pointer.rs` |
 | A click or a key so quick that it is over within one picture | `QuickPress`, on by itself through `install` | `quick_press.rs` |
 | The colour picker for a colour in the project, from any place; for the colour a layer is made of | `fields::pick`, `fields::pick_ink` with `App::inks` | `fields/color.rs` |
+| What a mask covers as a small picture, and the place for it beside an effect | `fields::mask_picture`, `fields::mask_slot`; made by `Renderer::small`, kept in `Desk::thumbs` | `fields/mask_slot.rs` |
 | Curves and gradients, whole or as a small picture in a low row (`Field::small`) | come with `fields::control`; how high: `fields::tall` | `fields/curves.rs`, `fields/ramp.rs`, `fields/unfolded.rs` |
 | Taking hold of a point, a stop or a handle | `grip` | `grip.rs` |
 | A tint on a round wheel, whole or as a small picture in a low row (`Control::Wheel`) | comes with `fields::control` | `fields/wheel.rs` |

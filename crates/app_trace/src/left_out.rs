@@ -3,7 +3,7 @@
 
 use crate::gray::{Film, Gray};
 use app_geom::Mat3;
-use app_paint::{drawing_at, is_ever_painted};
+use app_paint::{drawing_in_mask, is_ever_painted};
 use app_path::{Combine, vector_picture};
 use app_project::content::BrushStroke;
 use app_project::{
@@ -63,6 +63,8 @@ impl LeftOut {
         let mut is_first = true;
         for item in mask.items.of(Family::Shape).iter().filter(|i| i.enabled) {
             let values = eval.values(Thing::Item(item.id), moment);
+            let how = Combine::from_code(&values.choice("combine"));
+            let mut is_whole = false;
             let mut own = Sheet { size: sheet.size, covers: vec![false; sheet.covers.len()] };
             match item.kind.as_str() {
                 "outline" => {
@@ -79,7 +81,12 @@ impl LeftOut {
                         .after(&Mat3::moved([x, y]))
                         .after(&Mat3::rotated(values.number("rotation")))
                         .after(&Mat3::scaled([across / 100.0, down / 100.0]));
-                    let drawing = drawing_at(prop, Frame(moment.frame.floor() as i64)).unwrap_or_default();
+                    // The eraser reaches what lies below too.
+                    if matches!(how, Combine::Own | Combine::Add) {
+                        own.covers.clone_from(&sheet.covers);
+                        is_whole = true;
+                    }
+                    let drawing = drawing_in_mask(prop, Frame(moment.frame.floor() as i64)).unwrap_or_default();
                     drawing.strokes.iter().for_each(|stroke| own.stroke(stroke, &place));
                 }
                 "cutout" => self.cut_out(eval, item, moment, from_comp, &mut own),
@@ -88,13 +95,13 @@ impl LeftOut {
             if values.share("opacity") < 0.5 {
                 continue;
             }
-            let how = Combine::from_code(&values.choice("combine"));
             // One that takes away has something to take from.
             if std::mem::take(&mut is_first) && matches!(how, Combine::Subtract | Combine::Intersect) {
                 sheet.covers.fill(true);
             }
             for (to, own) in sheet.covers.iter_mut().zip(own.covers) {
                 *to = match how {
+                    _ if is_whole => own,
                     Combine::Own | Combine::Add => *to || own,
                     Combine::Subtract => *to && !own,
                     Combine::Intersect => *to && own,

@@ -4,14 +4,14 @@
 use super::{Properties, cutout, parts};
 use app_commands::DrawnKind;
 use app_project::schema::{ParamSpec, Unit};
-use app_project::{Address, Family, ItemId, LayerId, Mask, Thing};
-use app_ui_kit::buttons::dropdown;
+use app_project::{Address, Family, ItemId, LayerId, Mask, MaskId, Thing};
+use app_ui_kit::buttons::{Button, command_button, dropdown};
 use app_ui_kit::fields::{self, Columns, Field};
 use app_ui_kit::menu::{self, Pointed, Row};
 use app_ui_kit::number_box::{Change, NumberBox};
 use app_ui_kit::paint::{bottom_line, text, width};
 use app_ui_kit::tokens::{self, Type};
-use app_ui_kit::{Align2, Color32, Desk, Rect, Ui, pos2, rows, vec2};
+use app_ui_kit::{Align2, Color32, Desk, Rect, Ui, Vec2, pos2, rename, rows, vec2};
 use std::sync::Arc;
 
 /// On a shape in the list, in groups. What takes it away comes last.
@@ -37,19 +37,37 @@ pub(super) fn mode(ui: &mut Ui, desk: &mut Desk, shape: ItemId, room: Rect) -> f
     own.left()
 }
 
+/// Which values of an effect are shown: its own, or how it uses its mask. The Mask effect has only the last.
+pub(super) fn side_of(desk: &Desk, part: ItemId) -> impl Fn(&ParamSpec) -> bool + use<> {
+    let at = Address::new(Thing::Item(part), DrawnKind::Mask.param());
+    let has_mask = desk.app.store.project().spec(&at).is_some();
+    let at_mask = desk.app.is_at_mask(part);
+    move |spec| !has_mask || spec.key.starts_with(DrawnKind::Mask.param()) == at_mask
+}
+
 impl Properties {
     /// Gives the height it took.
     pub(super) fn mask_of(&mut self, ui: &mut Ui, desk: &mut Desk, effect: ItemId, place: Rect) -> f32 {
         let project = desk.app.store.project();
         let mask = project.item(effect).and_then(|item| {
-            let kind = [DrawnKind::Mask, DrawnKind::Painting].into_iter().find(|k| k.effect() == item.kind.as_str());
-            project.mask(kind?.used_by(project, item)?)
+            let kind = if desk.app.is_at_mask(effect) { DrawnKind::Mask } else { DrawnKind::Painting };
+            project.mask(kind.used_by(project, item)?)
         });
         let Some(mask) = mask.map(Arc::clone) else { return 0.0 };
         let mut top = place.top();
         // What is only a cutout to him has its values above, and no list of one thing.
         let is_cutout = project.item(effect).is_some_and(|e| project.cutout_of(e).is_some());
         let shapes = if is_cutout { &[] } else { mask.items.of(Family::Shape) };
+        if !is_cutout && !mask.paints {
+            top += tokens::SPACE_2;
+            title(
+                ui,
+                desk,
+                mask.id,
+                Rect::from_min_size(pos2(place.left(), top), vec2(place.width(), tokens::CONTROL_SMALL)),
+            );
+            top += tokens::CONTROL_SMALL;
+        }
         if !shapes.is_empty() {
             let list = place.expand2(vec2(tokens::SPACE_2, 0.0));
             let rows: Vec<_> =
@@ -85,6 +103,17 @@ pub(super) fn label(ui: &Ui, row: Rect, key: &str) -> Rect {
     let words = app_labels::text(key);
     let name = text(ui.painter(), inside.left_center(), Align2::LEFT_CENTER, words, Type::Label, tokens::TEXT_MUTED);
     inside.with_min_x(name.right() + tokens::SPACE_2)
+}
+
+/// The name of the mask, and the button for one more brush in it.
+fn title(ui: &mut Ui, desk: &mut Desk, mask: MaskId, row: Rect) {
+    let plus = Rect::from_center_size(
+        row.right_center() - vec2(tokens::SPACE_1 + tokens::CONTROL_TINY / 2.0, 0.0),
+        Vec2::splat(tokens::CONTROL_TINY),
+    );
+    command_button(ui, desk, Button::new("plus_thin").color(tokens::TEXT_MUTED), "mask.brush", plus);
+    let name = row.with_min_x(row.left() + tokens::SPACE_3).with_max_x(plus.left() - tokens::SPACE_1);
+    rename::name(ui, desk, Thing::Mask(mask), name, Type::LabelStrong, tokens::TEXT);
 }
 
 fn point_feather(ui: &mut Ui, desk: &mut Desk, now: f64, row: Rect) {

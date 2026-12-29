@@ -443,7 +443,8 @@ fn the_keys_of_a_mask_stand_under_each_effect_that_uses_it() {
     let mut bench = Bench::with(&["layer.new_solid", "mask.new"]);
     let app = &mut bench.window().desk.app;
     let (first, mask) = (app.session.active.unwrap(), app.active_mask().unwrap());
-    let shape = app.store.project().mask(mask).unwrap().items.all().next().unwrap().1.id;
+    let add = |e: &mut app_project::Edit<'_>| e.add_item(Thing::Mask(mask), app_project::Family::Shape, "outline");
+    let shape = app.store.edit("t", app.place(), add).unwrap();
     bench.window().desk.run("layer.new_solid");
     let app = &mut bench.window().desk.app;
     app.link_drawn(mask).unwrap();

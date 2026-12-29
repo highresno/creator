@@ -41,7 +41,7 @@ use crate::{App, Reason, Session, ViewTool};
 use app_geom::Point;
 use app_project::{EditError, LayerId};
 use brush::BrushDrag;
-pub(crate) use brush::first_frame;
+pub(crate) use brush::{STROKES, first_frame, is_unpainted};
 use cutout::CutoutDrag;
 use direct::DirectDrag;
 use flare::LampDrag;

@@ -1,5 +1,5 @@
 use app_project::graph::Spot;
-use app_project::{CompId, LayerId};
+use app_project::{CompId, LayerId, MaskId};
 use app_time::Frame;
 use egui::{Color32, ColorImage, Context, TextureHandle, TextureOptions};
 use std::cell::RefCell;
@@ -13,6 +13,8 @@ pub struct Thumbs {
     made: BTreeMap<LayerId, Thumb>,
     wanted_comps: RefCell<BTreeMap<CompId, Frame>>,
     comps: BTreeMap<CompId, Thumb>,
+    wanted_masks: RefCell<BTreeSet<MaskId>>,
+    masks: BTreeMap<MaskId, Thumb>,
     wanted_assets: RefCell<BTreeMap<Arc<str>, Frame>>,
     assets: BTreeMap<Arc<str>, Thumb>,
     wanted_tones: RefCell<BTreeSet<LayerId>>,
@@ -146,6 +148,24 @@ impl Thumbs {
     /// The last one that was made of a comp, without asking for another.
     pub fn last_of_comp(&self, comp: CompId) -> Option<&Thumb> {
         self.comps.get(&comp)
+    }
+
+    /// What a mask covers on the frame he is on: white, and the rest see-through. The same as for `get`.
+    pub fn mask(&self, mask: MaskId) -> Option<&Thumb> {
+        self.wanted_masks.borrow_mut().insert(mask);
+        self.masks.get(&mask)
+    }
+
+    pub fn take_wanted_masks(&self) -> BTreeSet<MaskId> {
+        self.wanted_masks.take()
+    }
+
+    pub fn put_mask(&mut self, mask: MaskId, thumb: Thumb) {
+        self.masks.insert(mask, thumb);
+    }
+
+    pub fn keep_masks(&mut self, is_there: impl Fn(MaskId) -> bool) {
+        self.masks.retain(|mask, _| is_there(*mask));
     }
 
     /// Something in his library, on a frame. The same as for `comp`.

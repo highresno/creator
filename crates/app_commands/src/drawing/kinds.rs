@@ -60,6 +60,15 @@ impl App {
         let mut picked = effects.iter().filter(|e| self.session.parts.contains(&e.id));
         picked.find(|e| e.kind.as_str() == kind.effect() && kind.used_by(project, e).is_none()).map(|e| e.id)
     }
+
+    /// The effect that gets a mask from what he draws now: the picked one, when it can have one and has none yet.
+    pub(crate) fn unmasked_effect(&self, layer: LayerId) -> Option<ItemId> {
+        let project = self.store.project();
+        let effects = project.items(Thing::Layer(layer))?.of(Family::Effect);
+        let effect = effects.iter().find(|e| self.session.parts.contains(&e.id))?;
+        let can_have = project.spec(&Address::new(Thing::Item(effect.id), DrawnKind::Mask.param())).is_some();
+        (can_have && DrawnKind::Mask.used_by(project, effect).is_none()).then_some(effect.id)
+    }
 }
 
 /// A new mask or painting on a layer, which it follows, and an effect there that uses it: `effect` if it has none yet,

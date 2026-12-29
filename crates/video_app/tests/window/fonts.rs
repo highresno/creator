@@ -103,7 +103,7 @@ fn a_mask_is_chosen_from_a_list_of_those_in_the_comp() {
     let place = app.place();
     let made = app.store.edit("mask", place, |e| e.add_mask(comp, Name::own("Sky"), None)).unwrap();
     bench.settle();
-    bench.press(1540.0, 473.0);
+    bench.press(1348.0, 198.0);
     bench.write("sky");
     bench.picture("masks");
     bench.key(Modifiers::NONE, Key::Enter);
